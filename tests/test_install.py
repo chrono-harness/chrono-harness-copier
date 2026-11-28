@@ -158,6 +158,16 @@ def exercise(host, state, *, pinned, self_host=False):
         commands = [key for key in tomllib.loads(source.read_text())["tools"] if key.startswith("http:chrono-")]
         tool = "http:chrono-test-git"
         env["DISABLED"] = json.dumps([key for key in commands if key != tool])
+        message = "Expected a regular installation selection: " + str(resolved)
+        resolved.mkdir()
+        calls = run(1, diagnostic=message, CHRONO_TOOL_CHANNEL="preview")
+        assert resolved.is_dir() and not any(call[0] in ("curl", "mv") for call in calls)
+        resolved.rmdir()
+        resolved.symlink_to(state / "uncreated")
+        calls = run(1, diagnostic=message, CHRONO_TOOL_CHANNEL="preview")
+        assert resolved.is_symlink() and not resolved.exists()
+        assert not any(call[0] in ("curl", "mv") for call in calls)
+        resolved.unlink()
         run(CHRONO_TOOL_CHANNEL="v2.4.1", TEST_MAC="1", SEED_DIGEST=seed[2])
         initial = resolved.read_bytes()
         selected = tomllib.loads(initial.decode())["tools"][tool]
@@ -311,7 +321,12 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         area = Path(work)
         host = area / "copier"
-        for rel in [".chrono-harness/install-tools.sh", ".chrono-harness/install-policy.sh", ".config/mise/conf.d/chrono-harness.toml"]:
+        for rel in (
+            ".chrono-harness/install-tools.sh",
+            ".chrono-harness/install-policy.sh",
+            ".chrono-harness/install-target.sh",
+            ".config/mise/conf.d/chrono-harness.toml",
+        ):
             (host / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(Path.cwd() / rel, host / rel)
         exercise(host, area, pinned=False, self_host=True)
