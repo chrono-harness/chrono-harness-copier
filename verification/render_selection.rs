@@ -109,7 +109,7 @@ fn boundary_expectations() {
 } // verus!
 
 #[verifier::external]
-fn table<const N: usize>(name: &str, value: impl Fn([bool; N]) -> String) {
+pub(crate) fn table<const N: usize>(name: &str, value: impl Fn([bool; N]) -> String) {
     println!("{{%- set {name} = {{");
     for index in 0..(1 << N) {
         let inputs = std::array::from_fn(|bit| index & (1 << (N - bit - 1)) != 0);
@@ -145,4 +145,5 @@ pub fn emit() {
         accepts_override(selected, organization, valid).to_string()
     });
     table("use_override", |[has_override]| effective_channel(has_override).to_string());
+    crate::template_admission::emit();
 }

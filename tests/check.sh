@@ -47,6 +47,7 @@ updates='[{"package-ecosystem":"cargo","directories":["/crates/a","/crates/b"],"
 copier copy --defaults --vcs-ref HEAD \
   -d 'features=["pr"]' -d repository=chrono-harness/chrono-harness-copier \
   -d "dependabot_updates=$updates" -d check_landed_dependencies=true -d 'project_guide=业务源码位于 src/。' -d generate_check=true -d 'check_command=python3 check.py' . "$stage/selected"
+cmp .github/workflows/dependabot-auto-merge.yml "$stage/selected/.github/workflows/dependabot-auto-merge.yml"
 copier copy --defaults --vcs-ref HEAD \
   -d 'features=[]' -d dev_branch= -d "dependabot_updates=$updates" -d local_check_retention=true "$PWD" "$stage/local-check-retention"
 copier copy --defaults --vcs-ref HEAD \
@@ -169,6 +170,30 @@ reject_render '需要 pinned、stable、preview 或精确 v 版本标签' -d 'fe
 reject_render '需要工具命令名到精确标签的对象' -d 'features=[]' -d 'tool_versions=[]'
 reject_render '需要已选组织工具名和 stable、preview 或精确 v 版本标签' -d 'features=[]' -d 'tool_versions={"chrono-test-git-profile":"preview"}'
 reject_render '需要已选组织工具名和 stable、preview 或精确 v 版本标签' -d 'features=["test-git"]' -d 'tool_versions={"chrono-test-git":"pinned"}'
+reject_render '原生检查目录保留秒数必须在 0 到 18446744073709551615 之间' \
+  -d native_check_keep_seconds=-1 -d 'expire_local_check_slots={}' -d local_check_retention=true
+reject_render '原生检查目录保留秒数必须在 0 到 18446744073709551615 之间' \
+  -d native_check_keep_seconds=18446744073709551616
+reject_render '报告路径必须是数组' -d local_check_retention=true -d 'expire_local_check_slots={}'
+reject_render '每项报告路径都必须是字符串' -d local_check_retention=true \
+  -d 'expire_local_check_slots=["invalid","invalid",7]'
+reject_render '报告路径必须唯一' -d local_check_retention=true \
+  -d 'expire_local_check_slots=["invalid","invalid"]'
+reject_render '必须填写 .chrono-harness/state/' -d local_check_retention=true \
+  -d 'expire_local_check_slots=[".chrono-harness/state/path[1]"]'
+reject_render '请填写 verus_macro_crate' -d native_check_keep_seconds=-1 \
+  -d 'strict_host_adapters={"verus_macro_crate":"vstd","binary":"demo"}'
+reject_render '请填写有效的发布程序名与非空且唯一的 CI 工具清单' \
+  -d 'strict_host_adapters={"verus_macro_crate":"vstd","binary":"demo","ci_tools":["bad","Bad"]}'
+reject_render 'CI 工具名只接受小写字母、数字和连字符' \
+  -d 'strict_host_adapters={"verus_macro_crate":"vstd","binary":"demo","ci_tools":[{}]}'
+
+copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d local_check_retention=true \
+    -d native_check_keep_seconds=18446744073709551615 \
+    -d 'expire_local_check_slots=[".chrono-harness/state/A",".chrono-harness/state/a"]' . "$stage/maximum-retention"
+grep -Fq 'native-scratch maintain 18446744073709551615' "$stage/maximum-retention/.config/mise/conf.d/chrono-harness.toml"
+grep -Fq '".chrono-harness/state/A"' "$stage/maximum-retention/.chrono-harness/maintain-checks.json"
+grep -Fq '".chrono-harness/state/a"' "$stage/maximum-retention/.chrono-harness/maintain-checks.json"
 
 
 # Exercise a real host that edits its guide and later changes its tool choices.

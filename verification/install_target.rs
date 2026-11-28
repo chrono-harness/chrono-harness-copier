@@ -1,6 +1,7 @@
 mod delivery;
 mod install_selection;
 mod render_selection;
+mod template_admission;
 use vstd::prelude::*;
 
 verus! {
