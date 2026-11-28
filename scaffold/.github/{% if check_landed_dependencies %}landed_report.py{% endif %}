@@ -5,6 +5,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+import delivery_decisions as decide
+
 
 def runner_read(request):
     # A single operation owns its read leases until the runner has returned the bytes.
@@ -20,9 +22,13 @@ def runner_read(request):
 
 def artifact_path(name):
     path = Path(name)
-    if (not path.is_relative_to(".chrono-harness/state") or path.as_posix() != name
-            or ".." in path.parts or any(c in name for c in "\r\n*?[]!{}")
-            or any(part.is_symlink() for part in [path, *path.parents])):
+    if not decide.artifact_path(
+        lambda: path.is_relative_to(".chrono-harness/state"),
+        lambda: path.as_posix() == name,
+        lambda: ".." not in path.parts,
+        lambda: not any(c in name for c in "\r\n*?[]!{}"),
+        lambda: not any(part.is_symlink() for part in [path, *path.parents]),
+    ):
         raise ValueError(f"invalid landed check artifact path: {name}")
     return path
 
@@ -52,8 +58,12 @@ def landed_report(base, candidate, paths, read=runner_read):
             return read({"operation": operation, "original": ref})
 
         report = json.loads(read_reference(original, "read-original"))
-        if (report["schema"] != "chrono-check-report/v2" or report["retained_report"] != str(original_path)
-                or "response" in report or report["publication"]["slot"] != str(slot)):
+        if not decide.retained_report(
+            lambda: report["schema"] == "chrono-check-report/v2",
+            lambda: report["retained_report"] == str(original_path),
+            lambda: "response" not in report,
+            lambda: report["publication"]["slot"] == str(slot),
+        ):
             raise ValueError("unexpected retained check publication")
         for name in report["publication"]["originals"]:
             path = artifact_path(name)
@@ -67,7 +77,10 @@ def landed_report(base, candidate, paths, read=runner_read):
             raise ValueError("retained process contains a second stream representation")
         for stream in ("stdout", "stderr"):
             ref = judge[stream + "_original"]
-            if not judge[stream + "_complete"] or ref["sha256"] != judge[stream + "_sha256"]:
+            if not decide.original_stream(
+                lambda: judge[stream + "_complete"],
+                lambda: ref["sha256"] == judge[stream + "_sha256"],
+            ):
                 raise ValueError(f"incomplete or mismatched judge {stream}")
             if stream == "stdout":
                 response = json.loads(read_reference(ref, "read-original"))
@@ -81,11 +94,16 @@ def landed_report(base, candidate, paths, read=runner_read):
             raise ValueError("expected an inline check report")
         response = report["response"]
 
-    if (report["request"]["base"] != base or report["request"]["candidate"] != candidate
-            or report["request"]["request_id"] != response["request_id"]
-            or report["judge"]["exit_code"] != 0 or report["publication"]["exit_code"] != 0
-            or report["judge"]["failure"] is not None or not report["judge"]["owned_work_joined"]
-            or response["status"] != "passed"):
+    if not decide.report_passed(
+        lambda: report["request"]["base"] == base,
+        lambda: report["request"]["candidate"] == candidate,
+        lambda: report["request"]["request_id"] == response["request_id"],
+        lambda: report["judge"]["exit_code"] == 0,
+        lambda: report["publication"]["exit_code"] == 0,
+        lambda: report["judge"]["failure"] is None,
+        lambda: report["judge"]["owned_work_joined"],
+        lambda: response["status"] == "passed",
+    ):
         raise ValueError("check result does not confirm the selected landed range")
 
 

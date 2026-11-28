@@ -5,6 +5,8 @@ import re
 from pathlib import Path
 from urllib.request import urlopen
 
+import delivery_decisions as decide
+
 
 def public_read(repository, path):
     with urlopen(f"https://api.github.com/repos/{repository}/{path}", timeout=30) as reply:
@@ -13,20 +15,20 @@ def public_read(repository, path):
 
 def codeql_attempt(run_id, attempt, read):
     run = read(f"actions/runs/{run_id}/attempts/{attempt}")
-    if (run["id"], run["run_attempt"]) != (run_id, attempt):
+    if not decide.codeql_attempt(lambda: run["id"] == run_id, lambda: run["run_attempt"] == attempt):
         raise ValueError("unexpected CodeQL run or attempt")
     return run
 
 
 def select(repository, run, read):
-    if not (
-        run["repository"]["full_name"] == run["head_repository"]["full_name"] == repository
-        and run["path"] == "dynamic/github-code-scanning/codeql"
-        and run["event"] == "dynamic"
-        and run["head_branch"] == "dev"
-        and run["status"] == "completed"
-        and run["conclusion"] == "success"
-        and re.fullmatch(r"[0-9a-f]{40}", run["head_sha"])
+    if not decide.codeql_source(
+        lambda: run["repository"]["full_name"] == run["head_repository"]["full_name"] == repository,
+        lambda: run["path"] == "dynamic/github-code-scanning/codeql",
+        lambda: run["event"] == "dynamic",
+        lambda: run["head_branch"] == "dev",
+        lambda: run["status"] == "completed",
+        lambda: run["conclusion"] == "success",
+        lambda: re.fullmatch(r"[0-9a-f]{40}", run["head_sha"]),
     ):
         raise ValueError("expected a successful CodeQL run on this repository's dev branch")
     sha = run["head_sha"]
@@ -35,32 +37,48 @@ def select(repository, run, read):
     while True:
         rows = read(f"commits/{sha}/pulls?per_page=100&page={page}")
         candidates.extend(
-            pr for pr in rows if pr["merge_commit_sha"] == sha and pr["merged_at"]
-            and pr["base"]["ref"] == "dev" and pr["base"]["repo"]["full_name"] == repository
-            and pr["user"]["login"] == "dependabot[bot]"
+            pr for pr in rows if decide.merge_candidate(
+                lambda: pr["merge_commit_sha"] == sha,
+                lambda: pr["merged_at"],
+                lambda: pr["base"]["ref"] == "dev",
+                lambda: pr["base"]["repo"]["full_name"] == repository,
+                lambda: pr["user"]["login"] == "dependabot[bot]",
+            )
         )
         if len(rows) < 100:
             break
         page += 1
-    if not candidates:
+    count = decide.pull_count(lambda: not candidates, lambda: len(candidates) == 1)
+    if count == "missing":
         return None
-    if len(candidates) != 1:
+    if count == "ambiguous":
         raise ValueError("ambiguous landed dependency pull request")
     number = candidates[0]["number"]
     pr = read(f"pulls/{number}")
-    if (pr["number"] != number or not pr.get("merged") or not pr.get("merged_at")
-            or pr["merge_commit_sha"] != sha or pr["base"]["repo"]["full_name"] != repository
-            or pr["base"]["ref"] != "dev" or pr["user"]["login"] != "dependabot[bot]"):
+    if not decide.landed_pull(
+        lambda: pr["number"] == number,
+        lambda: pr.get("merged"),
+        lambda: pr.get("merged_at"),
+        lambda: pr["merge_commit_sha"] == sha,
+        lambda: pr["base"]["repo"]["full_name"] == repository,
+        lambda: pr["base"]["ref"] == "dev",
+        lambda: pr["user"]["login"] == "dependabot[bot]",
+    ):
         raise ValueError("pull request does not identify this merge")
-    if (pr.get("merged_by") or {}).get("login") != "github-actions[bot]":
-        return None
-    if ((pr.get("auto_merge") or {}).get("enabled_by") or {}).get("login") != "github-actions[bot]":
+    if not decide.actions_merge(
+        lambda: (pr.get("merged_by") or {}).get("login") == "github-actions[bot]",
+        lambda: ((pr.get("auto_merge") or {}).get("enabled_by") or {}).get("login") == "github-actions[bot]",
+    ):
         return None
     commit = read(f"git/commits/{sha}")
     parents = [parent["sha"] for parent in commit["parents"]]
-    if (commit["sha"] != sha or len(parents) != 2
-            or any(not re.fullmatch(r"[0-9a-f]{40}", parent) for parent in parents)
-            or pr["head"]["repo"]["full_name"] != repository or parents[1] != pr["head"]["sha"]):
+    if not decide.merge_parents(
+        lambda: commit["sha"] == sha,
+        lambda: len(parents) == 2,
+        lambda: all(re.fullmatch(r"[0-9a-f]{40}", parent) for parent in parents),
+        lambda: pr["head"]["repo"]["full_name"] == repository,
+        lambda: parents[1] == pr["head"]["sha"],
+    ):
         raise ValueError("Git merge parents do not bind the dependency pull request head")
     return {"pr": number, "base": parents[0], "head": parents[1], "sha": sha}
 

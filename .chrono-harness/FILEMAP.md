@@ -29,3 +29,20 @@ Shell 的路径观察、调用结果、首错和错误后恢复。
 
 
 渲染判据的外部输入来自 Copier 的答案类型与提问顺序、Jinja 的列表拼接、成员观察、去重及 Python 正则匹配。组件依赖由 `copier.yml` 声明。模板把已有依赖中的成员关系、两个保留请求和覆盖键是否存在交给生成的布尔表。该表给出工具成员、安装入口、两类保留组合、仓库名准入和覆盖准入。逐工具覆盖先经准入，再选择覆盖或仓默认通道。模板按这个结果生成实际路径和安装记录。Copier 的 Git 三方更新及冲突提示由现行 `update` 实测，属于外部接口。
+
+## 安装提交、依赖落地与发布
+
+| 文件 | 负责方及输入 | 当前使用方与操作 | 成本 |
+| --- | --- | --- | --- |
+| `verification/delivery.rs` | Copier。program，整 crate 根 `verification/install_target.rs`，操作 `./tests/check.sh` | 使用同一编译结果运行独立预期，并以 `--delivery` 投影已证明的有序判据供落地及发行脚本使用 | 每次检查生成一次 |
+| `.chrono-harness/install-target.sh` | 同一整根以 `--self-install-target` 投影生成安装器已使用的 `Target::Versions` | 本仓 `harness-setup` 在安装前及提交前读取。检查逐字比较，原生两平台作业执行自安装 | 首装读取一个 Shell 片段 |
+| `scaffold/.github/…delivery_decisions.py…`、`.github/delivery_decisions.py` | Copier。前者是生成投影，后者是本仓使用的相对链接。渲染只在启用落地检查或发布时分发 | 两个落地脚本和发布脚本直接调用。检查比对整根输出、本仓和渲染文件 | 每个实际运行的入口导入一次 |
+| `scaffold/.github/…landed_dependency.py…`、`.github/landed_dependency.py` | Copier。后者为相对链接。读取 GitHub 的事件与固定 attempt、PR、Git 父提交 | 本仓 Copier workflow 和启用落地检查的宿主。整根证明和现有回放测试由 `./tests/check.sh` 执行 | GitHub API 读取随关联 PR 页数而变 |
+| `scaffold/.github/…landed_report.py…` | Copier。读取宿主登记的报告路径、响应、保留引用与两条原流 | 渲染的落地工作流与 `tests/test_landed_dependency.py`。同次整根检查验证发布与原流判据 | 原报告和双流读取消耗取决于登记上限 |
+| `.github/release/plan.py`、`.github/release/publish.py` 及 scaffold 中的同名发行脚本 | Copier。读取发布登记、事件来源、预览说明、固定标签及 GitHub 的现役公开状态 | 本仓 Release 与启用发行的宿主直接使用。整根检查及发行原回放测试验证投影调用 | 现有网络步骤，判据无新增 I/O |
+| `tests/fixtures/landed-dependency.json` | Copier。固定 #108 的 GitHub CodeQL、关联 PR 与合并原记录投影 | `tests/test_landed_dependency.py` 与 `tests/test_release.py` 模拟 API 边界 | 一个小型 JSON fixture |
+
+外部观察由 POSIX `test -L/-e/-f`、GitHub JSON、正则匹配、POSIX 路径和文件元数据提供。
+Runner 保留的原件由 `retained-artifacts-v1` 校验并返回，发行标签、版本、验收和完整发布状态由固定的
+`chrono-host-release` 命令判定。Python 将这些观察按原访问顺序交给投影，继续负责 GitHub 及
+Runner I/O。发布脚本的序列化和原错误均由原生产入口消费。

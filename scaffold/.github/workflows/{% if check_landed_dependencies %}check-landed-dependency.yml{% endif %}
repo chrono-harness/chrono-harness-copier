@@ -38,7 +38,9 @@ jobs:
         with:
           ref: ${{ github.workflow_sha }}
           path: workflow
-          sparse-checkout: .github/landed_report.py
+          sparse-checkout: |
+            .github/landed_report.py
+            .github/delivery_decisions.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
