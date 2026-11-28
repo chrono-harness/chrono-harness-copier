@@ -2,8 +2,14 @@
 import json
 import os
 import re
+import sys
 from pathlib import Path
 from urllib.request import urlopen
+
+if __name__ == "__main__":
+    # Python follows the source link for sys.path[0], but the companion has its
+    # installed filename next to the workflow entry.
+    sys.path.insert(0, str(Path(__file__).absolute().parent))
 
 import delivery_decisions as decide
 
