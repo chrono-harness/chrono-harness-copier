@@ -4,10 +4,15 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+
+# The self-hosted release directory is a symlink. Import shared decisions from
+# the workflow's logical .github directory before loading the adjacent plan.
+sys.path.insert(0, str(Path(__file__).absolute().parents[1]))
 
 from plan import attempt_jobs, check_release, config_at, decide, judge, landing_notes, require
 
