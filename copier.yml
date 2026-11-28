@@ -62,18 +62,33 @@ strict_host_adapters:
   default: {}
   help: 选装严格模板部署检查时填写 verus_macro_crate。另填 binary 和 ci_tools 可验证对应的 CI 启动器与标签发布工作流。
   validator: |
+    {%- import 'render-selection.jinja' as policy -%}
     {%- if strict_host_adapters -%}
     {%- set a = strict_host_adapters -%}
-    {%- if a is not mapping or a.keys() | sort not in [['verus_macro_crate'], ['binary', 'ci_tools', 'verus_macro_crate']]
-        or not (a.verus_macro_crate is string and a.verus_macro_crate | regex_search('^[a-z][a-z0-9_]*$')) -%}
+    {%- set keys = a is mapping and policy.adapter_keys[
+        a | length == 1, a | length == 3, 'verus_macro_crate' in a, 'binary' in a, 'ci_tools' in a] -%}
+    {%- set crate = keys and a.verus_macro_crate is string
+        and not not (a.verus_macro_crate | regex_search('^[a-z][a-z0-9_]*\\Z')) -%}
+    {%- if not policy.adapter_crate[keys, crate] -%}
     请填写 verus_macro_crate；验证 CI 和发布入口时还需同时填写 binary 与 ci_tools
     {%- elif a.binary is defined -%}
-    {%- if not (a.binary is string and a.binary | regex_search('^[a-z][a-z0-9-]*$'))
-        or a.ci_tools is string or a.ci_tools is mapping or not (a.ci_tools is sequence and a.ci_tools | length)
-        or a.ci_tools | unique | list | length != a.ci_tools | length -%}
+    {%- set tools = a.ci_tools -%}
+    {%- set binary = a.binary is string and not not (a.binary | regex_search('^[a-z][a-z0-9-]*\\Z')) -%}
+    {%- set array = policy.array[tools is sequence, tools is string, tools is mapping] -%}
+    {%- set unique = namespace(value=true) -%}
+    {%- if array -%}
+    {%- set observed = namespace(items=[]) -%}
+    {%- for tool in tools -%}
+    {%- set name = tool | lower if tool is string else tool -%}
+    {%- if name in observed.items -%}{%- set unique.value = false -%}{%- endif -%}
+    {%- set observed.items = observed.items + [name] -%}
+    {%- endfor -%}
+    {%- endif -%}
+    {%- if not policy.adapter_tools[binary, array, array and not not tools, unique.value] -%}
     请填写有效的发布程序名与非空且唯一的 CI 工具清单
     {%- else -%}
-    {%- for tool in a.ci_tools if not (tool is string and tool | regex_search('^[a-z][a-z0-9-]*$')) -%}
+    {%- for tool in tools if not policy.adapter_name[
+        tool is string, tool is string and not not (tool | regex_search('^[a-z][a-z0-9-]*\\Z'))] -%}
     CI 工具名只接受小写字母、数字和连字符
     {%- endfor -%}
     {%- endif -%}
@@ -87,26 +102,31 @@ native_check_keep_seconds:
   type: int
   default: 0
   help: 原生开发检查的临时编译目录保留多少秒？0 关闭，86400 为一天。宿主通过 host-bootstrap 的 native-scratch run 运行原生检查。
-  validator: "{{ '原生检查目录保留秒数必须在 0 到 18446744073709551615 之间' if native_check_keep_seconds < 0 or native_check_keep_seconds > 18446744073709551615 else '' }}"
+  validator: >-
+    {%- import 'render-selection.jinja' as policy -%}
+    {%- if not policy.native_seconds[native_check_keep_seconds >= 0, native_check_keep_seconds <= policy.native_limit] -%}
+    原生检查目录保留秒数必须在 0 到 {{ policy.native_limit }} 之间
+    {%- endif -%}
 expire_local_check_slots:
   when: "{{ local_check_retention }}"
   type: json
   default: []
   help: 选择可在窗口到期后释放的成功本地完整检查报告，填宿主登记的固定报告相对路径数组。默认空。
   validator: |
+    {%- import 'render-selection.jinja' as policy -%}
     {%- set slots = expire_local_check_slots -%}
-    {%- if slots is string or slots is mapping or slots is not sequence -%}
-    报告路径必须是数组
-    {%- elif slots | select('string') | list | length != slots | length -%}
-    每项报告路径都必须是字符串
-    {%- elif slots | unique(case_sensitive=true) | list | length != slots | length -%}
-    报告路径必须唯一
+    {%- set array = policy.array[slots is sequence, slots is string, slots is mapping] -%}
+    {%- set strings = array and slots | select('string') | list | length == slots | length -%}
+    {%- set unique = strings and slots | unique(case_sensitive=true) | list | length == slots | length -%}
+    {%- set error = policy.report_slots[array, strings, unique] -%}
+    {%- if error -%}
+    {{ error }}
     {%- else -%}
     {%- for slot in slots -%}
     {%- set parts = slot.split('/') -%}
-    {%- if not slot.startswith('.chrono-harness/state/')
-        or slot | regex_search('[\\\\\\x00-\\x1f*?\\[\\]]')
-        or '' in parts or '.' in parts or '..' in parts -%}
+    {%- if not policy.report_slot[
+        slot.startswith('.chrono-harness/state/'), not (slot | regex_search('[\\\\\\x00-\\x1f*?\\[\\]]')),
+        '' in parts, '.' in parts, '..' in parts] -%}
     必须填写 .chrono-harness/state/ 下面的固定文件路径
     {%- endif -%}
     {%- endfor -%}
@@ -160,7 +180,9 @@ dependabot_auto_merge:
 check_landed_dependencies:
   type: bool
   default: false
-  when: "{{ dependabot_updates and dependabot_auto_merge and dev_branch == 'dev' }}"
+  when: >-
+    {%- import 'render-selection.jinja' as policy -%}
+    {{ policy.enable_auto_merge[not not dependabot_updates, dependabot_auto_merge] and dev_branch == 'dev' }}
   help: 为采用 chrono-harness 本地 DELTA 入口（./check.sh）的宿主，在依赖自动合并后按第一父提交运行落地检查。
 github_templates:
   type: bool

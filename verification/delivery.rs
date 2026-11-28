@@ -1,4 +1,5 @@
 use vstd::prelude::*;
+use vstd::vpanic as panic;
 
 verus! {
 
@@ -59,7 +60,7 @@ fn merge_parents(commit: bool, pair: bool, valid_oids: bool, repository: bool, s
     commit && pair && valid_oids && repository && second_is_head
 }
 
-fn artifact_path(in_state: bool, canonical: bool, no_parent: bool, literal: bool, unlinked: bool) -> (accepted: bool)
+pub(crate) fn artifact_path(in_state: bool, canonical: bool, no_parent: bool, literal: bool, unlinked: bool) -> (accepted: bool)
     ensures accepted == (in_state && canonical && no_parent && literal && unlinked),
 {
     in_state && canonical && no_parent && literal && unlinked
@@ -119,10 +120,12 @@ fn landing_publication(preview: bool, has_receipt: bool) -> (accepted: bool)
     preview && has_receipt
 }
 
-fn expect(condition: bool)
+pub(crate) fn expect(condition: bool)
     requires condition,
 {
-    assert(condition);
+    if !condition {
+        panic!();
+    }
 }
 
 fn boundary_expectations() {

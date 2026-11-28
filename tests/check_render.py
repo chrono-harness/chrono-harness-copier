@@ -41,6 +41,8 @@ assert "github.event.pull_request.base.ref == github.event.repository.default_br
 assert "branches:" not in merge_workflow
 for fragment in ["pull_request_target:", "github.event.pull_request.user.login == 'dependabot[bot]'",
                  "github.event.pull_request.head.repo.full_name == github.repository",
+                 "!github.event.pull_request.head.repo.fork", "!github.event.pull_request.draft",
+                 "contents: write", "pull-requests: write",
                  "github.event.pull_request.head.sha", 'gh pr merge --auto --merge --match-head-commit "$HEAD_SHA" "$PR_URL"']:
     assert fragment in merge_workflow, fragment
 assert "uses:" not in merge_workflow and merge_workflow.count("run:") == 1

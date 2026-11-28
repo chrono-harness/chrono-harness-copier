@@ -75,3 +75,141 @@
     (false,): false,
     (true,): true,
 } -%}
+{%- set native_limit = 18446744073709551615 -%}
+{%- set native_seconds = {
+    (false, false): false,
+    (false, true): false,
+    (true, false): false,
+    (true, true): true,
+} -%}
+{%- set array = {
+    (false, false, false): false,
+    (false, false, true): false,
+    (false, true, false): false,
+    (false, true, true): false,
+    (true, false, false): true,
+    (true, false, true): false,
+    (true, true, false): false,
+    (true, true, true): false,
+} -%}
+{%- set report_slots = {
+    (false, false, false): "报告路径必须是数组",
+    (false, false, true): "报告路径必须是数组",
+    (false, true, false): "报告路径必须是数组",
+    (false, true, true): "报告路径必须是数组",
+    (true, false, false): "每项报告路径都必须是字符串",
+    (true, false, true): "每项报告路径都必须是字符串",
+    (true, true, false): "报告路径必须唯一",
+    (true, true, true): "",
+} -%}
+{%- set report_slot = {
+    (false, false, false, false, false): false,
+    (false, false, false, false, true): false,
+    (false, false, false, true, false): false,
+    (false, false, false, true, true): false,
+    (false, false, true, false, false): false,
+    (false, false, true, false, true): false,
+    (false, false, true, true, false): false,
+    (false, false, true, true, true): false,
+    (false, true, false, false, false): false,
+    (false, true, false, false, true): false,
+    (false, true, false, true, false): false,
+    (false, true, false, true, true): false,
+    (false, true, true, false, false): false,
+    (false, true, true, false, true): false,
+    (false, true, true, true, false): false,
+    (false, true, true, true, true): false,
+    (true, false, false, false, false): false,
+    (true, false, false, false, true): false,
+    (true, false, false, true, false): false,
+    (true, false, false, true, true): false,
+    (true, false, true, false, false): false,
+    (true, false, true, false, true): false,
+    (true, false, true, true, false): false,
+    (true, false, true, true, true): false,
+    (true, true, false, false, false): true,
+    (true, true, false, false, true): false,
+    (true, true, false, true, false): false,
+    (true, true, false, true, true): false,
+    (true, true, true, false, false): false,
+    (true, true, true, false, true): false,
+    (true, true, true, true, false): false,
+    (true, true, true, true, true): false,
+} -%}
+{%- set adapter_keys = {
+    (false, false, false, false, false): false,
+    (false, false, false, false, true): false,
+    (false, false, false, true, false): false,
+    (false, false, false, true, true): false,
+    (false, false, true, false, false): false,
+    (false, false, true, false, true): false,
+    (false, false, true, true, false): false,
+    (false, false, true, true, true): false,
+    (false, true, false, false, false): false,
+    (false, true, false, false, true): false,
+    (false, true, false, true, false): false,
+    (false, true, false, true, true): false,
+    (false, true, true, false, false): false,
+    (false, true, true, false, true): false,
+    (false, true, true, true, false): false,
+    (false, true, true, true, true): true,
+    (true, false, false, false, false): false,
+    (true, false, false, false, true): false,
+    (true, false, false, true, false): false,
+    (true, false, false, true, true): false,
+    (true, false, true, false, false): true,
+    (true, false, true, false, true): false,
+    (true, false, true, true, false): false,
+    (true, false, true, true, true): false,
+    (true, true, false, false, false): false,
+    (true, true, false, false, true): false,
+    (true, true, false, true, false): false,
+    (true, true, false, true, true): false,
+    (true, true, true, false, false): true,
+    (true, true, true, false, true): false,
+    (true, true, true, true, false): false,
+    (true, true, true, true, true): true,
+} -%}
+{%- set adapter_crate = {
+    (false, false): false,
+    (false, true): false,
+    (true, false): false,
+    (true, true): true,
+} -%}
+{%- set adapter_tools = {
+    (false, false, false, false): false,
+    (false, false, false, true): false,
+    (false, false, true, false): false,
+    (false, false, true, true): false,
+    (false, true, false, false): false,
+    (false, true, false, true): false,
+    (false, true, true, false): false,
+    (false, true, true, true): false,
+    (true, false, false, false): false,
+    (true, false, false, true): false,
+    (true, false, true, false): false,
+    (true, false, true, true): false,
+    (true, true, false, false): false,
+    (true, true, false, true): false,
+    (true, true, true, false): false,
+    (true, true, true, true): true,
+} -%}
+{%- set adapter_name = {
+    (false, false): false,
+    (false, true): false,
+    (true, false): false,
+    (true, true): true,
+} -%}
+{%- set enable_auto_merge = {
+    (false, false): false,
+    (false, true): false,
+    (true, false): false,
+    (true, true): true,
+} -%}
+{%- macro auto_merge(base) -%}
+github.event.pull_request.base.ref == {{ base }} &&
+github.event.pull_request.user.login == 'dependabot[bot]' &&
+github.event.pull_request.head.repo.full_name == github.repository &&
+!github.event.pull_request.head.repo.fork &&
+!github.event.pull_request.draft
+{%- endmacro -%}
