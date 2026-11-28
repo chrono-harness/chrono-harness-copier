@@ -1,3 +1,4 @@
+mod delivery;
 mod install_selection;
 mod render_selection;
 use vstd::prelude::*;
@@ -85,6 +86,9 @@ fn boundary_expectations() {
     let linked_harness = target_at(0).decide(true, true, true);
     let linked_legacy = target_at(3).decide(true, true, true);
     let dangling_versions = target_at(4).decide(true, false, false);
+    let wrong_versions = Target::Versions.decide(false, true, false);
+    let regular_versions = Target::Versions.decide(false, true, true);
+    let missing_versions = Target::Versions.decide(false, false, false);
     let versions = target_at(5).decide(false, true, true);
     let extra_directory = target_at(5).decide(false, true, false);
     let dangling_extra = target_at(5).decide(true, false, false);
@@ -94,6 +98,9 @@ fn boundary_expectations() {
     assert(linked_harness == Some(Rejection::Directory));
     assert(linked_legacy == Some(Rejection::File));
     assert(dangling_versions == Some(Rejection::File));
+    assert(wrong_versions == Some(Rejection::File));
+    assert(regular_versions is None);
+    assert(missing_versions is None);
     assert(versions is None);
     assert(extra_directory == Some(Rejection::Extra));
     assert(dangling_extra == Some(Rejection::Extra));
@@ -107,6 +114,8 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("--selection") => return install_selection::emit(),
         Some("--render-selection") => return render_selection::emit(),
+        Some("--delivery") => return delivery::emit(),
+        Some("--self-install-target") => return emit_self_install_target(),
         _ => (),
     }
     boundary_expectations();
@@ -168,4 +177,33 @@ fn main() {
         println!(r#"    validate_installation_path "{path}" {role} {test} "{path}""#);
     }
     println!("}}");
+}
+
+// The self-hosted installer only publishes its single mise override file.
+#[verifier::external]
+fn emit_self_install_target() {
+    boundary_expectations();
+    println!("# Generated from verification/install_target.rs.");
+    print!(r#"validate_target() {{
+    target_flags=
+    for target_test in -L -e -f; do
+        if test "$target_test" "$resolved"; then
+            target_flags="$target_flags"1
+        else
+            target_flags="$target_flags"0
+        fi
+    done
+    case "$target_flags" in
+"#);
+    for link in [false, true] {
+        for present in [false, true] {
+            for regular in [false, true] {
+                if let Some(Rejection::File) = Target::Versions.decide(link, present, regular) {
+                    println!("        {}{}{}) fail \"Expected a regular installation selection: $resolved\" ;;",
+                             u8::from(link), u8::from(present), u8::from(regular));
+                }
+            }
+        }
+    }
+    println!("    esac\n}}");
 }

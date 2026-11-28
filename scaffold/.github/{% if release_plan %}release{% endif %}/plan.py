@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 
 
 sys.path.insert(0, str(Path(__file__).absolute().parents[1]))
+import delivery_decisions as decide
 
 
 def require(ok, message):
@@ -89,13 +90,21 @@ def origin_for_preview(config, repository, selected, release):
         prefix = f"Preview of {selected}\n\nDependency landing\n"
         require(body.startswith(prefix), "invalid landing preview notes")
         stored = json.loads(body[len(prefix):])
-        require(type(stored["id"]) is int and stored["id"] > 0
-                and type(stored["attempt"]) is int and stored["attempt"] > 0, "invalid preview attempt")
+        require(decide.codeql_attempt(
+            lambda: type(stored["id"]) is int and stored["id"] > 0,
+            lambda: type(stored["attempt"]) is int and stored["attempt"] > 0,
+        ), "invalid preview attempt")
         run = api(f"repos/{repository}/actions/runs/{stored['id']}/attempts/{stored['attempt']}")
-        require((run["id"], run["run_attempt"]) == (stored["id"], stored["attempt"]), "different preview attempt")
+        require(decide.codeql_attempt(
+            lambda: run["id"] == stored["id"],
+            lambda: run["run_attempt"] == stored["attempt"],
+        ), "different preview attempt")
         receipt, evidence = landing_source(repository, run)
-        require(receipt and receipt["sha"] == selected and landing_notes(selected, receipt) == body,
-                "preview notes disagree with dependency landing")
+        require(decide.recorded_landing(
+            lambda: receipt,
+            lambda: receipt["sha"] == selected,
+            lambda: landing_notes(selected, receipt) == body,
+        ), "preview notes disagree with dependency landing")
         return run, {"landing": evidence}
     return successful_run(repository, "dev", workflow, selected), {}
 
@@ -256,7 +265,10 @@ def plan(config, repository, event, event_name, *, route=None, receipt=None, evi
         return completed
     if route == "dispatch":
         require(config_at(repository, selected) == source_config, "adopted preview has a different release config")
-    landing_enabled = config["kind"] == "copier" and config["check"].get("dependency_landings") is True
+    landing_enabled = decide.landing_enabled(
+        lambda: config["kind"] == "copier",
+        lambda: config["check"].get("dependency_landings") is True,
+    )
     release = public_preview(repository, tag, checksums) if landing_enabled else None
     origin, binding = origin_for_preview(config, repository, selected, release)
     judge("template-promotion-v1", {
@@ -275,10 +287,14 @@ def event_plan(repository, event, event_name, workflow_sha):
     if route == "dev" and event["workflow_run"]["event"] in ("workflow_dispatch", "workflow_run"):
         run = event["workflow_run"]
         publisher = config_at(repository, workflow_sha)
-        require(publisher["kind"] == "copier" and publisher["check"].get("dependency_landings") is True
-                and run["path"] == ".github/workflows/" + publisher["check"]["file"]
-                and run["repository"]["full_name"] == run["head_repository"]["full_name"] == repository
-                and run["status"] == "completed" and run["conclusion"] == "success", "unexpected landing workflow")
+        require(decide.landing_workflow(
+            lambda: publisher["kind"] == "copier",
+            lambda: publisher["check"].get("dependency_landings") is True,
+            lambda: run["path"] == ".github/workflows/" + publisher["check"]["file"],
+            lambda: run["repository"]["full_name"] == run["head_repository"]["full_name"] == repository,
+            lambda: run["status"] == "completed",
+            lambda: run["conclusion"] == "success",
+        ), "unexpected landing workflow")
         receipt, evidence = landing_source(repository, run)
         if receipt is None:
             return {"mode": "complete"}

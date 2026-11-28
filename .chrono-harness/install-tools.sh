@@ -3,6 +3,7 @@
 set -eu
 fail() { echo "$*" >&2; exit 1; }
 . ./.chrono-harness/install-policy.sh
+. ./.chrono-harness/install-target.sh
 if [ "${CHRONO_TOOL_CHANNEL+x}" = x ]; then validate_override "$CHRONO_TOOL_CHANNEL"; fi
 select_platform "$(uname -s)-$(uname -m)" e955b761c6d1819c3710faef74746ecac84d9ee5e9a051c09a67aafe82cde595 01b08b48bf432e21c8f53be131f9320b008a125344bc8b56a4b30a3fd9c3ae0b
 verify() {
@@ -23,11 +24,6 @@ manifest=$work/mise.toml
 : > "$manifest"
 disabled=$(mise settings get disable_tools)
 resolved=$config_dir/zz-chrono-harness-resolved.toml
-validate_target() {
-    if [ -L "$resolved" ] || { [ -e "$resolved" ] && [ ! -f "$resolved" ]; }; then
-        fail "Expected a regular installation selection: $resolved"
-    fi
-}
 validate_target
 export MISE_IGNORED_CONFIG_PATHS="${MISE_IGNORED_CONFIG_PATHS:+$MISE_IGNORED_CONFIG_PATHS:}$resolved"
 export MISE_TRUSTED_CONFIG_PATHS="$work${MISE_TRUSTED_CONFIG_PATHS:+:$MISE_TRUSTED_CONFIG_PATHS}"

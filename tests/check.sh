@@ -9,9 +9,6 @@ copier() {
   uv run --no-project --python ">=3.11" --with-requirements "$copier_requirements" -- copier "$@"
 }
 
-node --test tests/roadmap.test.cjs
-PYTHONDONTWRITEBYTECODE=1 python3 tests/test_landed_dependency.py
-PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" --with-requirements .github/requirements.txt python tests/test_release.py
 if [[ ${1:-} == --managed-scratch ]]; then
   stage=${CHRONO_NATIVE_SCRATCH:?missing managed render directory}
 else
@@ -36,6 +33,13 @@ diff -u .chrono-harness/install-policy.sh "$stage/install-policy.sh"
 diff -u install-target.jinja "$stage/install-target.jinja"
 "$stage/install-target" --render-selection > "$stage/render-selection.jinja"
 diff -u render-selection.jinja "$stage/render-selection.jinja"
+"$stage/install-target" --self-install-target > "$stage/install-target.sh"
+diff -u .chrono-harness/install-target.sh "$stage/install-target.sh"
+"$stage/install-target" --delivery > "$stage/delivery_decisions.py"
+diff -u .github/delivery_decisions.py "$stage/delivery_decisions.py"
+node --test tests/roadmap.test.cjs
+PYTHONDONTWRITEBYTECODE=1 python3 tests/test_landed_dependency.py
+PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" --with-requirements .github/requirements.txt python tests/test_release.py
 copier copy --defaults --vcs-ref HEAD -d repository=chrono-harness/chrono-harness-copier "$PWD" "$stage/default"
 copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d github_templates=false -d manage_roadmap=false . "$stage/empty"
 # Exercise the native update list in existing render cases.
@@ -83,6 +87,7 @@ for kind in copier binary; do
     -d 'features=[]' -d "release_plan=$plan" . "$stage/$kind"
   cmp .github/release/plan.py "$stage/$kind/.github/release/plan.py"
   cmp .github/release/publish.py "$stage/$kind/.github/release/publish.py"
+  cmp .github/delivery_decisions.py "$stage/$kind/.github/delivery_decisions.py"
 done
 # A host can keep roadmap automation while opting out of every locally installed tool.
 test ! -e "$stage/copier/.config/mise/conf.d/chrono-harness.toml"
@@ -130,6 +135,8 @@ cmp .github/workflows/release.yml "$stage/copier/.github/workflows/release.yml"
 grep -q '^  build:' "$stage/binary/.github/workflows/release.yml"
 test ! -e "$stage/empty/.github/workflows/release.yml"
 test ! -e "$stage/empty/.github/release"
+test ! -e "$stage/empty/.github/delivery_decisions.py"
+cmp .github/delivery_decisions.py "$stage/selected/.github/delivery_decisions.py"
 for tool in cache registration diagnostics host-bootstrap host-release inputs judge-routes judge-cost worktree judge-filemap judge-mixed judge-projects judge-ci judge-workflow test-git verus; do
   copier copy --defaults --vcs-ref HEAD \
     -d repository=chrono-harness/chrono-harness-copier -d "features=[\"$tool\"]" . "$stage/$tool"
