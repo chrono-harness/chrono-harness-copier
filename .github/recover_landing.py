@@ -20,7 +20,11 @@ def recover(repository, number, workflow):
 
     def runs(path):
         pages = gh("api", "--paginate", "--slurp", f"repos/{repository}/{path}&per_page=100")
-        return [run for page in json.loads(pages) for run in page["workflow_runs"]]
+        pages = json.loads(pages)
+        rows = [run for page in pages for run in page["workflow_runs"]]
+        if len(rows) < pages[0]["total_count"]:
+            raise ValueError("GitHub returned an incomplete run list")
+        return rows
 
     pull = read(f"pulls/{number}")
     sha = pull["merge_commit_sha"] or ""

@@ -6,13 +6,12 @@ import tempfile
 from pathlib import Path
 import sys
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / ".github"))
 from landed_dependency import bind
 from recover_landing import recover
-from unittest.mock import patch
 
 
 class LandedDependency(unittest.TestCase):
@@ -42,7 +41,8 @@ class LandedDependency(unittest.TestCase):
                 else:
                     self.assertEqual(path, "actions/workflows/copier.yml/runs?branch=dev&created=%3E%3D2026-11-27T00%3A00%3A00Z&per_page=100")
                     rows = existing
-                return json.dumps([{"workflow_runs": []}, {"workflow_runs": rows}])
+                return json.dumps([{"total_count": len(rows), "workflow_runs": []},
+                                   {"total_count": len(rows), "workflow_runs": rows}])
             if args[0] == "workflow":
                 self.assertEqual(args, ("workflow", "run", "copier.yml", "--repo", self.repo,
                                         "--ref", "dev", "-f", "codeql_attempt=45895050659/1"))
