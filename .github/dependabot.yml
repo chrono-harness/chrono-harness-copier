@@ -7,7 +7,8 @@ updates:
         - '*'
     package-ecosystem: github-actions
     schedule:
-      interval: daily
+      cronjob: 17 22 * * *
+      interval: cron
     target-branch: dev
   - directories:
     - /.github
