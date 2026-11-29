@@ -11,6 +11,8 @@ from unittest.mock import Mock
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / ".github"))
 from landed_dependency import bind
+from recover_landing import recover
+from unittest.mock import patch
 
 
 class LandedDependency(unittest.TestCase):
@@ -28,6 +30,51 @@ class LandedDependency(unittest.TestCase):
 
     def native(self):
         return bind(self.repo, "workflow_run", {"workflow_run": self.run}, self.read)
+
+    def recover_by_number(self, existing, sources=None):
+        run = dict(self.run, created_at="2026-11-27T00:00:00Z")
+        prefix = f"repos/{self.repo}/"
+        def response(*args):
+            if args[:3] == ("api", "--paginate", "--slurp"):
+                path = args[3][len(prefix):]
+                if path == f"actions/runs?event=dynamic&head_sha={self.sha}&per_page=100":
+                    rows = [run] if sources is None else sources
+                else:
+                    self.assertEqual(path, "actions/workflows/copier.yml/runs?branch=dev&created=%3E%3D2026-11-27T00%3A00%3A00Z&per_page=100")
+                    rows = existing
+                return json.dumps([{"workflow_runs": []}, {"workflow_runs": rows}])
+            if args[0] == "workflow":
+                self.assertEqual(args, ("workflow", "run", "copier.yml", "--repo", self.repo,
+                                        "--ref", "dev", "-f", "codeql_attempt=45895050659/1"))
+                return "recovery run URL"
+            command, route = args
+            self.assertEqual(command, "api")
+            self.assertTrue(route.startswith(prefix))
+            return json.dumps(self.routes[route[len(prefix):]])
+        with patch("recover_landing.gh", side_effect=response) as cli:
+            result = recover(self.repo, 108, "copier.yml")
+        return result, [call for call in cli.call_args_list if call.args[0] == "workflow"]
+
+    def test_pr_recovery_dispatches_the_original_attempt_once(self):
+        result, dispatches = self.recover_by_number([])
+        self.assertEqual(len(dispatches), 1)
+        self.assertEqual(result["outcome"], "dispatched")
+        self.assertEqual(result["landing"]["sha"], self.sha)
+        self.assertEqual(result["receipt"], "recovery run URL")
+
+    def test_pr_recovery_reuses_prior_dispatch_after_dev_moves(self):
+        earlier = dict(display_title="CodeQL 45895050659/1", event="workflow_dispatch",
+                       html_url="previous run URL", run_attempt=1,
+                       head_sha="a"*40, status="completed", conclusion="failure")
+        result, dispatches = self.recover_by_number([earlier])
+        self.assertEqual(dispatches, [])
+        self.assertEqual(result["outcome"], "existing")
+        self.assertEqual(result["runs"][0]["conclusion"], "failure")
+
+    def test_pr_recovery_rejects_missing_or_ambiguous_sources(self):
+        for rows in ([], [self.run, self.run]):
+            with self.assertRaisesRegex(ValueError, "expected one successful CodeQL"):
+                self.recover_by_number([], rows)
 
     def recovery(self, source="45895050659/1"):
         return bind(self.repo, "workflow_dispatch", {"inputs": {"codeql_attempt": source}}, self.read)

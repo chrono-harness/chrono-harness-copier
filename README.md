@@ -122,6 +122,16 @@ Copier 源码产品可选 `version_policy: next_patch`。新提交在最高已�
 
 ## 开发模板
 
+### 从已合并的依赖 PR 恢复落地检查
+
+在 Copier 仓的检出中运行以下命令。第一个参数是宿主仓，第二个是 Dependabot PR 编号。命令通过已登录的 `gh` 查找该合并提交的原始 CodeQL 运行，使用已部署工作流的同一套规则核对 PR、合并者、两个父提交和 run/attempt。
+
+```sh
+python3 .github/recover_landing.py chrono-harness/chrono-harness-judge-ci 88 --dispatch check-landed-dependency.yml
+```
+
+Copier 自身使用 `copier.yml`。省略 `--dispatch` 可只读取来源。JSON 中的 `existing` 列出 GitHub 已记录的运行、链接及实际状态，`dispatched` 给出本次请求的回执。收到运行完成事件后，按回执核对落地作业和原始产物。派发连接中断时，以打印出的仓库、工作流和 CodeQL ID/attempt 核实 GitHub 是否已经受理。GitHub 记录请求前，并发派发者可能同时提交请求。
+
 模板选项在 `copier.yml`，写入宿主的文件在 `scaffold/`。修改模板后，从仓库根目录运行 `./tests/check.sh`。
 
 Copier 首次渲染从模板内的 `.chrono-harness/published-rules.json` 读取发布数据。更新本仓固定的 chrono-instructions 后，运行 `mise run refresh-template-rules` 从该发行的 `publish-rules` 输出刷新快照，并通过本仓自检核对首份指南。下载模板后，本地首次生成可以离线进行。
