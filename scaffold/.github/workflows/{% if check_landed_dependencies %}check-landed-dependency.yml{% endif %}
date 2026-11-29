@@ -1,11 +1,12 @@
 name: Check landed dependency
 run-name: >-
-  ${{ github.event_name == 'workflow_run' && format('CodeQL {0}/{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || format('CodeQL {0}', inputs.codeql_attempt) }}
+  ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && format('PR check {0}/{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) ||
+      github.event_name == 'workflow_run' && format('CodeQL {0}/{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || format('CodeQL {0}', inputs.codeql_attempt) }}
 on:
   workflow_run:
-    workflows: [CodeQL]
+    workflows: [CodeQL, check]
     types: [completed]
-    branches: [dev]
+    branches: [dev, 'dependabot/**']
   workflow_dispatch:
     inputs:
       codeql_attempt:
@@ -15,7 +16,7 @@ permissions:
   contents: read
 jobs:
   source:
-    if: github.ref == 'refs/heads/dev' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    if: github.ref == 'refs/heads/dev' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'dynamic' && github.event.workflow_run.head_branch == 'dev' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
     outputs:
       sha: ${{ steps.source.outputs.sha }}
@@ -27,10 +28,33 @@ jobs:
           persist-credentials: false
       - id: source
         run: python3 .github/landed_dependency.py
+  pr-source:
+    if: >-
+      github.ref == 'refs/heads/dev' && github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.path == '.github/workflows/check.yml' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' && startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      sha: ${{ steps.merge.outputs.sha }}
+      base: ${{ steps.merge.outputs.base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/landed_dependency.py --pr-check .github/workflows/check.yml
   check:
-    name: Check landed ${{ needs.source.outputs.sha }}
-    needs: source
-    if: needs.source.outputs.sha != ''
+    name: Check landed ${{ needs.source.outputs.sha || needs.pr-source.outputs.sha }}
+    needs: [source, pr-source]
+    if: always() && (needs.source.outputs.sha != '' || needs.pr-source.outputs.sha != '')
     runs-on: macos-15
     steps:
       - name: Read the landing report consumer from the workflow revision
@@ -45,7 +69,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ needs.source.outputs.sha }}
+          ref: ${{ needs.source.outputs.sha || needs.pr-source.outputs.sha }}
           path: host
           fetch-depth: 2
           persist-credentials: false
@@ -57,8 +81,8 @@ jobs:
         working-directory: host
         shell: bash
         env:
-          BASE: ${{ needs.source.outputs.base }}
-          CANDIDATE: ${{ needs.source.outputs.sha }}
+          BASE: ${{ needs.source.outputs.base || needs.pr-source.outputs.base }}
+          CANDIDATE: ${{ needs.source.outputs.sha || needs.pr-source.outputs.sha }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$CANDIDATE"
@@ -73,14 +97,14 @@ jobs:
         id: landing
         working-directory: host
         env:
-          BASE: ${{ needs.source.outputs.base }}
-          CANDIDATE: ${{ needs.source.outputs.sha }}
+          BASE: ${{ needs.source.outputs.base || needs.pr-source.outputs.base }}
+          CANDIDATE: ${{ needs.source.outputs.sha || needs.pr-source.outputs.sha }}
         run: python3 ../workflow/.github/landed_report.py "$BASE" "$CANDIDATE"
       - name: Preserve the landed check and its original operations
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: landed-check-${{ needs.source.outputs.sha }}
+          name: landed-check-${{ needs.source.outputs.sha || needs.pr-source.outputs.sha }}
           path: ${{ steps.landing.outputs.paths || 'host/.chrono-harness/state/collection/' }}
           include-hidden-files: true
           if-no-files-found: error
