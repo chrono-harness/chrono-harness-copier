@@ -570,7 +570,6 @@ class LandingRun(unittest.TestCase):
                        "pulls/108": data["pull"], f"git/commits/{self.sha}": data["commit"]}
         self.jobs = [{"id": 140237521534}]
         self.ancestry = self.enterContext(patch.object(plan, "contains"))
-        self.enterContext(patch("landed_dependency.public_read", side_effect=lambda repo, path: self.routes[path]))
         self.api = self.enterContext(patch.object(plan, "api",
             side_effect=lambda path: self.routes[path.removeprefix(f"repos/{self.repository}/")]))
         self.attempt_jobs = self.enterContext(patch.object(plan, "attempt_jobs", return_value=self.jobs))

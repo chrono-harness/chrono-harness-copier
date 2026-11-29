@@ -15,6 +15,22 @@ from landed_dependency import bind, pr_check_landing
 from recover_landing import recover
 
 
+class GitHubRead(unittest.TestCase):
+    def test_token_uses_authenticated_gh_and_surfaces_its_error(self):
+        import landed_dependency
+        from subprocess import CalledProcessError
+
+        with patch.dict(os.environ, {"GH_TOKEN": "fixture"}), \
+                patch.object(landed_dependency.subprocess, "check_output", return_value=b'{"id":1}') as gh, \
+                patch.object(landed_dependency, "urlopen") as anonymous:
+            self.assertEqual(landed_dependency.public_read("org/repo", "pulls/1"), {"id": 1})
+            gh.assert_called_once_with(["gh", "api", "repos/org/repo/pulls/1"], timeout=30)
+            gh.side_effect = CalledProcessError(1, "gh")
+            with self.assertRaises(CalledProcessError):
+                landed_dependency.public_read("org/repo", "pulls/1")
+            anonymous.assert_not_called()
+
+
 class LandedDependency(unittest.TestCase):
     def setUp(self):
         data = json.loads((root / "tests/fixtures/landed-dependency.json").read_text())

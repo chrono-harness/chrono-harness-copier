@@ -60,7 +60,7 @@ def attempt_jobs(repository, run_id, attempt):
 
 def landing_source(repository, run):
     # Resolve the upstream attempt from the checked workflow revision.
-    from landed_dependency import codeql_attempt, public_read, select
+    from landed_dependency import codeql_attempt, select
     require(re.fullmatch(r"[0-9a-f]{40}", run["head_sha"]), "invalid landing workflow revision")
     contains(repository, run["head_sha"], "dev")
     if run["path"] == ".github/workflows/dependency-landing.yml":
@@ -69,7 +69,7 @@ def landing_source(repository, run):
     require(title and run["event"] in ("workflow_dispatch", "workflow_run"), "invalid landing event or CodeQL locator")
     codeql_id, attempt = map(int, title.groups())
     def read(path):
-        return public_read(repository, path)
+        return api(f"repos/{repository}/{path}")
     codeql = codeql_attempt(codeql_id, attempt, read)
     selected = select(repository, codeql, read)
     if selected is None:

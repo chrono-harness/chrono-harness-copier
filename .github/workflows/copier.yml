@@ -35,6 +35,10 @@ jobs:
       - run: pipx install uv
       - run: ./tests/check.sh
   source:
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
     name: Select landed dependency
     if: github.ref == 'refs/heads/dev' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
@@ -48,6 +52,8 @@ jobs:
           persist-credentials: false
       - id: source
         name: Select the landed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 .github/landed_dependency.py
   check-landing:
     name: Check landed ${{ needs.source.outputs.sha }}
