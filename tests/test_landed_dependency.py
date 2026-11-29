@@ -10,7 +10,8 @@ from unittest.mock import Mock, patch
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / ".github"))
-from landed_dependency import bind
+from urllib.error import HTTPError
+from landed_dependency import bind, pr_check_landing
 from recover_landing import recover
 
 
@@ -78,6 +79,68 @@ class LandedDependency(unittest.TestCase):
 
     def recovery(self, source="45895050659/1"):
         return bind(self.repo, "workflow_dispatch", {"inputs": {"codeql_attempt": source}}, self.read)
+
+    def make_pr_check(self):
+        pr = dict(self.pull, head=dict(self.pull["head"], ref="dependabot/cargo/dev/real"),
+                  auto_merge=dict(self.pull["auto_merge"], merge_method="merge"))
+        run = dict(self.run, event="pull_request", path=".github/workflows/check.yml",
+                   head_sha=pr["head"]["sha"], head_branch=pr["head"]["ref"], actor=pr["user"])
+        self.routes[f"commits/{run['head_sha']}/pulls?per_page=100&page=1"] = [pr]
+        self.routes["pulls/108"] = pr
+        return run, pr
+
+    def test_pr_check_replays_both_parents_without_a_write_after_merge(self):
+        run, pr = self.make_pr_check()
+        merge = Mock()
+        result = pr_check_landing(self.repo, run["path"], run, self.read, merge)
+        self.assertEqual((result["pr"], result["sha"], result["head"], result["base"]),
+                         (108, self.sha, pr["head"]["sha"], self.commit["parents"][0]["sha"]))
+        self.assertEqual(result["pr_check_run"], run["id"])
+        merge.assert_not_called()
+        self.assertEqual(result, pr_check_landing(self.repo, run["path"], run, self.read))
+
+    def test_pending_auto_merge_finishes_or_reconciles_both_writers(self):
+        for racing in (False, True):
+            with self.subTest(racing=racing):
+                run, pr = self.make_pr_check()
+                self.routes["pulls/108"] = dict(pr, state="open", merged=False)
+                def finish(repo, number, head):
+                    self.assertEqual((repo, number, head), (self.repo, 108, pr["head"]["sha"]))
+                    self.routes["pulls/108"] = pr
+                    if racing:
+                        raise HTTPError("merge", 405, "already merged", {}, None)
+                    return {"merged": True, "sha": self.sha}
+                result = pr_check_landing(self.repo, run["path"], run, self.read, finish)
+                self.assertEqual(result["sha"], self.sha)
+
+    def test_pr_check_leaves_failed_protection_and_readonly_pending_visible(self):
+        run, pr = self.make_pr_check()
+        self.routes["pulls/108"] = dict(pr, state="open", merged=False)
+        with self.assertRaisesRegex(ValueError, "has not merged"):
+            pr_check_landing(self.repo, run["path"], run, self.read)
+        rejected = Mock(side_effect=HTTPError("merge", 405, "required checks", {}, None))
+        with self.assertRaisesRegex(ValueError, "protected merge did not land"):
+            pr_check_landing(self.repo, run["path"], run, self.read, rejected)
+        rejected.assert_called_once_with(self.repo, 108, pr["head"]["sha"])
+
+    def test_pr_check_rejects_untrusted_or_stale_input_before_any_write(self):
+        for field, value in (("head_repository", {"full_name":"other/fork"}), ("actor", {"login":"other"}),
+                             ("path", ".github/workflows/other.yml"), ("event", "push"),
+                             ("conclusion", "failure"), ("head_branch", "feature/other")):
+            run, _ = self.make_pr_check()
+            merge = Mock()
+            with self.assertRaisesRegex(ValueError, "expected the successful"):
+                pr_check_landing(self.repo, ".github/workflows/check.yml", dict(run, **{field:value}), self.read, merge)
+            merge.assert_not_called()
+        for change in ({"auto_merge":None}, {"draft":True},
+                       {"head":dict(self.pull["head"], ref="another-branch")},
+                       {"base":dict(self.pull["base"], ref="main")}):
+            run, pr = self.make_pr_check()
+            self.routes["pulls/108"] = dict(pr, merged=False, state="open", **change)
+            merge = Mock()
+            with self.assertRaises(ValueError):
+                pr_check_landing(self.repo, run["path"], run, self.read, merge)
+            merge.assert_not_called()
 
     def test_original_notification_and_recovery_bind_the_same_landed_commit(self):
         result = self.native()
