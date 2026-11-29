@@ -122,6 +122,8 @@ dev 落地检查通过后，工作流以该次检查的运行号发布预览。�
 
 Copier 源码产品可选 `version_policy: next_patch`。新提交在最高已公开正式版上递增补丁。需要次版本或主版本时，将仓内 `version` 提高到对应目标。路线图将新事项分配到同一版本里程碑。已经正式发布的提交或其祖先再次收到事件时直接结束。默认的 `explicit` 采用仓内版本，二进制产品沿用原生程序的版本声明。
 
+本仓在 `release.json` 中启用 `check.pr_check_landings`。GitHub 完成 Dependabot 的普通 PR 检查时，`Dependabot landing` 核对已开启的自动合并、固定 PR head 和真实合并记录，再对合并提交执行本仓检查。Release 用同一 PR 检查的运行号命名预览，并在晋升时重读两个工作流的具体尝试、PR 和合并提交。
+
 ### 从已合并的依赖 PR 恢复落地检查
 
 在 Copier 仓的检出中运行以下命令。第一个参数是宿主仓，第二个是 Dependabot PR 编号。命令通过已登录的 `gh` 查找该合并提交的原始 CodeQL 运行，使用已部署工作流的同一套规则核对 PR、合并者、两个父提交和 run/attempt。

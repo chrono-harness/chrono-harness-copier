@@ -33,6 +33,7 @@ publisher_workflow: Release
 release_plan:
     check:
         dependency_landings: true
+        pr_check_landings: true
         file: copier.yml
         name: Copier
     consumer:

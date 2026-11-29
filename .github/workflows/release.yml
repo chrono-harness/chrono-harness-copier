@@ -1,7 +1,7 @@
 name: Release
 on:
   workflow_run:
-    workflows: ["Copier"]
+    workflows: ["Copier", "Dependabot landing"]
     types: [completed]
     branches: [dev, main]
   workflow_dispatch:

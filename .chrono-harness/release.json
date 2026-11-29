@@ -4,7 +4,8 @@
   "check": {
     "file": "copier.yml",
     "name": "Copier",
-    "dependency_landings": true
+    "dependency_landings": true,
+    "pr_check_landings": true
   },
   "consumer": {
     "repository": "chrono-harness/chrono-harness-example",

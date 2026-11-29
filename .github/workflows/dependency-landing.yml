@@ -1,0 +1,51 @@
+name: Dependabot landing
+run-name: PR check ${{ github.event.workflow_run.id }}/${{ github.event.workflow_run.run_attempt }}
+on:
+  workflow_run:
+    workflows: [Copier]
+    types: [completed]
+    branches: ['dependabot/**']
+permissions:
+  contents: read
+jobs:
+  source:
+    name: Select landed dependency
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - id: source
+        name: Select the landed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/landed_dependency.py --pr-check .github/workflows/copier.yml
+  check-landing:
+    name: Check landed ${{ needs.source.outputs.sha }}
+    needs: source
+    if: needs.source.outputs.sha != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
+        with:
+          version: 2026.11.12
+          cache: false
+          install: false
+      - run: mise install rust http:verus
+      - run: pipx install uv
+      - name: Check the landed commit
+        run: ./tests/check.sh

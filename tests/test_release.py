@@ -630,6 +630,66 @@ class LandingRun(unittest.TestCase):
             plan.landing_source(self.repository, self.run)
 
 
+class PullCheckLanding(ReleaseAdapterTest):
+    def setUp(self):
+        super().setUp()
+        self.repo = "chrono-harness/chrono-harness-copier"
+        self.wrapper = dict(run, id=111, run_attempt=2, event="workflow_run", run_number=1,
+                            display_title="PR check 222/3", path=".github/workflows/dependency-landing.yml")
+        self.upstream = dict(id=222, run_attempt=3, run_number=37)
+        self.pull = {"number": 108}
+        self.commit = {"sha": sha, "parents": []}
+        self.checked = {"pr": 108, "head": "c" * 40, "base": "b" * 40, "sha": sha,
+                        "pr_check_run": 222, "pr_check_attempt": 3}
+        self.settings = {"kind": "copier", "version": "0.1.0", "check": {
+            "file": "copier.yml", "dependency_landings": True, "pr_check_landings": True}}
+        self.jobs = [{"id": 333}]
+        routes = {"actions/runs/222/attempts/3": self.upstream, "pulls/108": self.pull,
+                  "commits/" + sha: self.commit, "actions/runs/111/attempts/2": self.wrapper}
+        self.enterContext(patch.object(plan, "api", side_effect=lambda path: routes[path.removeprefix(f"repos/{self.repo}/")]))
+        self.enterContext(patch.object(plan, "config_at", return_value=self.settings))
+        self.enterContext(patch.object(plan, "contains"))
+        self.attempt_jobs = self.enterContext(patch.object(plan, "attempt_jobs", return_value=self.jobs))
+        self.select = self.enterContext(patch("landed_dependency.pr_check_landing", return_value=self.checked))
+
+    def test_source_and_promotion_revalidate_the_same_pull_and_workflow_attempts(self):
+        receipt, evidence = plan.landing_source(self.repo, self.wrapper)
+        self.assertEqual(receipt, {**self.checked, "id": 111, "attempt": 2, "event": "workflow_run"})
+        self.assertEqual(evidence, {"id": 111, "attempt": 2, "event": "workflow_run",
+            "pr_check_run": 222, "pr_check_attempt": 3, "jobs": self.jobs, "pr_check": self.upstream,
+            "pull_request": self.pull, "commit": self.commit})
+        self.assertEqual(self.select.call_args.args[:3],
+                         (self.repo, ".github/workflows/copier.yml", self.upstream))
+        self.assertEqual(len(self.select.call_args.args), 4)
+        self.attempt_jobs.assert_called_once_with(self.repo, 111, 2)
+        args = (self.settings, self.repo, sha)
+        self.assertEqual(plan.origin_for_preview(*args, {"body": plan.landing_notes(sha, receipt)}),
+                         (self.wrapper, {"landing": evidence}))
+        with self.assertRaisesRegex(ValueError, "preview notes disagree"):
+            plan.origin_for_preview(*args, {"body": plan.landing_notes(sha, dict(receipt, pr_check_attempt=4))})
+        with patch.object(plan, "api", return_value=[]):
+            result = plan.plan(self.settings, self.repo, {"workflow_run": self.wrapper}, "workflow_run",
+                               route="dev", receipt=receipt, evidence=evidence)
+        self.assertEqual(result["tag"], "v0.1.0-alpha.37")
+
+    def test_attempt_configuration_and_ineligible_pull_cannot_publish(self):
+        self.select.return_value = None
+        self.assertEqual(plan.landing_source(self.repo, self.wrapper), (None, None))
+        self.attempt_jobs.assert_not_called()
+        self.select.reset_mock()
+        for field, value, error in (("event", "workflow_dispatch", "not enabled"),
+                                    ("display_title", "PR check 222/0", "locator")):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, error):
+                plan.landing_source(self.repo, dict(self.wrapper, **{field: value}))
+        self.upstream["run_attempt"] = 4
+        with self.assertRaisesRegex(ValueError, "different PR check attempt"):
+            plan.landing_source(self.repo, self.wrapper)
+        del self.settings["check"]["pr_check_landings"]
+        with self.assertRaisesRegex(ValueError, "not enabled"):
+            plan.landing_source(self.repo, self.wrapper)
+        self.select.assert_not_called()
+
+
 class CopierPromotion(ReleaseAdapterTest):
     source = "chrono-harness/chrono-harness-copier"
     preview = "v0.1.0-alpha.15"
