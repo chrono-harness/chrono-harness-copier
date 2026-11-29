@@ -2,6 +2,7 @@
 
 | 文件 | 负责方及输入 | 当前使用方与操作 | 成本 |
 | --- | --- | --- | --- |
+| `.github/checkout_landed.py` | Copier。读取固定 dev 检出、候选合并 SHA 和已核实的第一父提交 | 本仓两个落地工作流在执行安装或业务代码前核对 Git 祖先和实际检出。测试模拟 Git，包括祖先或第一父不匹配 | 无额外网络接口，操作本地 Git 历史 |
 | `.github/workflows/dependency-landing.yml` | Copier。本仓已完成的普通 Dependabot PR 检查，调用共享选择器核对固定 head、合并记录及 Git 父提交 | 以只读权限检查合并提交。Release 用固定上下游 attempt、作业和原始 PR/commit 响应重新核对来源 | 依赖 PR 成功时调用 GitHub API，命中后运行一次本仓检查 |
 | `.github/recover_landing.py` | Copier。输入为宿主仓库、已合并 PR 编号和可选工作流文件名。使用 `.github/landed_dependency.py` 核对 GitHub 原件 | 维护者恢复依赖更新的落地检查。`tests/test_landed_dependency.py` 模拟 GitHub 命令并验证派发、复用和歧义结果 | 按一次恢复读取 PR、固定提交和相关运行，使用已有 gh 权限 |
 | `verification/install_target.rs` | Copier。`program`，证明根为该文件。输入是访问顺序及 Shell 的路径观察 | `tests/check.sh` 编译整 crate，执行边界证明，再运行同一编译结果生成模板片段 | 未知 |

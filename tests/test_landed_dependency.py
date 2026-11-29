@@ -270,5 +270,39 @@ class LandedReports(unittest.TestCase):
             self.check()
 
 
+class ProtectedCheckout(unittest.TestCase):
+    def test_only_the_registered_parent_and_protected_ancestor_can_be_checked_out(self):
+        import checkout_landed
+        from unittest.mock import call, patch
+        from subprocess import CalledProcessError
+
+        candidate, base, tip = "a" * 40, "b" * 40, "c" * 40
+        with patch.object(checkout_landed.subprocess, "check_output") as read, \
+                patch.object(checkout_landed.subprocess, "run") as run:
+            with self.assertRaisesRegex(ValueError, "full commit IDs"):
+                checkout_landed.checkout("dev", base)
+            read.assert_not_called()
+            run.side_effect = CalledProcessError(1, "git merge-base")
+            read.return_value = tip
+            with self.assertRaises(CalledProcessError):
+                checkout_landed.checkout(candidate, base)
+            run.assert_called_once_with(["git", "merge-base", "--is-ancestor", candidate, tip], check=True)
+            run.reset_mock()
+            run.side_effect = None
+            read.side_effect = [tip, tip]
+            with self.assertRaisesRegex(ValueError, "first parent"):
+                checkout_landed.checkout(candidate, base)
+            self.assertEqual(run.call_count, 1)
+            run.reset_mock()
+            read.side_effect = [tip, base, candidate]
+            checkout_landed.checkout(candidate, base)
+            self.assertEqual(run.call_args_list, [
+                call(["git", "merge-base", "--is-ancestor", candidate, tip], check=True),
+                call(["git", "checkout", "--detach", candidate], check=True)])
+            read.side_effect = [tip, base, tip]
+            with self.assertRaisesRegex(ValueError, "selected merge"):
+                checkout_landed.checkout(candidate, base)
+
+
 if __name__ == "__main__":
     unittest.main()
