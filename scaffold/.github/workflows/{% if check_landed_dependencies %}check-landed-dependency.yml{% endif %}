@@ -16,6 +16,10 @@ permissions:
   contents: read
 jobs:
   source:
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
     if: github.ref == 'refs/heads/dev' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'dynamic' && github.event.workflow_run.head_branch == 'dev' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
     outputs:
@@ -27,6 +31,8 @@ jobs:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
       - id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 .github/landed_dependency.py
   pr-source:
     if: >-

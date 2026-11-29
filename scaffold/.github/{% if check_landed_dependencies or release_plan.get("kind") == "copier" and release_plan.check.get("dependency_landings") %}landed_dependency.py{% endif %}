@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from urllib.error import HTTPError
@@ -16,6 +17,8 @@ import delivery_decisions as decide
 
 
 def public_read(repository, path):
+    if os.environ.get("GH_TOKEN"):
+        return json.loads(subprocess.check_output(["gh", "api", f"repos/{repository}/{path}"], timeout=30))
     with urlopen(f"https://api.github.com/repos/{repository}/{path}", timeout=30) as reply:
         return json.load(reply)
 

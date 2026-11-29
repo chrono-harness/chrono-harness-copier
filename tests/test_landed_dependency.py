@@ -15,6 +15,22 @@ from landed_dependency import bind, pr_check_landing
 from recover_landing import recover
 
 
+class GitHubRead(unittest.TestCase):
+    def test_token_uses_authenticated_gh_and_surfaces_its_error(self):
+        import landed_dependency
+        from subprocess import CalledProcessError
+
+        with patch.dict(os.environ, {"GH_TOKEN": "fixture"}), \
+                patch.object(landed_dependency.subprocess, "check_output", return_value=b'{"id":1}') as gh, \
+                patch.object(landed_dependency, "urlopen") as anonymous:
+            self.assertEqual(landed_dependency.public_read("org/repo", "pulls/1"), {"id": 1})
+            gh.assert_called_once_with(["gh", "api", "repos/org/repo/pulls/1"], timeout=30)
+            gh.side_effect = CalledProcessError(1, "gh")
+            with self.assertRaises(CalledProcessError):
+                landed_dependency.public_read("org/repo", "pulls/1")
+            anonymous.assert_not_called()
+
+
 class LandedDependency(unittest.TestCase):
     def setUp(self):
         data = json.loads((root / "tests/fixtures/landed-dependency.json").read_text())
@@ -268,6 +284,40 @@ class LandedReports(unittest.TestCase):
                                         "original":{"path":"../unrelated","sha256":"0"*64}}))
         with self.assertRaisesRegex(ValueError, "artifact path"):
             self.check()
+
+
+class ProtectedCheckout(unittest.TestCase):
+    def test_only_the_registered_parent_and_protected_ancestor_can_be_checked_out(self):
+        import checkout_landed
+        from unittest.mock import call, patch
+        from subprocess import CalledProcessError
+
+        candidate, base, tip = "a" * 40, "b" * 40, "c" * 40
+        with patch.object(checkout_landed.subprocess, "check_output") as read, \
+                patch.object(checkout_landed.subprocess, "run") as run:
+            with self.assertRaisesRegex(ValueError, "full commit IDs"):
+                checkout_landed.checkout("dev", base)
+            read.assert_not_called()
+            run.side_effect = CalledProcessError(1, "git merge-base")
+            read.return_value = tip
+            with self.assertRaises(CalledProcessError):
+                checkout_landed.checkout(candidate, base)
+            run.assert_called_once_with(["git", "merge-base", "--is-ancestor", candidate, tip], check=True)
+            run.reset_mock()
+            run.side_effect = None
+            read.side_effect = [tip, tip]
+            with self.assertRaisesRegex(ValueError, "first parent"):
+                checkout_landed.checkout(candidate, base)
+            self.assertEqual(run.call_count, 1)
+            run.reset_mock()
+            read.side_effect = [tip, base, candidate]
+            checkout_landed.checkout(candidate, base)
+            self.assertEqual(run.call_args_list, [
+                call(["git", "merge-base", "--is-ancestor", candidate, tip], check=True),
+                call(["git", "checkout", "--detach", candidate], check=True)])
+            read.side_effect = [tip, base, tip]
+            with self.assertRaisesRegex(ValueError, "selected merge"):
+                checkout_landed.checkout(candidate, base)
 
 
 if __name__ == "__main__":

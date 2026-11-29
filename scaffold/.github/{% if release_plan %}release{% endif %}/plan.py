@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -58,16 +59,17 @@ def attempt_jobs(repository, run_id, attempt):
 
 
 def landing_source(repository, run):
-    # The check workflow supplies the CodeQL locator in its run title. GitHub supplies
-    # the pull, parents and the jobs in this exact attempt independently of the tests.
-    from landed_dependency import codeql_attempt, public_read, select
+    # Resolve the upstream attempt from the checked workflow revision.
+    from landed_dependency import codeql_attempt, select
     require(re.fullmatch(r"[0-9a-f]{40}", run["head_sha"]), "invalid landing workflow revision")
     contains(repository, run["head_sha"], "dev")
+    if run["path"] == ".github/workflows/dependency-landing.yml":
+        return pr_check_source(repository, run)
     title = re.fullmatch(r"CodeQL ([1-9][0-9]*)/([1-9][0-9]*)", run["display_title"])
     require(title and run["event"] in ("workflow_dispatch", "workflow_run"), "invalid landing event or CodeQL locator")
     codeql_id, attempt = map(int, title.groups())
     def read(path):
-        return public_read(repository, path)
+        return api(f"repos/{repository}/{path}")
     codeql = codeql_attempt(codeql_id, attempt, read)
     selected = select(repository, codeql, read)
     if selected is None:
@@ -77,6 +79,32 @@ def landing_source(repository, run):
               "codeql_run": codeql_id, "codeql_attempt": attempt}
     jobs = attempt_jobs(repository, source["id"], source["attempt"])
     return {**source, **selected}, {**source, "jobs": jobs}
+
+
+def pr_check_source(repository, run):
+    from landed_dependency import pr_check_landing
+    config = config_at(repository, run["head_sha"])
+    require(config["check"].get("pr_check_landings") is True and run["event"] == "workflow_run",
+            "PR check landing is not enabled for this workflow")
+    title = re.fullmatch(r"PR check ([1-9][0-9]*)/([1-9][0-9]*)", run["display_title"])
+    require(title, "invalid PR check locator")
+    run_id, attempt = map(int, title.groups())
+    @cache
+    def read(path):
+        return api(f"repos/{repository}/{path}")
+
+    upstream = read(f"actions/runs/{run_id}/attempts/{attempt}")
+    require(upstream["id"] == run_id and upstream["run_attempt"] == attempt, "different PR check attempt")
+
+    selected = pr_check_landing(repository, ".github/workflows/" + config["check"]["file"], upstream, read)
+    if selected is None:
+        return None, None
+    source = {"id": run["id"], "attempt": run["run_attempt"], "event": run["event"],
+              "pr_check_run": run_id, "pr_check_attempt": attempt}
+    evidence = {**source, "jobs": attempt_jobs(repository, source["id"], source["attempt"]), "pr_check": upstream,
+                "pull_request": read(f"pulls/{selected['pr']}"),
+                "commit": read(f"commits/{selected['sha']}")}
+    return {**source, **selected}, evidence
 
 
 def landing_notes(sha, receipt):
@@ -247,7 +275,9 @@ def plan(config, repository, event, event_name, *, route=None, receipt=None, evi
                     released = sha_of(repository, "tags/" + stable_tag)
                     contains(repository, released, "main")
                     return {"mode": "complete", "sha": released, "tag": stable_tag}
-            return {"mode": "preview", "sha": sha, "tag": f"v{version}-alpha.{run['run_number']}",
+            # Both push and PR run numbers come from the registered check workflow.
+            checked = (evidence or {}).get("pr_check", run)
+            return {"mode": "preview", "sha": sha, "tag": f"v{version}-alpha.{checked['run_number']}",
                     **({"landing": json.dumps(receipt, sort_keys=True)} if receipt else {})}
     else:
         sha = None
@@ -290,7 +320,9 @@ def event_plan(repository, event, event_name, workflow_sha):
         require(decide.landing_workflow(
             lambda: publisher["kind"] == "copier",
             lambda: publisher["check"].get("dependency_landings") is True,
-            lambda: run["path"] == ".github/workflows/" + publisher["check"]["file"],
+            lambda: (run["path"] == ".github/workflows/" + publisher["check"]["file"]
+                     or (publisher["check"].get("pr_check_landings") is True
+                         and run["path"] == ".github/workflows/dependency-landing.yml")),
             lambda: run["repository"]["full_name"] == run["head_repository"]["full_name"] == repository,
             lambda: run["status"] == "completed",
             lambda: run["conclusion"] == "success",
