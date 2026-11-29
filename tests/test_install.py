@@ -319,7 +319,7 @@ if __name__ == "__main__":
             exercise(Path(host).resolve(), Path(work), pinned=pinned)
 
     with tempfile.TemporaryDirectory() as work:
-        area = Path(work)
+        area = Path(work).resolve()
         host = area / "copier"
         for rel in (
             ".chrono-harness/install-tools.sh",
