@@ -88,6 +88,7 @@ for kind in copier binary; do
     -d 'features=[]' -d "release_plan=$plan" . "$stage/$kind"
   cmp .github/release/plan.py "$stage/$kind/.github/release/plan.py"
   cmp .github/release/publish.py "$stage/$kind/.github/release/publish.py"
+  cmp .github/release/component_update.py "$stage/$kind/.github/release/component_update.py"
   cmp .github/delivery_decisions.py "$stage/$kind/.github/delivery_decisions.py"
 done
 # A host can keep roadmap automation while opting out of every locally installed tool.
