@@ -5,9 +5,10 @@ import json
 import re
 from pathlib import Path
 import subprocess
+import tempfile
 import tomllib
 
-from component_update import PLATFORMS, installed_pin, registered_assets, resolve_release, version_key
+PLATFORMS = {"linux-x64": "linux-x86_64", "macos-arm64": "macos-aarch64"}
 
 
 BRANCH = "component-actions/stable"
@@ -27,6 +28,42 @@ def api(path, data=None, optional=False):
     return json.loads(result.stdout)
 
 
+def version_key(version):
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version):
+        raise ValueError("expected an exact stable release version")
+    return tuple(map(int, version.split(".")))
+
+
+def installed_pin(config, repository, binary):
+    tool = config.get("tools", {}).get("http:" + binary, {})
+    if tool.get("bin") != binary:
+        raise ValueError("invalid component recipe")
+    version_key(tool["version"])
+    platforms = tool["platforms"]
+    if set(platforms) != set(PLATFORMS):
+        raise ValueError("missing platform in component recipe")
+    for key, suffix in PLATFORMS.items():
+        url = f"https://github.com/{repository}/releases/download/v{tool['version']}/{binary}-{suffix}"
+        if platforms[key].get("url") != url or not re.fullmatch(r"sha256:[0-9a-f]{64}", platforms[key].get("checksum") or ""):
+            raise ValueError(f"invalid release asset or digest for {key}")
+    return tool
+
+
+def resolve_release(repository, binary, tag, release):
+    if release["prerelease"] or release["html_url"] != f"https://github.com/{repository}/releases/tag/{tag}":
+        raise ValueError("expected the public stable release from the component repository")
+    with tempfile.TemporaryDirectory() as directory:
+        page = Path(directory) / "release.json"
+        page.write_text(json.dumps([release]))
+        args = ["chrono-host-release", "resolve-install-v1", "--mise-tool", binary, repository, tag,
+                *(f"{binary}-{suffix}" for suffix in PLATFORMS.values()), str(page)]
+        output = subprocess.run(args, capture_output=True, text=True, check=True, timeout=30).stdout
+    tool = installed_pin(tomllib.loads(output), repository, binary)
+    if tool["version"] != tag[1:]:
+        raise ValueError("release resolver selected a different version")
+    return tool
+
+
 def render(tool, binary):
     section = f'tools."http:{binary}"'
     lines = [f"[{section}]", f'version = "{tool["version"]}"', f'bin = "{binary}"',
@@ -41,28 +78,31 @@ def publish(repository, sha, tag):
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository) or not re.fullmatch(r"[a-f0-9]{40}", sha):
         raise ValueError("expected a fixed repository and source commit")
     version = tag.removeprefix("v")
-    if tag != "v" + version or not version_key(version)[1]:
+    if not tag.startswith("v"):
         raise ValueError("expected an exact stable release tag")
+    version_key(version)
     base = f"repos/{repository}/"
     ref = api(base + "git/ref/tags/" + tag)["object"]
     if ref["sha"] != sha or ref["type"] != "commit":
         raise ValueError("release tag does not point to the requested source")
     config = api(base + f"contents/.chrono-harness/release.json?ref={sha}")
-    binary = json.loads(base64.b64decode(config["content"]))["binary"]
+    plan = json.loads(base64.b64decode(config["content"]))
+    if plan.get("kind") != "binary":
+        raise ValueError("expected a binary release configuration")
+    binary = plan["binary"]
     if not re.fullmatch(r"chrono-[a-z0-9]+(?:-[a-z0-9]+)*", binary):
         raise ValueError("invalid registered component command")
     release = api(base + "releases/tags/" + tag)
     if release["draft"] or release["tag_name"] != tag:
         raise ValueError("expected the public release for the exact tag")
-    target = resolve_release(repository, binary, tag, "stable", release)
+    target = resolve_release(repository, binary, tag, release)
     recipe = render(target, binary)
 
     current = api(base + "git/ref/heads/" + BRANCH, optional=True)
     parent = current["object"]["sha"] if current else None
     if parent:
         doc = api(base + f"contents/{FILE}?ref={parent}")
-        previous = installed_pin(tomllib.loads(base64.b64decode(doc["content"]).decode()), binary)
-        registered_assets(previous, repository, binary)
+        previous = installed_pin(tomllib.loads(base64.b64decode(doc["content"]).decode()), repository, binary)
         if previous["version"] == version:
             if previous != target:
                 raise ValueError("published digests changed for an existing version")

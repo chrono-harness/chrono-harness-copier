@@ -33,7 +33,7 @@ class PublishTests(unittest.TestCase):
         if path == "git/ref/tags/" + TAG:
             obj = {"object": {"sha": SRC, "type": "commit"}}
         elif path.startswith("contents/.chrono-harness/release.json?ref=" + SRC):
-            obj = {"content": base64.b64encode(b'{"binary":"chrono-tool"}').decode()}
+            obj = {"content": base64.b64encode(b'{"kind":"binary","binary":"chrono-tool"}').decode()}
         elif path == "releases/tags/" + TAG:
             obj = {"draft": False, "tag_name": TAG}
         elif path.startswith("git/ref/heads/"):
@@ -73,6 +73,24 @@ class PublishTests(unittest.TestCase):
         self.old = pin.render(tool("1.2.0"), "chrono-tool")
         self.assertEqual(self.run_publish(), NEW)
         self.assertEqual(self.writes, ["git/refs/heads/component-actions/stable"])
+
+    def test_resolve_requires_matching_stable_release_and_both_digests(self):
+        release = {"prerelease": False, "html_url": f"https://github.com/{REPO}/releases/tag/{TAG}"}
+        def resolve(args, **kwargs):
+            self.assertEqual(args[:-1], ["chrono-host-release", "resolve-install-v1", "--mise-tool",
+                                         "chrono-tool", REPO, TAG, "chrono-tool-linux-x86_64",
+                                         "chrono-tool-macos-aarch64"])
+            self.assertEqual(json.loads(Path(args[-1]).read_text()), [release])
+            return subprocess.CompletedProcess(args, 0, pin.render(tool("1.2.1"), "chrono-tool"), "")
+        with patch.object(pin.subprocess, "run", side_effect=resolve):
+            self.assertEqual(pin.resolve_release(REPO, "chrono-tool", TAG, release), tool("1.2.1"))
+        with self.assertRaisesRegex(ValueError, "public stable"):
+            pin.resolve_release(REPO, "chrono-tool", TAG, {**release, "prerelease": True})
+        for key in pin.PLATFORMS:
+            broken = tool("1.2.1")
+            del broken["platforms"][key]["checksum"]
+            with self.assertRaisesRegex(ValueError, "digest"):
+                pin.installed_pin({"tools": {"http:chrono-tool": broken}}, REPO, "chrono-tool")
 
     def test_replay_and_late_release(self):
         for version in ("1.2.1", "1.2.2"):

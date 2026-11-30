@@ -22,7 +22,6 @@
 | `tests/check.sh` 的渲染检查 | Copier。以固定候选运行原正常入口，核对编译生成字节、选择、首错、更新与宿主指令 | 本地、Copier CI、发行来源检查 | 未知 |
 | `tests/test_install.py` | Copier。输入为实际渲染的固定选版和动态选版安装器，以及命令替身 | `tests/check.sh` 执行，断言错误文本、首错、原件、安装选择和恢复边界 | 未知 |
 
-
 本地与 Copier CI 使用 `./tests/check.sh`。证明在该入口运行
 `mise exec -- verus --no-cheating --no-external-by-default --compile --edition=2021`，
 输出写入该次检查的临时目录。mise 配方固定 Rust 1.95.0 及 Verus、随附 vstd 和宏
@@ -49,15 +48,13 @@ Shell 的路径观察、调用结果、首错和错误后恢复。
 | `scaffold/.github/…landed_dependency.py…`、`.github/landed_dependency.py` | Copier。后者为相对链接。读取 GitHub 的事件与固定 attempt、PR、Git 父提交 | 本仓 Copier workflow 和启用落地检查的宿主。整根证明和现有回放测试由 `./tests/check.sh` 执行 | GitHub API 读取随关联 PR 页数而变 |
 | `scaffold/.github/…landed_report.py…` | Copier。读取宿主登记的报告路径、响应、保留引用与两条原流 | 渲染的落地工作流与 `tests/test_landed_dependency.py`。同次整根检查验证发布与原流判据 | 原报告和双流读取消耗取决于登记上限 |
 | `.github/release/plan.py`、`.github/release/publish.py` 及 scaffold 中的同名发行脚本 | Copier。读取发布登记、事件来源、预览说明、固定标签及 GitHub 的现役公开状态 | 本仓 Release 与启用发行的宿主直接使用。整根检查及发行原回放测试验证投影调用 | 现有网络步骤，判据无新增 I/O |
-| `.github/release/component_update.py` 及 scaffold 中的同名脚本 | Copier。读取登记的发行仓、组件、通道、确切的公开发行对象及宿主固定配方 | 组件采用入口调用 `update` 计算 PR 中该组件的改动。维护者可在隔离的检出运行命令核对产物 | 调用现有发行解析器一次，无网络 I/O |
-| `tests/test_release.py` 的 `ComponentUpdateTest` | Copier。输入是宿主配方和两平台发行资产的独立预期 | `tests/check.sh` 用 mock 验证解析器调用、精确局部替换、顺序与拒绝结果 | 本地小型 TOML 文本与 mock，无网络 I/O |
+| `scaffold/.github/…/publish_pin.py` | Copier。读取已发布的标签、源码和双平台摘要 | 发布方把安装配方提交到本仓稳定分支，下游 Dependabot 更新固定 Action 引用 | 每个新正式版一次 Git 数据写入 |
+| `tests/test_publish_pin.py` | Copier。模拟 GitHub 命令及解析器 | 登记检查验证初次创建、更新、重放与回退保护 | 按用例执行 |
+| `scaffold/.github/workflows/…release.yml…jinja` | Copier。读取 dependabot_pin 配置 | 选装的二进制发布作业在正式发行后提交已验证安装配方 | 一次进程调用 |
+| `scaffold/.github/…/setup-component.yml` | Copier。模板固定组件名，发行分支提供双平台配方 | 下游在固定 Action 提交上安装并使用校验后的二进制 | 一次平台资产下载 |
 | `tests/fixtures/landed-dependency.json` | Copier。固定 #108 的 GitHub CodeQL、关联 PR 与合并原记录投影 | `tests/test_landed_dependency.py` 与 `tests/test_release.py` 模拟 API 边界 | 一个小型 JSON fixture |
 
 外部观察由 POSIX `test -L/-e/-f`、GitHub JSON、正则匹配、POSIX 路径和文件元数据提供。
 Runner 保留的原件由 `retained-artifacts-v1` 校验并返回，发行标签、版本、验收和完整发布状态由固定的
 `chrono-host-release` 命令判定。Python 将这些观察按原访问顺序交给投影，继续负责 GitHub 及
 Runner I/O。发布脚本的序列化和原错误均由原生产入口消费。
-| `scaffold/.github/…/publish_pin.py` | Copier。读取已发布的标签、源码和双平台摘要 | 发布方把安装配方提交到本仓稳定分支，下游 Dependabot 更新固定 Action 引用 | 每个新正式版一次 Git 数据写入 |
-| `tests/test_publish_pin.py` | Copier。模拟 GitHub 命令及解析器 | 登记检查验证初次创建、更新、重放与回退保护 | 按用例执行 |
-| `scaffold/.github/workflows/…release.yml…jinja` | Copier。读取 dependabot_pin 配置 | 选装的二进制发布作业在正式发行后提交已验证安装配方 | 一次进程调用 |
-| `scaffold/.github/…/setup-component.yml` | Copier。模板固定组件名，发行分支提供双平台配方 | 下游在固定 Action 提交上安装并使用校验后的二进制 | 一次平台资产下载 |
