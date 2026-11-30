@@ -13,6 +13,21 @@
       "evidence": [
         "https://github.com/chrono-harness/chrono-harness-copier/issues/6"
       ]
+    },
+    {
+      "id": "copier/component-update-pr",
+      "title": "发布后为已登记的宿主发起组件升级 PR",
+      "behavior": "二进制发布方通过发行登记选定下游和接收通道。工作流核对公开发行的固定标签，再通过已有授权为下游发起仅修改该组件版本、两平台下载地址和摘要的普通 PR。",
+      "acceptance": [
+        "发布成功且通道已开通时，普通升级 PR 指向登记的下游分支并由宿主照常检查。未发布或不匹配的发行无法发起升级。",
+        "重试同一发行复用现有 PR，后到的较旧版本不会降级，缺少任一平台有效摘要时不产生部分配置。",
+        "实际下游通过固定配方安装两个平台的发行资产，撤销升级后可恢复原版本。"
+      ],
+      "requires": [],
+      "evidence": [
+        "https://github.com/chrono-harness/chrono-harness-copier/issues/149",
+        "https://github.com/chrono-harness/chrono-harness-example/issues/668"
+      ]
     }
   ],
   "deliveries": []

@@ -145,4 +145,33 @@ jobs:
 {% endraw %}{% endif %}{% raw %}{% endraw %}{% if release_plan.kind == "binary" %}{% raw %}          BUILD_RECEIPTS: ${{ toJSON(needs.build.outputs) }}
 {% endraw %}{% endif %}{% raw %}          DIST: ${{ runner.temp }}/dist
         run: python3 .github/release/publish.py
-{% endraw %}
+{% endraw %}{% if release_plan.kind == "binary" and release_plan.consumer.get("update") %}{% raw %}  adopt:
+    name: Open the downstream update PR
+    needs: [source, publish]
+    if: needs.publish.result == 'success' && contains(fromJSON('{% endraw %}{{ release_plan.consumer["update"] | tojson }}{% raw %}'), needs.source.outputs.mode)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+{% endraw %}{% include 'release-tool-step.jinja' %}
+{% raw %}      - name: Submit the verified version to the registered consumer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.CHRONO_HARNESS_ADOPTION_TOKEN }}
+          SOURCE_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          TAG: ${{ needs.source.outputs.tag }}
+          CHANNEL: ${{ needs.source.outputs.mode }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::The release is public. The downstream PR requires the configured CHRONO_HARNESS_ADOPTION_TOKEN identity." >&2
+            exit 1
+          fi
+          python3 .github/release/adopt_component.py \
+            --source-repo "$SOURCE_REPO" --source-sha "$SOURCE_SHA" --tag "$TAG" --channel "$CHANNEL"
+{% endraw %}{% endif -%}
