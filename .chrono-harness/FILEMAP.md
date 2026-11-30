@@ -54,6 +54,7 @@ Shell 的路径观察、调用结果、首错和错误后恢复。
 | `.github/release/component_update.py` 及 scaffold 中的同名脚本 | Copier。读取登记的发行仓、组件、通道、确切的公开发行对象及宿主固定配方 | 组件采用入口调用 `update` 计算 PR 中该组件的改动。维护者可在隔离的检出运行命令核对产物 | 调用现有发行解析器一次，无网络 I/O |
 | `tests/test_release.py` 的 `ComponentUpdateTest` | Copier。输入是宿主配方和两平台发行资产的独立预期 | `tests/check.sh` 用 mock 验证解析器调用、精确局部替换、顺序与拒绝结果 | 本地小型 TOML 文本与 mock，无网络 I/O |
 | `tests/fixtures/landed-dependency.json` | Copier。固定 #108 的 GitHub CodeQL、关联 PR 与合并原记录投影 | `tests/test_landed_dependency.py` 与 `tests/test_release.py` 模拟 API 边界 | 一个小型 JSON fixture |
+| `scaffold/.github/workflows/…release.yml…jinja` | Copier。读取 `release_plan.consumer.update` 和成功发布作业的标签、源码提交及通道 | 二进制发布宿主的 Release 按登记通道调用下游升级入口。渲染检查由 `./tests/check.sh` 执行 | 入选发行增加一次升级作业 |
 
 外部观察由 POSIX `test -L/-e/-f`、GitHub JSON、正则匹配、POSIX 路径和文件元数据提供。
 Runner 保留的原件由 `retained-artifacts-v1` 校验并返回，发行标签、版本、验收和完整发布状态由固定的
