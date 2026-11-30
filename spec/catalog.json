@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "repository": "chrono-harness/chrono-harness-copier",
+  "requirements": [
+    {
+      "id": "copier/issue-6",
+      "title": "Copier 版本里程碑与正式发行",
+      "requires": [],
+      "text": "贡献者在 Copier 的原产品路线图按版本安排事项，实际公开的 Release 由本产品维护。",
+      "evidence": [
+        "https://github.com/chrono-harness/chrono-harness-copier/issues/6",
+        "https://github.com/chrono-harness/chrono-harness-main/issues/15#issuecomment-7216802916"
+      ]
+    }
+  ],
+  "deliveries": []
+}
