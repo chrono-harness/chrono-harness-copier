@@ -3,13 +3,14 @@ import argparse
 import base64
 import json
 import re
+from pathlib import Path
 import subprocess
 import tomllib
 
 from component_update import PLATFORMS, installed_pin, registered_assets, resolve_release, version_key
 
 
-BRANCH = "component-pins/stable"
+BRANCH = "component-actions/stable"
 FILE = "mise.toml"
 
 
@@ -70,7 +71,9 @@ def publish(repository, sha, tag):
             return parent
 
     tree = api(base + "git/trees", {"tree": [
-        {"path": FILE, "mode": "100644", "type": "blob", "content": recipe}
+        {"path": FILE, "mode": "100644", "type": "blob", "content": recipe},
+        {"path": "action.yml", "mode": "100644", "type": "blob", "content":
+         Path(__file__).with_name("setup-component.yml").read_text().replace("COMPONENT_NAME", binary)}
     ]})
     commit = api(base + "git/commits", {"message": f"Pin {binary} {tag}", "tree": tree["sha"],
                                         "parents": [parent] if parent else []})["sha"]

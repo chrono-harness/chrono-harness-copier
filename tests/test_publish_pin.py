@@ -50,9 +50,9 @@ class PublishTests(unittest.TestCase):
             obj = {"sha": NEW}
         elif path == "git/refs":
             self.writes.append(path)
-            self.assertEqual(data, {"ref": "refs/heads/component-pins/stable", "sha": NEW})
+            self.assertEqual(data, {"ref": "refs/heads/component-actions/stable", "sha": NEW})
             obj = {}
-        elif path == "git/refs/heads/component-pins/stable":
+        elif path == "git/refs/heads/component-actions/stable":
             self.writes.append(path)
             self.assertIn("force=false", argv)
             obj = {}
@@ -72,7 +72,7 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(self.writes, ["git/refs"])
         self.old = pin.render(tool("1.2.0"), "chrono-tool")
         self.assertEqual(self.run_publish(), NEW)
-        self.assertEqual(self.writes, ["git/refs/heads/component-pins/stable"])
+        self.assertEqual(self.writes, ["git/refs/heads/component-actions/stable"])
 
     def test_replay_and_late_release(self):
         for version in ("1.2.1", "1.2.2"):

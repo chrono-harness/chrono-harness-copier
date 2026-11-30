@@ -57,6 +57,7 @@ Shell 的路径观察、调用结果、首错和错误后恢复。
 Runner 保留的原件由 `retained-artifacts-v1` 校验并返回，发行标签、版本、验收和完整发布状态由固定的
 `chrono-host-release` 命令判定。Python 将这些观察按原访问顺序交给投影，继续负责 GitHub 及
 Runner I/O。发布脚本的序列化和原错误均由原生产入口消费。
-| `scaffold/.github/…/publish_pin.py` | Copier。读取已发布的标签、源码和双平台摘要 | 发布方把安装配方提交到本仓稳定分支，下游 Dependabot 更新固定引用 | 每个新正式版一次 Git 数据写入 |
+| `scaffold/.github/…/publish_pin.py` | Copier。读取已发布的标签、源码和双平台摘要 | 发布方把安装配方提交到本仓稳定分支，下游 Dependabot 更新固定 Action 引用 | 每个新正式版一次 Git 数据写入 |
 | `tests/test_publish_pin.py` | Copier。模拟 GitHub 命令及解析器 | 登记检查验证初次创建、更新、重放与回退保护 | 按用例执行 |
 | `scaffold/.github/workflows/…release.yml…jinja` | Copier。读取 dependabot_pin 配置 | 选装的二进制发布作业在正式发行后提交已验证安装配方 | 一次进程调用 |
+| `scaffold/.github/…/setup-component.yml` | Copier。模板固定组件名，发行分支提供双平台配方 | 下游在固定 Action 提交上安装并使用校验后的二进制 | 一次平台资产下载 |

@@ -17,11 +17,11 @@
     {
       "id": "copier/component-update-pr",
       "title": "由 Dependabot 更新下游固定的组件依赖",
-      "behavior": "选装的二进制发布方在本仓写入已验证的正式版安装配方。下游以固定 Git 子模块提交采用，Dependabot 直接在下游创建升级 PR。",
+      "behavior": "选装的二进制发布方在本仓写入已验证的正式版安装配方。下游以固定 setup Action 的 Git 提交采用，Dependabot 直接在下游创建升级 PR。",
       "acceptance": [
         "同一配方提交固定 Linux x86_64 和 macOS arm64 的版本、URL 和 SHA-256。",
         "同一正式版本重复执行时复用原配方；拒绝同版摘要变化，晚到版本不能降级。",
-        "更新 PR 由 Dependabot 创建，下游从固定提交安装两个平台，回退子模块引用可恢复旧版。"
+        "更新 PR 由 Dependabot 创建，下游从固定提交安装两个平台，回退 Action 的提交引用可恢复旧版。"
       ],
       "requires": [],
       "evidence": [
