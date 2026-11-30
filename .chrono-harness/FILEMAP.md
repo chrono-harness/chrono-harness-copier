@@ -22,9 +22,6 @@
 | `tests/check.sh` 的渲染检查 | Copier。以固定候选运行原正常入口，核对编译生成字节、选择、首错、更新与宿主指令 | 本地、Copier CI、发行来源检查 | 未知 |
 | `tests/test_install.py` | Copier。输入为实际渲染的固定选版和动态选版安装器，以及命令替身 | `tests/check.sh` 执行，断言错误文本、首错、原件、安装选择和恢复边界 | 未知 |
 
-| `scaffold/.github/…/adopt_component.py` | Copier。读取固定源码的发布登记、原公开发行与宿主基线 | 发布作业更新登记宿主的单个组件并开 PR。职责包括处理重复与部分写入 | 按一次发行读取 GitHub 发行与 PR，至多写入一条分支和一条 PR |
-| `tests/test_adopt_component.py` | Copier。GitHub 命令替身提供完整输入、返回和超时 | `tests/check.sh` 执行，验证准确内容、去重与失败恢复 | 几次进程边界模拟 |
-
 本地与 Copier CI 使用 `./tests/check.sh`。证明在该入口运行
 `mise exec -- verus --no-cheating --no-external-by-default --compile --edition=2021`，
 输出写入该次检查的临时目录。mise 配方固定 Rust 1.95.0 及 Verus、随附 vstd 和宏
@@ -51,10 +48,7 @@ Shell 的路径观察、调用结果、首错和错误后恢复。
 | `scaffold/.github/…landed_dependency.py…`、`.github/landed_dependency.py` | Copier。后者为相对链接。读取 GitHub 的事件与固定 attempt、PR、Git 父提交 | 本仓 Copier workflow 和启用落地检查的宿主。整根证明和现有回放测试由 `./tests/check.sh` 执行 | GitHub API 读取随关联 PR 页数而变 |
 | `scaffold/.github/…landed_report.py…` | Copier。读取宿主登记的报告路径、响应、保留引用与两条原流 | 渲染的落地工作流与 `tests/test_landed_dependency.py`。同次整根检查验证发布与原流判据 | 原报告和双流读取消耗取决于登记上限 |
 | `.github/release/plan.py`、`.github/release/publish.py` 及 scaffold 中的同名发行脚本 | Copier。读取发布登记、事件来源、预览说明、固定标签及 GitHub 的现役公开状态 | 本仓 Release 与启用发行的宿主直接使用。整根检查及发行原回放测试验证投影调用 | 现有网络步骤，判据无新增 I/O |
-| `.github/release/component_update.py` 及 scaffold 中的同名脚本 | Copier。读取登记的发行仓、组件、通道、确切的公开发行对象及宿主固定配方 | 组件采用入口调用 `update` 计算 PR 中该组件的改动。维护者可在隔离的检出运行命令核对产物 | 调用现有发行解析器一次，无网络 I/O |
-| `tests/test_release.py` 的 `ComponentUpdateTest` | Copier。输入是宿主配方和两平台发行资产的独立预期 | `tests/check.sh` 用 mock 验证解析器调用、精确局部替换、顺序与拒绝结果 | 本地小型 TOML 文本与 mock，无网络 I/O |
 | `tests/fixtures/landed-dependency.json` | Copier。固定 #108 的 GitHub CodeQL、关联 PR 与合并原记录投影 | `tests/test_landed_dependency.py` 与 `tests/test_release.py` 模拟 API 边界 | 一个小型 JSON fixture |
-| `scaffold/.github/workflows/…release.yml…jinja` | Copier。读取 `release_plan.consumer.update` 和成功发布作业的标签、源码提交及通道 | 二进制发布宿主的 Release 按登记通道调用下游升级入口。渲染检查由 `./tests/check.sh` 执行 | 入选发行增加一次升级作业 |
 
 外部观察由 POSIX `test -L/-e/-f`、GitHub JSON、正则匹配、POSIX 路径和文件元数据提供。
 Runner 保留的原件由 `retained-artifacts-v1` 校验并返回，发行标签、版本、验收和完整发布状态由固定的

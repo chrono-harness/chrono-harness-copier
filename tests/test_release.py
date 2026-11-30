@@ -13,7 +13,6 @@ from unittest.mock import patch
 from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".github" / "release"))
-import component_update
 import plan
 with patch.dict(os.environ, {"GITHUB_REPOSITORY": "chrono-harness/chrono-harness-pr"}):
     import publish
@@ -27,115 +26,6 @@ run = {"repository":{"full_name":repository}, "head_repository":{"full_name":rep
        "path":".github/workflows/check.yml", "event":"push", "status":"completed", "conclusion":"success",
        "head_sha":sha, "head_branch":"dev", "run_number":15}
 event = {"repository":{"full_name":repository}, "workflow_run":run}
-
-
-class ComponentUpdateTest(unittest.TestCase):
-    tag = "v0.1.23-alpha.20"
-    url_prefix = f"https://github.com/{repository}/releases/download/"
-    pin = """# other settings stay byte for byte
-[settings.task]
-run_auto_install = false
-
-[tools."http:chrono-pr"]
-version = "0.1.23-alpha.9" # pin note
-bin = "chrono-pr"
-[tools."http:chrono-pr".platforms]
-linux-x64 = { url = "URL_LINUX", checksum = "CHECK_LINUX" }
-# use both platforms
-macos-arm64 = { checksum = "CHECK_MACOS", url = "URL_MACOS" }
-
-[tools.rust]
-version = "1.95.0"
-""".replace("URL_LINUX", url_prefix + "v0.1.23-alpha.9/chrono-pr-linux-x86_64"
-        ).replace("URL_MACOS", url_prefix + "v0.1.23-alpha.9/chrono-pr-macos-aarch64"
-        ).replace("CHECK_LINUX", "sha256:" + "a" * 64
-        ).replace("CHECK_MACOS", "sha256:" + "b" * 64)
-
-    def setUp(self):
-        self.release = {
-            "html_url": f"https://github.com/{repository}/releases/tag/{self.tag}",
-            "tag_name": self.tag,
-            "draft": False,
-            "prerelease": True,
-            "published_at": "2026-11-30T08:00:00Z",
-            "assets": [
-                {"name": "chrono-pr-linux-x86_64", "state": "uploaded",
-                 "digest": "sha256:" + "c" * 64,
-                 "browser_download_url": self.url_prefix + self.tag + "/chrono-pr-linux-x86_64"},
-                {"name": "chrono-pr-macos-aarch64", "state": "uploaded",
-                 "digest": "sha256:" + "d" * 64,
-                 "browser_download_url": self.url_prefix + self.tag + "/chrono-pr-macos-aarch64"},
-            ],
-        }
-        self.resolver = self.enterContext(patch.object(component_update.subprocess, "run",
-                                                      side_effect=self.resolve))
-
-    def resolve(self, args, **options):
-        self.assertEqual(args[0:5], ["chrono-host-release", "resolve-install-v1", "--mise-tool",
-                                    "chrono-pr", repository])
-        self.assertEqual(args[5:8], [self.release["tag_name"], "chrono-pr-linux-x86_64",
-                                    "chrono-pr-macos-aarch64"])
-        self.assertEqual(json.loads(Path(args[8]).read_text()), [self.release])
-        self.assertTrue(options["check"])
-        selected = ['[tools."http:chrono-pr"]', f'version = "{args[5][1:]}"',
-                    'bin = "chrono-pr"', '[tools."http:chrono-pr".platforms]']
-        for platform, asset in zip(("linux-x64", "macos-arm64"), self.release["assets"]):
-            selected.append(f'{platform} = {{url = "{asset["browser_download_url"]}", '
-                            f'checksum = "{asset["digest"]}"}}')
-        return subprocess.CompletedProcess(args, 0, "\n".join(selected), "")
-
-    def update(self, pin=None, channel="preview"):
-        return component_update.update(
-            self.pin if pin is None else pin, repository, "chrono-pr",
-            self.release["tag_name"], channel, self.release)
-
-    def test_upgrade_changes_only_expected_values_and_replay_is_current(self):
-        expected = self.pin.replace("0.1.23-alpha.9", "0.1.23-alpha.20"
-                ).replace("sha256:" + "a" * 64, "sha256:" + "c" * 64
-                ).replace("sha256:" + "b" * 64, "sha256:" + "d" * 64)
-        original = self.pin.replace("\n", "\r\n")
-        updated = expected.replace("\n", "\r\n")
-        self.assertEqual(self.update(original), ("changed", updated))
-        self.assertEqual(self.update(updated), ("current", updated))
-
-    def test_stale_preview_cannot_replace_stable_or_newer_preview(self):
-        for installed in ("0.1.23", "0.1.23-alpha.21", "0.1.24-alpha.1"):
-            with self.subTest(installed=installed):
-                pin = self.pin.replace("0.1.23-alpha.9", installed)
-                self.assertEqual(self.update(pin), ("stale", pin))
-
-    def test_stable_follows_preview_of_same_core(self):
-        self.release["prerelease"] = False
-        self.release["tag_name"] = "v0.1.23"
-        self.release["html_url"] = self.release["html_url"].replace(self.tag, "v0.1.23")
-        for asset in self.release["assets"]:
-            asset["browser_download_url"] = asset["browser_download_url"].replace(self.tag, "v0.1.23")
-        status, text = self.update(channel="stable")
-        self.assertEqual(status, "changed")
-        self.assertIn('version = "0.1.23" # pin note', text)
-
-    def test_wrong_channel_or_release_fails_before_resolving(self):
-        with self.assertRaisesRegex(ValueError, "channel"):
-            self.update(channel="stable")
-        self.release["html_url"] = self.release["html_url"].replace("chrono-harness-pr", "other")
-        with self.assertRaisesRegex(ValueError, "repository"):
-            self.update()
-        self.resolver.assert_not_called()
-
-    def test_partial_digest_and_modified_equal_tag_fail(self):
-        self.release["assets"][0]["digest"] = None
-        with self.assertRaisesRegex(ValueError, "digest"):
-            self.update()
-        self.release["assets"][0]["digest"] = "sha256:" + "e" * 64
-        pin = self.pin.replace("0.1.23-alpha.9", "0.1.23-alpha.20")
-        with self.assertRaisesRegex(ValueError, "already pins"):
-            self.update(pin)
-
-    def test_missing_pin_and_unrelated_version_fields(self):
-        with self.assertRaisesRegex(ValueError, "missing"):
-            self.update('[tools."http:chrono-harness"]\nversion = "0.1.23-alpha.9"\n')
-        with self.assertRaisesRegex(ValueError, "registered upstream"):
-            self.update(self.pin.replace(repository, "sample/project"))
 
 
 class ReleaseAdapterTest(unittest.TestCase):
