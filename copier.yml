@@ -216,6 +216,8 @@ release_plan:
     请填写 kind、version、check 和完整的 consumer 验收配置
     {%- elif p.version_policy | default("explicit") not in ["explicit", "next_patch"] or (p.version_policy | default("explicit") == "next_patch" and p.kind != "copier") -%}
     next_patch 只适用于 Copier 源码发布
+    {%- elif "dependabot_pin" in p and (p.kind != "binary" or p.dependabot_pin is not boolean) -%}
+    dependabot_pin 只适用于二进制发布且必须为布尔值
     {%- elif p.kind == "binary" and (not (p.binary | default("") | regex_search("^[A-Za-z0-9_-]+$"))
          or not (p.build | default("") | regex_search("^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"))
          or ".." in p.build.split("/")) -%}

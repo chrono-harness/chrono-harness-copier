@@ -39,6 +39,7 @@ diff -u .chrono-harness/install-target.sh "$stage/install-target.sh"
 diff -u .github/delivery_decisions.py "$stage/delivery_decisions.py"
 node --test tests/roadmap.test.cjs
 PYTHONDONTWRITEBYTECODE=1 python3 tests/test_landed_dependency.py
+PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" python tests/test_publish_pin.py
 PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" --with-requirements .github/requirements.txt python tests/test_release.py
 copier copy --defaults --vcs-ref HEAD -d repository=chrono-harness/chrono-harness-copier "$PWD" "$stage/default"
 copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d github_templates=false -d manage_roadmap=false . "$stage/empty"
@@ -134,6 +135,10 @@ cmp .github/roadmap.cjs "$stage/copier/.github/roadmap.cjs"
 cmp .github/workflows/issue-roadmap.yml "$stage/copier/.github/workflows/issue-roadmap.yml"
 cmp .github/workflows/release.yml "$stage/copier/.github/workflows/release.yml"
 grep -q '^  build:' "$stage/binary/.github/workflows/release.yml"
+pin_plan=$(python3 -c 'import json,sys; p=json.load(sys.stdin); p["dependabot_pin"]=True; print(json.dumps(p))' <<< "$binary_plan")
+copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d "release_plan=$pin_plan" . "$stage/pin-publisher"
+cmp .github/release/publish_pin.py "$stage/pin-publisher/.github/release/publish_pin.py"
+grep -Fq 'Publish the stable component recipe' "$stage/pin-publisher/.github/workflows/release.yml"
 test ! -e "$stage/empty/.github/workflows/release.yml"
 test ! -e "$stage/empty/.github/release"
 test ! -e "$stage/empty/.github/delivery_decisions.py"
@@ -170,6 +175,8 @@ reject_render '需要 pinned、stable、preview 或精确 v 版本标签' -d 'fe
 reject_render '需要工具命令名到精确标签的对象' -d 'features=[]' -d 'tool_versions=[]'
 reject_render '需要已选组织工具名和 stable、preview 或精确 v 版本标签' -d 'features=[]' -d 'tool_versions={"chrono-test-git-profile":"preview"}'
 reject_render '需要已选组织工具名和 stable、preview 或精确 v 版本标签' -d 'features=["test-git"]' -d 'tool_versions={"chrono-test-git":"pinned"}'
+invalid_pin_plan=$(python3 -c 'import json,sys; p=json.load(sys.stdin); p["dependabot_pin"]=True; print(json.dumps(p))' <<< "$source_plan")
+reject_render 'dependabot_pin 只适用于二进制发布' -d 'features=[]' -d "release_plan=$invalid_pin_plan"
 reject_render '原生检查目录保留秒数必须在 0 到 18446744073709551615 之间' \
   -d native_check_keep_seconds=-1 -d 'expire_local_check_slots={}' -d local_check_retention=true
 reject_render '原生检查目录保留秒数必须在 0 到 18446744073709551615 之间' \

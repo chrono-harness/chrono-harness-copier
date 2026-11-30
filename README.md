@@ -120,6 +120,14 @@ uvx --from copier==9.19.1 copier update --defaults --vcs-ref "$tag" --answers-fi
 
 dev 落地检查通过后，工作流以该次检查的运行号发布预览。下游采用并通过登记的实际验收后，在提供方 dev 上派发 Release 工作流；它核对双方提交、落地任务、步骤与公开预览，快进 main 并从同一 SHA 发布正式版。二进制正式版沿用已经验证的预览字节。发布新版本时在 dev 更新目标版本。
 
+二进制宿主设置 `release_plan.dependabot_pin: true` 后，正式发布作业用本仓权限把已公开的版本、两个平台的下载地址及 SHA-256 写入本仓 `component-actions/stable` 分支的 `mise.toml`。需要恢复某次公开发行时，在具有本仓写权限的检出中运行：
+
+```sh
+python3 .github/release/publish_pin.py --repository "$repository" --source-sha "$release_commit" --tag "$tag"
+```
+
+下游工作流先安装 mise，然后用 `uses: owner/repo@完整配方提交` 调用该分支的复合 Action。Action 按运行平台下载固定资产，核对 SHA-256，通过 `executable` 输出提供已核验的本地命令。配方分支是独立提交历史，未打源码版本标签。Dependabot 通过已有的 `github-actions` 生态更新这个固定 SHA。回退更新提交即可恢复旧版本。如需停用该组件的自动更新，在下游 `github-actions` 配置的 `ignore` 中填写其 `dependency-name`（例如 `chrono-harness/chrono-harness-pr`）。[example 的安装与验收](https://github.com/chrono-harness/chrono-harness-example/pull/673)
+
 Copier 源码产品可选 `version_policy: next_patch`。新提交在最高已公开正式版上递增补丁。需要次版本或主版本时，将仓内 `version` 提高到对应目标。路线图将新事项分配到同一版本里程碑。已经正式发布的提交或其祖先再次收到事件时直接结束。默认的 `explicit` 采用仓内版本，二进制产品沿用原生程序的版本声明。
 
 本仓在 `release.json` 中启用 `check.pr_check_landings`。GitHub 完成 Dependabot 的普通 PR 检查时，`Dependabot landing` 核对已开启的自动合并、固定 PR head 和真实合并记录，再对合并提交执行本仓检查。Release 用同一 PR 检查的运行号命名预览，并在晋升时重读两个工作流的具体尝试、PR 和合并提交。
