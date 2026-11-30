@@ -22,6 +22,9 @@
 | `tests/check.sh` 的渲染检查 | Copier。以固定候选运行原正常入口，核对编译生成字节、选择、首错、更新与宿主指令 | 本地、Copier CI、发行来源检查 | 未知 |
 | `tests/test_install.py` | Copier。输入为实际渲染的固定选版和动态选版安装器，以及命令替身 | `tests/check.sh` 执行，断言错误文本、首错、原件、安装选择和恢复边界 | 未知 |
 
+| `scaffold/.github/…/adopt_component.py` | Copier。读取固定源码的发布登记、原公开发行与宿主基线 | 发布作业更新登记宿主的单个组件并开 PR。职责包括处理重复与部分写入 | 按一次发行读取 GitHub 发行与 PR，至多写入一条分支和一条 PR |
+| `tests/test_adopt_component.py` | Copier。GitHub 命令替身提供完整输入、返回和超时 | `tests/check.sh` 执行，验证准确内容、去重与失败恢复 | 几次进程边界模拟 |
+
 本地与 Copier CI 使用 `./tests/check.sh`。证明在该入口运行
 `mise exec -- verus --no-cheating --no-external-by-default --compile --edition=2021`，
 输出写入该次检查的临时目录。mise 配方固定 Rust 1.95.0 及 Verus、随附 vstd 和宏
