@@ -1,0 +1,93 @@
+"""Publish a fixed two-platform mise recipe in the component's own repository."""
+import argparse
+import base64
+import json
+import re
+import subprocess
+import tomllib
+
+from component_update import PLATFORMS, installed_pin, registered_assets, resolve_release, version_key
+
+
+BRANCH = "component-pins/stable"
+FILE = "mise.toml"
+
+
+def api(path, data=None, optional=False):
+    args = ["gh", "api", path]
+    if data is not None:
+        args.extend(["--method", "POST", "--input", "-"])
+    result = subprocess.run(args, input=None if data is None else json.dumps(data),
+                            text=True, capture_output=True, timeout=60)
+    if result.returncode:
+        if optional and "(HTTP 404)" in result.stderr:
+            return None
+        raise RuntimeError(f"GitHub rejected {path}: {result.stderr.strip()}")
+    return json.loads(result.stdout)
+
+
+def render(tool, binary):
+    section = f'tools."http:{binary}"'
+    lines = [f"[{section}]", f'version = "{tool["version"]}"', f'bin = "{binary}"',
+             f"[{section}.platforms]"]
+    for key in PLATFORMS:
+        row = tool["platforms"][key]
+        lines.append(f'{key} = {{ url = "{row["url"]}", checksum = "{row["checksum"]}" }}')
+    return "\n".join(lines) + "\n"
+
+
+def publish(repository, sha, tag):
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository) or not re.fullmatch(r"[a-f0-9]{40}", sha):
+        raise ValueError("expected a fixed repository and source commit")
+    version = tag.removeprefix("v")
+    if tag != "v" + version or not version_key(version)[1]:
+        raise ValueError("expected an exact stable release tag")
+    base = f"repos/{repository}/"
+    ref = api(base + "git/ref/tags/" + tag)["object"]
+    if ref["sha"] != sha or ref["type"] != "commit":
+        raise ValueError("release tag does not point to the requested source")
+    config = api(base + f"contents/.chrono-harness/release.json?ref={sha}")
+    binary = json.loads(base64.b64decode(config["content"]))["binary"]
+    if not re.fullmatch(r"chrono-[a-z0-9]+(?:-[a-z0-9]+)*", binary):
+        raise ValueError("invalid registered component command")
+    release = api(base + "releases/tags/" + tag)
+    if release["draft"] or release["tag_name"] != tag:
+        raise ValueError("expected the public release for the exact tag")
+    target = resolve_release(repository, binary, tag, "stable", release)
+    recipe = render(target, binary)
+
+    current = api(base + "git/ref/heads/" + BRANCH, optional=True)
+    parent = current["object"]["sha"] if current else None
+    if parent:
+        doc = api(base + f"contents/{FILE}?ref={parent}")
+        previous = installed_pin(tomllib.loads(base64.b64decode(doc["content"]).decode()), binary)
+        registered_assets(previous, repository, binary)
+        if previous["version"] == version:
+            if previous != target:
+                raise ValueError("published digests changed for an existing version")
+            return parent
+        if version_key(previous["version"]) > version_key(version):
+            return parent
+
+    tree = api(base + "git/trees", {"tree": [
+        {"path": FILE, "mode": "100644", "type": "blob", "content": recipe}
+    ]})
+    commit = api(base + "git/commits", {"message": f"Pin {binary} {tag}", "tree": tree["sha"],
+                                        "parents": [parent] if parent else []})["sha"]
+    if parent:
+        # A non-fast-forward race fails and can be replayed against the winning recipe.
+        subprocess.run(["gh", "api", "--method", "PATCH", base + "git/refs/heads/" + BRANCH,
+                        "-f", "sha=" + commit, "-F", "force=false"], check=True,
+                       stdout=subprocess.DEVNULL, timeout=60)
+    else:
+        api(base + "git/refs", {"ref": "refs/heads/" + BRANCH, "sha": commit})
+    return commit
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repository", required=True)
+    parser.add_argument("--source-sha", required=True)
+    parser.add_argument("--tag", required=True)
+    args = parser.parse_args()
+    print(publish(args.repository, args.source_sha, args.tag))

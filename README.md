@@ -120,16 +120,13 @@ uvx --from copier==9.19.1 copier update --defaults --vcs-ref "$tag" --answers-fi
 
 dev 落地检查通过后，工作流以该次检查的运行号发布预览。下游采用并通过登记的实际验收后，在提供方 dev 上派发 Release 工作流；它核对双方提交、落地任务、步骤与公开预览，快进 main 并从同一 SHA 发布正式版。二进制正式版沿用已经验证的预览字节。发布新版本时在 dev 更新目标版本。
 
-二进制发布可用 `release_plan.consumer.update` 为登记的下游启用升级 PR。填写 `["stable"]` 接收正式版，填写 `["preview", "stable"]` 同时接收供晋升验收的预览。省略字段或填空数组即可停用。Release 核对标签与公开资产后，使用 `CHRONO_HARNESS_ADOPTION_TOKEN` 提交普通 PR。这个令牌由发布方提供现有的 GitHub 身份，且该身份须能在已登记下游创建分支和 PR。PR 继续接受下游的必需检查。
-
-若下游升级作业失败，可以在原 Release 运行中重试失败作业，沿用同一个标签和源码提交。已经公开的发行也可以从发布脚本检出目录使用同一入口恢复。选用事先获授权的 `gh` 身份，在已安装 `chrono-host-release` 的环境传入原发行仓库、标签对应的完整提交、精确标签及通道。
+二进制宿主设置 `release_plan.dependabot_pin: true` 后，正式发布作业用本仓权限把已公开的版本、两个平台的下载地址及 SHA-256 写入本仓 `component-pins/stable` 分支的 `mise.toml`。需要恢复某次公开发行时，在具有本仓写权限的检出中运行：
 
 ```sh
-python3 .github/release/adopt_component.py \
-  --source-repo "$repository" --source-sha "$commit" --tag "$tag" --channel "$channel" --replay
+python3 .github/release/publish_pin.py --repository "$repository" --source-sha "$release_commit" --tag "$tag"
 ```
 
-恢复读取已公开的资产与该提交登记的下游。已有升级 PR 时复用记录。下游需要回退时，可以撤销只修改该组件版本、下载地址和摘要的合并提交，再按下游 CI 检查回退后的固定配方。
+下游把该分支登记为 Git 子模块，并在 `dependabot_updates` 选择 `gitsubmodule`、目录 `/`。Dependabot 以自己的身份向下游提交 gitlink 更新。下游检出子模块后，以 `mise -C <子模块路径> install http:<组件名>` 安装该提交固定的发行资产。撤销升级提交即可恢复以前的配方；从 Dependabot 登记中移除此项可停用自动升级。[example 的实际接入](https://github.com/chrono-harness/chrono-harness-example/pull/673)
 
 Copier 源码产品可选 `version_policy: next_patch`。新提交在最高已公开正式版上递增补丁。需要次版本或主版本时，将仓内 `version` 提高到对应目标。路线图将新事项分配到同一版本里程碑。已经正式发布的提交或其祖先再次收到事件时直接结束。默认的 `explicit` 采用仓内版本，二进制产品沿用原生程序的版本声明。
 
