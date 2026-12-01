@@ -77,7 +77,7 @@ AUTH
             if more_release_pages "$state"; then page=$((page + 1)); else break; fi
         done
     fi
-    "$seed" resolve-install-v1 --mise-tool "$command" "$repository" "$selector" \
+    "$seed" resolve-install-v1 --fresh-mise-tool "$command" "$repository" "$selector" \
         "$command-linux-x86_64" "$command-macos-aarch64" "$pages"/*.json >> "$manifest"
 }
 # Resolve each enabled command once, then install and verify that exact selection.
