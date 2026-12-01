@@ -24,8 +24,13 @@ def request(path, **kwargs):
     req = Request("https://api.github.com/repos/" + repo + "/" + path,
                   headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
                            "Content-Type": "application/json", "Accept": "application/vnd.github+json"}, **kwargs)
-    with urlopen(req, timeout=45) as reply:
-        return json.load(reply)
+    try:
+        with urlopen(req, timeout=45) as reply:
+            return json.load(reply)
+    except HTTPError as err:
+        detail = err.read(4096).decode("utf-8", errors="replace")
+        err.msg = f"{err.reason} ({req.get_method()} {path}): {detail!r}"
+        raise
 
 
 def optional(path):

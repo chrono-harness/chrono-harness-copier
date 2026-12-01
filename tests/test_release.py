@@ -1,6 +1,7 @@
 import base64
 import copy
 import hashlib
+from io import BytesIO
 import json
 import os
 import shutil
@@ -10,6 +11,7 @@ import sys
 from pathlib import Path
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.parse import parse_qs
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".github" / "release"))
@@ -29,6 +31,19 @@ event = {"repository":{"full_name":repository}, "workflow_run":run}
 
 
 class ReleaseAdapterTest(unittest.TestCase):
+    def test_request_preserves_github_error_details_and_optional_404(self):
+        url = "https://api.github.com/repos/" + repository + "/git/refs"
+        message = b'{"message":"Validation Failed","errors":[{"message":"tag rejected"}]}'
+        rejected = HTTPError(url, 422, "Unprocessable Entity", {}, BytesIO(message))
+        missing = HTTPError(url, 404, "Not Found", {}, BytesIO(b'{"message":"Not Found"}'))
+        with patch.dict(os.environ, {"GH_TOKEN": "fixture"}), \
+                patch.object(publish, "urlopen", side_effect=[rejected, missing]):
+            with self.assertRaises(HTTPError) as caught:
+                publish.request("git/refs", method="POST", data=b"{}")
+            self.assertEqual(caught.exception.code, 422)
+            self.assertIn("tag rejected", str(caught.exception))
+            self.assertIsNone(publish.optional("git/ref/tags/missing"))
+
     def setUp(self):
         super().setUp()
         self.owner = self.enterContext(patch.object(plan.subprocess, "run"))
