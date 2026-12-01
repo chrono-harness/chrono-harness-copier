@@ -98,10 +98,16 @@ copier copy --defaults --vcs-ref HEAD \
   -d repository=sample/strict-example \
   -d 'strict_host_adapters={"binary":"chrono-example","verus_macro_crate":"chrono_example","ci_tools":["chrono-harness","verus"]}' \
   . "$stage/strict"
-for program in .github/roadmap.cjs .github/workflows/issue-roadmap.yml .chrono-harness/install-tools.sh; do
+for program in .github/roadmap.cjs .chrono-harness/install-tools.sh; do
   digest=$(shasum -a 256 "$stage/strict/$program" | cut -d ' ' -f 1)
   grep -Fq "$digest" "$stage/strict/.chrono-harness/ci/host_adapters.rs"
 done
+digest=$(
+  sed -E 's|^(        uses: chrono-harness/chrono-harness-host-release@)[0-9a-f]{40}$|\1PINNED|' \
+    "$stage/strict/.github/workflows/issue-roadmap.yml" |
+    shasum -a 256 | cut -d ' ' -f 1
+)
+grep -Fq "$digest" "$stage/strict/.chrono-harness/ci/host_adapters.rs"
 grep -Fq 'use chrono_example::verus;' "$stage/strict/.chrono-harness/ci/host_adapters.rs"
 grep -Fq 'set -- chrono-harness verus' "$stage/strict/.chrono-harness/ci/host_adapters.rs"
 grep -Fq '$RUNNER_TEMP/example-mise.XXXXXXXX' "$stage/strict/.chrono-harness/ci/host_adapters.rs"
