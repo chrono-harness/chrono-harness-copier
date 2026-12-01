@@ -74,7 +74,7 @@ def render(tool, binary):
     return "\n".join(lines) + "\n"
 
 
-def publish(repository, sha, tag, binary=None, companion=None):
+def publish(repository, sha, tag, binary=None, companion=None, refresh_action=False):
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository) or not re.fullmatch(r"[a-f0-9]{40}", sha):
         raise ValueError("expected a fixed repository and source commit")
     version = tag.removeprefix("v")
@@ -101,25 +101,33 @@ def publish(repository, sha, tag, binary=None, companion=None):
         raise ValueError("expected the public release for the exact tag")
     target = {name: resolve_release(repository, name, tag, release) for name in binaries}
     recipe = "\n".join(render(tool, name) for name, tool in target.items())
+    action = Path(__file__).with_name("setup-component.yml").read_text().replace("COMPONENT_NAME", binary)
 
     current = api(base + "git/ref/heads/" + BRANCH, optional=True)
     parent = current["object"]["sha"] if current else None
     if parent:
         doc = api(base + f"contents/{FILE}?ref={parent}")
-        previous_recipe = tomllib.loads(base64.b64decode(doc["content"]).decode())
+        previous_recipe_text = base64.b64decode(doc["content"]).decode()
+        previous_recipe = tomllib.loads(previous_recipe_text)
         previous = {name: installed_pin(previous_recipe, repository, name) for name in binaries}
         previous_version = previous[binary]["version"]
         if previous_version == version:
             if previous != target:
                 raise ValueError("published digests changed for an existing version")
-            return parent
+            if not refresh_action:
+                return parent
+            if set(previous_recipe["tools"]) != {f"http:{name}" for name in binaries}:
+                raise ValueError("published component set changed for an existing version")
+            previous_action = api(base + f"contents/action.yml?ref={parent}")
+            if base64.b64decode(previous_action["content"]).decode() == action:
+                return parent
+            recipe = previous_recipe_text
         if version_key(previous_version) > version_key(version):
             return parent
 
     tree = api(base + "git/trees", {"tree": [
         {"path": FILE, "mode": "100644", "type": "blob", "content": recipe},
-        {"path": "action.yml", "mode": "100644", "type": "blob", "content":
-         Path(__file__).with_name("setup-component.yml").read_text().replace("COMPONENT_NAME", binary)}
+        {"path": "action.yml", "mode": "100644", "type": "blob", "content": action}
     ]})
     commit = api(base + "git/commits", {"message": f"Pin {binary} {tag}", "tree": tree["sha"],
                                         "parents": [parent] if parent else []})["sha"]
@@ -142,5 +150,6 @@ if __name__ == "__main__":
         "--binary", help="command registered by a publisher that does not use a Copier release plan"
     )
     parser.add_argument("--companion", help="second command published as part of the same release")
+    parser.add_argument("--refresh-action", action="store_true", help="refresh the current version's installation Action")
     args = parser.parse_args()
-    print(publish(args.repository, args.source_sha, args.tag, args.binary, args.companion))
+    print(publish(args.repository, args.source_sha, args.tag, args.binary, args.companion, args.refresh_action))

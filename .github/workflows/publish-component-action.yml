@@ -47,5 +47,8 @@ jobs:
           if [[ -n "$COMPANION" ]]; then
             binaries+=(--companion "$COMPANION")
           fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            binaries+=(--refresh-action)
+          fi
           PATH="$tools:$PATH" python3 .github/release/publish_pin.py \
             --repository "$GITHUB_REPOSITORY" --source-sha "$source" --tag "$TAG" "${binaries[@]}"

@@ -27,6 +27,7 @@ class PublishTests(unittest.TestCase):
     old = None
     configured = True
     companion = None
+    old_action = None
 
     def fake(self, argv, **kw):
         path = next(x for x in argv if x.startswith("repos/")).removeprefix("repos/" + REPO + "/")
@@ -44,10 +45,15 @@ class PublishTests(unittest.TestCase):
             obj = {"object": {"sha": REF}}
         elif path.startswith("contents/mise.toml?ref=" + REF):
             obj = {"content": base64.b64encode(self.old.encode()).decode()}
+        elif path == "contents/action.yml?ref=" + REF:
+            self.assertIsNotNone(self.old_action)
+            obj = {"content": base64.b64encode(self.old_action.encode()).decode()}
         elif path == "git/trees":
             recipe = pin.render(tool("1.2.1"), "chrono-tool")
             if self.companion:
                 recipe += "\n" + pin.render(tool("1.2.1", self.companion), self.companion)
+            if self.old_action is not None:
+                recipe = self.old
             self.assertEqual(data["tree"][0]["content"], recipe)
             obj = {"sha": NEW}
         elif path == "git/commits":
@@ -134,7 +140,25 @@ class PublishTests(unittest.TestCase):
     def test_refuse_changed_digest_on_existing_version(self):
         self.old = pin.render(tool("1.2.1"), "chrono-tool").replace("d" * 64, "e" * 64)
         with self.assertRaisesRegex(ValueError, "digests changed"):
-            self.run_publish()
+            self.run_publish(refresh_action=True)
+        self.assertEqual(self.writes, [])
+
+    def test_refresh_publishes_changed_action_with_exact_existing_recipe_and_replays(self):
+        self.old = "# Original fixed recipe\n" + pin.render(tool("1.2.1"), "chrono-tool")
+        self.old_action = "old Action"
+        self.assertEqual(self.run_publish(refresh_action=True), NEW)
+        self.assertEqual(self.writes, ["git/refs/heads/component-actions/stable"])
+        source = Path(pin.__file__).with_name("setup-component.yml")
+        self.old_action = source.read_text().replace("COMPONENT_NAME", "chrono-tool")
+        self.assertEqual(self.run_publish(refresh_action=True), REF)
+        self.assertEqual(self.writes, [])
+        self.old += "\n" + pin.render(tool("1.2.1", "chrono-tool-profile"), "chrono-tool-profile")
+        with self.assertRaisesRegex(ValueError, "component set changed"):
+            self.run_publish(refresh_action=True)
+        self.assertEqual(self.writes, [])
+        self.old = pin.render(tool("1.2.2"), "chrono-tool")
+        self.assertEqual(self.run_publish(refresh_action=True), REF)
+        self.assertEqual(self.writes, [])
 
 
 if __name__ == "__main__":
