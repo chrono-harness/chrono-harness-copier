@@ -26,6 +26,7 @@ def tool(version):
 
 class PublishTests(unittest.TestCase):
     old = None
+    configured = True
 
     def fake(self, argv, **kw):
         path = next(x for x in argv if x.startswith("repos/")).removeprefix("repos/" + REPO + "/")
@@ -33,6 +34,7 @@ class PublishTests(unittest.TestCase):
         if path == "git/ref/tags/" + TAG:
             obj = {"object": {"sha": SRC, "type": "commit"}}
         elif path.startswith("contents/.chrono-harness/release.json?ref=" + SRC):
+            self.assertTrue(self.configured, "standalone publisher does not require a Copier manifest")
             obj = {"content": base64.b64encode(b'{"kind":"binary","binary":"chrono-tool"}').decode()}
         elif path == "releases/tags/" + TAG:
             obj = {"draft": False, "tag_name": TAG}
@@ -60,12 +62,12 @@ class PublishTests(unittest.TestCase):
             self.fail(path)
         return subprocess.CompletedProcess(argv, 0, json.dumps(obj), "")
 
-    def run_publish(self):
+    def run_publish(self, **options):
         self.writes = []
         with patch.object(pin.subprocess, "run", side_effect=self.fake), patch.object(
             pin, "resolve_release", return_value=tool("1.2.1")
         ):
-            return pin.publish(REPO, SRC, TAG)
+            return pin.publish(REPO, SRC, TAG, **options)
 
     def test_initial_and_fast_forward(self):
         self.assertEqual(self.run_publish(), NEW)
@@ -73,6 +75,13 @@ class PublishTests(unittest.TestCase):
         self.old = pin.render(tool("1.2.0"), "chrono-tool")
         self.assertEqual(self.run_publish(), NEW)
         self.assertEqual(self.writes, ["git/refs/heads/component-actions/stable"])
+
+    def test_standalone_publisher_registers_binary_at_the_call_site(self):
+        self.configured = False
+        self.assertEqual(self.run_publish(binary="chrono-tool"), NEW)
+        self.assertEqual(self.writes, ["git/refs"])
+        with self.assertRaisesRegex(ValueError, "invalid registered component command"):
+            self.run_publish(binary="../chrono-tool")
 
     def test_resolve_requires_matching_stable_release_and_both_digests(self):
         release = {"prerelease": False, "html_url": f"https://github.com/{REPO}/releases/tag/{TAG}"}

@@ -74,7 +74,7 @@ def render(tool, binary):
     return "\n".join(lines) + "\n"
 
 
-def publish(repository, sha, tag):
+def publish(repository, sha, tag, binary=None):
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository) or not re.fullmatch(r"[a-f0-9]{40}", sha):
         raise ValueError("expected a fixed repository and source commit")
     version = tag.removeprefix("v")
@@ -85,11 +85,12 @@ def publish(repository, sha, tag):
     ref = api(base + "git/ref/tags/" + tag)["object"]
     if ref["sha"] != sha or ref["type"] != "commit":
         raise ValueError("release tag does not point to the requested source")
-    config = api(base + f"contents/.chrono-harness/release.json?ref={sha}")
-    plan = json.loads(base64.b64decode(config["content"]))
-    if plan.get("kind") != "binary":
-        raise ValueError("expected a binary release configuration")
-    binary = plan["binary"]
+    if binary is None:
+        config = api(base + f"contents/.chrono-harness/release.json?ref={sha}")
+        plan = json.loads(base64.b64decode(config["content"]))
+        if plan.get("kind") != "binary":
+            raise ValueError("expected a binary release configuration")
+        binary = plan["binary"]
     if not re.fullmatch(r"chrono-[a-z0-9]+(?:-[a-z0-9]+)*", binary):
         raise ValueError("invalid registered component command")
     release = api(base + "releases/tags/" + tag)
@@ -132,5 +133,8 @@ if __name__ == "__main__":
     parser.add_argument("--repository", required=True)
     parser.add_argument("--source-sha", required=True)
     parser.add_argument("--tag", required=True)
+    parser.add_argument(
+        "--binary", help="command registered by a publisher that does not use a Copier release plan"
+    )
     args = parser.parse_args()
-    print(publish(args.repository, args.source_sha, args.tag))
+    print(publish(args.repository, args.source_sha, args.tag, args.binary))
