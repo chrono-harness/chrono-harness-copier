@@ -83,7 +83,7 @@ def external(name, args):
             print("unknown" if os.environ.get("FAULT") == "page-state" else states[path.read_bytes()])
             return 0
         operation, flag, command, repo, selector, linux, mac, *pages = args
-        assert (operation, flag, repo) == ("resolve-install-v1", "--mise-tool", "chrono-harness/chrono-harness-test-git")
+        assert (operation, flag, repo) == ("resolve-install-v1", "--fresh-mise-tool", "chrono-harness/chrono-harness-test-git")
         assert (linux, mac) == (command + "-linux-x86_64", command + "-macos-aarch64")
         last = int(os.environ.get("LAST_PAGE", "2"))
         if os.environ.get("FAULT") in ("no-headers", "truncated"):
