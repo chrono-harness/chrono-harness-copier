@@ -169,16 +169,26 @@ check_os:
   help: 业务检查在哪个平台执行？
   default: ubuntu-24.04
   choices: [ubuntu-24.04, macos-15]
+check_component_actions:
+  type: str
+  multiselect: true
+  when: "{{ generate_check }}"
+  default: []
+  choices: >-
+    {%- import 'render-tools.jinja' as render with context -%}
+    {%- import 'tool-catalog.jinja' as tools with context -%}
+    {{ render.selected_tools | select('in', tools.component_actions) | list }}
+  help: 业务检查通过 PATH 调用的工具中，哪些应使用 Dependabot 可更新的固定安装 Action？
 dependabot_updates:
   type: yaml
-  default:
-    - package-ecosystem: github-actions
-      directory: /
-      schedule: {interval: daily}
-      groups:
-        github-actions:
-          patterns: ['*']
-          exclude-patterns: ['chrono-harness/*']
+  default: >-
+    {%- import 'tool-catalog.jinja' as tools with context -%}
+    {%- set groups = {} -%}
+    {%- for command in check_component_actions | default([]) -%}
+      {%- set _ = groups.update({command: {"patterns": [tools.catalog[command][0]]}}) -%}
+    {%- endfor -%}
+    {%- set _ = groups.update({"github-actions": {"patterns": ["*"], "exclude-patterns": ["chrono-harness/*"]}}) -%}
+    {{ [{"package-ecosystem": "github-actions", "directory": "/", "schedule": {"interval": "daily"}, "groups": groups}] | to_json }}
   help: GitHub Dependabot v2 的 updates 列表。填写生态、目录及频率，空列表关闭。
   validator: >-
     {% if dependabot_updates is not sequence or dependabot_updates is string or dependabot_updates is mapping
