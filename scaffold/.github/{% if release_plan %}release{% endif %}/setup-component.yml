@@ -23,6 +23,7 @@ runs:
         set -euo pipefail
         case "$RUNNER_OS/$RUNNER_ARCH" in
           Linux/X64) platform=linux-x64 ;;
+          Linux/ARM64) platform=linux-arm64 ;;
           macOS/ARM64) platform=macos-arm64 ;;
           *) echo "Unsupported platform $RUNNER_OS/$RUNNER_ARCH" >&2; exit 2 ;;
         esac
@@ -32,8 +33,11 @@ runs:
 
         with open(sys.argv[1], "rb") as recipe:
             tools = tomllib.load(recipe)["tools"]
+        platform = sys.argv[2]
         for tool in tools.values():
-            asset = tool["platforms"][sys.argv[2]]
+            asset = tool["platforms"].get(platform)
+            if asset is None:
+                sys.exit(f"{tool['bin']} has no fixed release asset for {platform}")
             print(tool["bin"], asset["url"], asset["checksum"], sep="\t")
         PYTHON
         )

@@ -1,4 +1,4 @@
-"""Publish a fixed two-platform mise recipe in the component's own repository."""
+"""Publish a fixed mise recipe in the component's own repository."""
 import argparse
 import base64
 import json
@@ -9,6 +9,9 @@ import tempfile
 import tomllib
 
 PLATFORMS = {"linux-x64": "linux-x86_64", "macos-arm64": "macos-aarch64"}
+LINUX_ARM64 = "linux-arm64"
+LINUX_ARM64_SUFFIX = "linux-aarch64"
+SUPPORTED_PLATFORMS = {**PLATFORMS, LINUX_ARM64: LINUX_ARM64_SUFFIX}
 
 
 BRANCH = "component-actions/stable"
@@ -40,25 +43,39 @@ def installed_pin(config, repository, binary):
         raise ValueError("invalid component recipe")
     version_key(tool["version"])
     platforms = tool["platforms"]
-    if set(platforms) != set(PLATFORMS):
-        raise ValueError("missing platform in component recipe")
-    for key, suffix in PLATFORMS.items():
+    if not PLATFORMS.keys() <= platforms.keys() <= SUPPORTED_PLATFORMS.keys():
+        raise ValueError("missing or unsupported platform in component recipe")
+    for key, row in platforms.items():
+        suffix = SUPPORTED_PLATFORMS[key]
         url = f"https://github.com/{repository}/releases/download/v{tool['version']}/{binary}-{suffix}"
-        if platforms[key].get("url") != url or not re.fullmatch(r"sha256:[0-9a-f]{64}", platforms[key].get("checksum") or ""):
+        if row.get("url") != url or not re.fullmatch(r"sha256:[0-9a-f]{64}", row.get("checksum") or ""):
             raise ValueError(f"invalid release asset or digest for {key}")
     return tool
 
 
-def resolve_release(repository, binary, tag, release):
+def resolve_release(repository, binary, tag, release, *, linux_arm64=False):
     if release["prerelease"] or release["html_url"] != f"https://github.com/{repository}/releases/tag/{tag}":
         raise ValueError("expected the public stable release from the component repository")
     with tempfile.TemporaryDirectory() as directory:
         page = Path(directory) / "release.json"
         page.write_text(json.dumps([release]))
-        args = ["chrono-host-release", "resolve-install-v1", "--mise-tool", binary, repository, tag,
-                *(f"{binary}-{suffix}" for suffix in PLATFORMS.values()), str(page)]
-        output = subprocess.run(args, capture_output=True, text=True, check=True, timeout=30).stdout
-    tool = installed_pin(tomllib.loads(output), repository, binary)
+
+        def resolve_with_linux(suffix):
+            args = ["chrono-host-release", "resolve-install-v1", "--mise-tool", binary, repository, tag,
+                    f"{binary}-{suffix}", f"{binary}-{PLATFORMS['macos-arm64']}", str(page)]
+            result = subprocess.run(args, capture_output=True, text=True, timeout=30)
+            if result.returncode:
+                raise ValueError(result.stderr.strip() or f"release resolver rejected {binary}-{suffix}")
+            return tomllib.loads(result.stdout)
+
+        config = resolve_with_linux(PLATFORMS["linux-x64"])
+        if linux_arm64:
+            # The existing resolver has one Linux slot and validates its asset by exact name.
+            arm64 = resolve_with_linux(LINUX_ARM64_SUFFIX)
+            key = f"http:{binary}"
+            verified = arm64["tools"][key]["platforms"]["linux-x64"]
+            config["tools"][key]["platforms"][LINUX_ARM64] = verified
+    tool = installed_pin(config, repository, binary)
     if tool["version"] != tag[1:]:
         raise ValueError("release resolver selected a different version")
     return tool
@@ -68,7 +85,9 @@ def render(tool, binary):
     section = f'tools."http:{binary}"'
     lines = [f"[{section}]", f'version = "{tool["version"]}"', f'bin = "{binary}"',
              f"[{section}.platforms]"]
-    for key in PLATFORMS:
+    for key in SUPPORTED_PLATFORMS:
+        if key not in tool["platforms"]:
+            continue
         row = tool["platforms"][key]
         lines.append(f'{key} = {{ url = "{row["url"]}", checksum = "{row["checksum"]}" }}')
     return "\n".join(lines) + "\n"
@@ -99,7 +118,12 @@ def publish(repository, sha, tag, binary=None, companion=None, refresh_action=Fa
     release = api(base + "releases/tags/" + tag)
     if release["draft"] or release["tag_name"] != tag:
         raise ValueError("expected the public release for the exact tag")
-    target = {name: resolve_release(repository, name, tag, release) for name in binaries}
+    asset_names = {asset["name"] for asset in release.get("assets", [])}
+    linux_arm64 = all(f"{name}-{LINUX_ARM64_SUFFIX}" in asset_names for name in binaries)
+    target = {
+        name: resolve_release(repository, name, tag, release, linux_arm64=linux_arm64)
+        for name in binaries
+    }
     recipe = "\n".join(render(tool, name) for name, tool in target.items())
     action = Path(__file__).with_name("setup-component.yml").read_text().replace("COMPONENT_NAME", binary)
 
@@ -111,19 +135,29 @@ def publish(repository, sha, tag, binary=None, companion=None, refresh_action=Fa
         previous_recipe = tomllib.loads(previous_recipe_text)
         previous = {name: installed_pin(previous_recipe, repository, name) for name in binaries}
         previous_version = previous[binary]["version"]
-        if previous_version == version:
-            if previous != target:
-                raise ValueError("published digests changed for an existing version")
+        if version_key(previous_version) > version_key(version):
+            return parent
+        same_version = previous_version == version
+        for name, published in previous.items():
+            new_rows = target[name]["platforms"]
+            old_rows = published["platforms"]
+            missing = old_rows.keys() - new_rows.keys()
+            if missing:
+                raise ValueError(f"{name}: release is missing published platform {', '.join(sorted(missing))}")
+            if same_version:
+                existing = {**target[name], "platforms": {key: new_rows[key] for key in old_rows}}
+                if published != existing:
+                    raise ValueError(f"{name}: published digests changed for an existing version")
+        if same_version:
             if not refresh_action:
                 return parent
             if set(previous_recipe["tools"]) != {f"http:{name}" for name in binaries}:
                 raise ValueError("published component set changed for an existing version")
-            previous_action = api(base + f"contents/action.yml?ref={parent}")
-            if base64.b64decode(previous_action["content"]).decode() == action:
-                return parent
-            recipe = previous_recipe_text
-        if version_key(previous_version) > version_key(version):
-            return parent
+            if previous == target:
+                previous_action = api(base + f"contents/action.yml?ref={parent}")
+                if base64.b64decode(previous_action["content"]).decode() == action:
+                    return parent
+                recipe = previous_recipe_text
 
     tree = api(base + "git/trees", {"tree": [
         {"path": FILE, "mode": "100644", "type": "blob", "content": recipe},
