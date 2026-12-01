@@ -42,7 +42,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 tests/test_landed_dependency.py
 PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" python tests/test_publish_pin.py
 PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" --with-requirements .github/requirements.txt python tests/test_release.py
 copier copy --defaults --vcs-ref HEAD -d repository=chrono-harness/chrono-harness-copier "$PWD" "$stage/default"
-copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d github_templates=false -d manage_roadmap=false . "$stage/empty"
+copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d 'dependabot_updates=[]' -d github_templates=false -d manage_roadmap=false . "$stage/empty"
 # Exercise the native update list in existing render cases.
 updates='[{"package-ecosystem":"cargo","directories":["/crates/a","/crates/b"],"schedule":{"interval":"daily"},"groups":{"rust":{"patterns":["*"]}}},{"package-ecosystem":"github-actions","directory":"/","schedule":{"interval":"weekly"},"target-branch":"release"}]'
 copier copy --defaults --vcs-ref HEAD \

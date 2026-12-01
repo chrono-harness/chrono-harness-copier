@@ -19,7 +19,12 @@ for path in [Path(".github/PULL_REQUEST_TEMPLATE.md"), *Path(".github/ISSUE_TEMP
 
 dependabot = Path(".github/dependabot.yml")
 auto_merge = Path(".github/workflows/dependabot-auto-merge.yml")
-assert not (full / dependabot).exists() and not (full / auto_merge).exists()
+assert not (empty / dependabot).exists() and not (empty / auto_merge).exists()
+assert (full / auto_merge).is_file()
+settings = (full / dependabot).read_text()
+for fragment in ("package-ecosystem: github-actions", "interval: daily", "chrono-harness/*"):
+    assert fragment in settings
+assert "release_verifier_workflow:" not in (full / ".chrono-harness/template-answers.yml").read_text()
 manual = full.parent / "expiring-checks"
 assert (manual / dependabot).read_bytes() == (selected / dependabot).read_bytes()
 assert not (manual / auto_merge).exists()

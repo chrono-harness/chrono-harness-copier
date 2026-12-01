@@ -4,7 +4,7 @@
 
 仓库默认安装 GitHub 的四类 Issue 表单和 PR 模板。已有协作模板的仓库可在 Copier 中关闭 `github_templates`。
 
-设置 `dependabot_updates` 以启用 GitHub Dependabot。空列表关闭；每项沿用原生 v2 字段，如 `package-ecosystem`、`directory` 或 `directories`、`schedule` 和 `groups`。未指定 `target-branch` 的项目使用 `dev_branch`。新仓若只使用 GitHub 默认分支，可以将 `dev_branch` 留空，更新和自动合并都会跟随该仓当前的默认分支。例如：
+新生成的仓库默认在工作日检查 GitHub Actions。设置 `dependabot_updates` 可调整扫描范围。空列表关闭；每项沿用原生 v2 字段，如 `package-ecosystem`、`directory` 或 `directories`、`schedule` 和 `groups`。未指定 `target-branch` 的项目使用 `dev_branch`。新仓若只使用 GitHub 默认分支，可以将 `dev_branch` 留空，更新和自动合并都会跟随该仓当前的默认分支。例如：
 
 ```yaml
 dependabot_updates:
@@ -18,7 +18,7 @@ dependabot_updates:
 
 需要在周末发布的宿主可以为相应生态设置 `schedule: {interval: cron, cronjob: "17 22 * * *"}`。这个例子把原生 Dependabot 检查安排在每天 22:17 UTC。GitHub 的 `daily` 计划只覆盖周一至周五。维护者可以在 Dependency graph 的 Dependabot 更新记录里核对实际扫描时间、依赖版本和生成的 PR。[GitHub 计划字段](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#schedule)
 
-选装后默认启用 `dependabot_auto_merge`。在 GitHub 仓库设置打开 **Allow auto-merge**，并为开发分支登记实际 PR 检查为必需状态检查。GitHub 在这些要求满足后合并同仓 Dependabot PR。把 `dependabot_auto_merge` 设为 `false` 可保留更新、改用人工合并。Harness 发行组件继续使用 `tool_versions` 和安装通道。
+选装后默认启用 `dependabot_auto_merge`。在 GitHub 仓库设置打开 **Allow auto-merge**，并为开发分支登记实际 PR 检查为必需状态检查。GitHub 在这些要求满足后合并同仓 Dependabot PR。把 `dependabot_auto_merge` 设为 `false` 可保留更新、改用人工合并。生成的路线图和发布作业使用固定的 chrono-host-release 安装 Action。新仓以 Copier 本身的固定版本为起点，各使用仓随后由自己的 Dependabot 独立维护。新项目的默认配置为 Chrono Action 保留单组件 PR。开发环境仍可用 `tool_versions` 选择安装通道。
 
 本仓开发 Chrono Harness 的 Copier 源模板。已有仓库可以按需安装组件并在后续升级时保留本地配置。新建 GitHub 仓库可用 [chrono-harness-template 的 Use this template](https://github.com/chrono-harness/chrono-harness-template/generate)。
 
