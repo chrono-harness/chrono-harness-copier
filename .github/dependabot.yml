@@ -1,6 +1,9 @@
 version: 2
 updates:
-  - directory: /
+  - cooldown:
+      exclude:
+      - chrono-harness/chrono-harness-host-release
+    directory: /
     groups:
       chrono-host-release:
         patterns:
