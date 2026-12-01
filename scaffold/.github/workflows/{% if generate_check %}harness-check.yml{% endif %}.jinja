@@ -1,3 +1,5 @@
+{% import 'tool-catalog.jinja' as tools with context -%}
+{% set action_tools = check_component_actions | default([]) -%}
 name: Harness check
 on:
   push:
@@ -18,6 +20,20 @@ jobs:
           version: 2026.11.12
           cache: false
           install: false
+{% for command in action_tools %}
+      - uses: {{ tools.catalog[command][0] }}@{{ tools.component_actions[command] }}
+        with:
+          add-to-path: 'true'
+{% endfor %}
+{% if action_tools %}
+      - name: Exclude Action-installed tools from mise
+        env:
+          ACTION_TOOLS: '{{ action_tools | map("regex_replace", "^", "http:") | list | to_json }}'
+        run: |
+          disabled=$(mise settings get disable_tools)
+          disabled=$(jq -er --argjson selected "$ACTION_TOOLS" '. + $selected | unique | join(",")' <<< "$disabled")
+          printf 'MISE_DISABLE_TOOLS=%s\n' "$disabled" >> "$GITHUB_ENV"
+{% endif %}
       - run: sh .chrono-harness/install-tools.sh
         env:
           GITHUB_TOKEN: {{ '${{ github.token }}' }}
