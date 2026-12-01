@@ -107,18 +107,18 @@ check.assertEqual(config["tasks"]["harness-check"]["run"], "python3 check.py")
 
 component_ci = full.parent / "component-ci"
 component_workflow = (component_ci / ".github/workflows/harness-check.yml").read_text()
-assert 'uses: chrono-harness/chrono-harness-instructions@c7b0fa59d80c87d01e0b7ef41134d7775531d987' in component_workflow
-assert 'uses: chrono-harness/chrono-harness-ci@578cbc6de4e40a974c1685695cb974abfe2e550a' in component_workflow
-assert 'uses: chrono-harness/chrono-harness-pr@' not in component_workflow
+check.assertIn('uses: chrono-harness/chrono-harness-instructions@c7b0fa59d80c87d01e0b7ef41134d7775531d987', component_workflow)
+check.assertIn('uses: chrono-harness/chrono-harness-ci@578cbc6de4e40a974c1685695cb974abfe2e550a', component_workflow)
+check.assertNotIn('uses: chrono-harness/chrono-harness-pr@', component_workflow)
 action_tools = next(line.strip() for line in component_workflow.splitlines() if "ACTION_TOOLS:" in line)
-assert set(json.loads(action_tools.split(": ", 1)[1].strip("'"))) == {
+check.assertEqual(set(json.loads(action_tools.split(": ", 1)[1].strip("'"))), {
     "http:chrono-ci", "http:chrono-instructions",
-}
-assert component_workflow.index(">> \"$GITHUB_ENV\"") < component_workflow.index("install-tools.sh")
+})
+check.assertLess(component_workflow.index(">> \"$GITHUB_ENV\""), component_workflow.index("install-tools.sh"))
 component_updates = (component_ci / dependabot).read_text()
-assert 'chrono-ci:\n        patterns:\n        - chrono-harness/chrono-harness-ci' in component_updates
-assert 'chrono-instructions:\n        patterns:\n        - chrono-harness/chrono-harness-instructions' in component_updates
-assert 'chrono-pr:' not in component_updates
+check.assertIn('chrono-ci:\n        patterns:\n        - chrono-harness/chrono-harness-ci', component_updates)
+check.assertIn('chrono-instructions:\n        patterns:\n        - chrono-harness/chrono-harness-instructions', component_updates)
+check.assertNotIn('chrono-pr:', component_updates)
 
 def rule_block(text):
     _, begin, remaining = text.partition("<!-- chrono-instructions:begin -->")
