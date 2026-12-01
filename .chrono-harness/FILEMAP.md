@@ -48,6 +48,7 @@ Shell 的路径观察、调用结果、首错和错误后恢复。
 | `scaffold/.github/…landed_dependency.py…`、`.github/landed_dependency.py` | Copier。后者为相对链接。读取 GitHub 的事件与固定 attempt、PR、Git 父提交 | 本仓 Copier workflow 和启用落地检查的宿主。整根证明和现有回放测试由 `./tests/check.sh` 执行 | GitHub API 读取随关联 PR 页数而变 |
 | `scaffold/.github/…landed_report.py…` | Copier。读取宿主登记的报告路径、响应、保留引用与两条原流 | 渲染的落地工作流与 `tests/test_landed_dependency.py`。同次整根检查验证发布与原流判据 | 原报告和双流读取消耗取决于登记上限 |
 | `.github/release/plan.py`、`.github/release/publish.py` 及 scaffold 中的同名发行脚本 | Copier。读取发布登记、事件来源、预览说明、固定标签及 GitHub 的现役公开状态 | 本仓 Release 与启用发行的宿主直接使用。整根检查及发行原回放测试验证投影调用 | 现有网络步骤，判据无新增 I/O |
+| `.github/workflows/publish-component-action.yml` | Copier。读取调用仓登记的工具名和公开正式标签 | 使用调用仓的内容权限生成双平台固定安装 Action | 每次一次发布器和校验器下载 |
 | `scaffold/.github/…/publish_pin.py` | Copier。读取已发布的标签、源码和双平台摘要。独立发布工作流显式传入已登记的命令名 | 发布方把安装配方提交到本仓稳定分支，下游 Dependabot 更新固定 Action 引用 | 每个新正式版一次 Git 数据写入 |
 | `tests/test_publish_pin.py` | Copier。模拟 GitHub 命令及解析器 | 登记检查验证初次创建、更新、重放与回退保护 | 按用例执行 |
 | `scaffold/.github/workflows/…release.yml…jinja` | Copier。读取 dependabot_pin 配置 | 选装的二进制发布作业在正式发行后提交已验证安装配方 | 一次进程调用 |
