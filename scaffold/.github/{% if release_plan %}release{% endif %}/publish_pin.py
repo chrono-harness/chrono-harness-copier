@@ -74,7 +74,7 @@ def render(tool, binary):
     return "\n".join(lines) + "\n"
 
 
-def publish(repository, sha, tag, binary=None):
+def publish(repository, sha, tag, binary=None, companion=None):
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository) or not re.fullmatch(r"[a-f0-9]{40}", sha):
         raise ValueError("expected a fixed repository and source commit")
     version = tag.removeprefix("v")
@@ -91,24 +91,29 @@ def publish(repository, sha, tag, binary=None):
         if plan.get("kind") != "binary":
             raise ValueError("expected a binary release configuration")
         binary = plan["binary"]
-    if not re.fullmatch(r"chrono-[a-z0-9]+(?:-[a-z0-9]+)*", binary):
+    binaries = [binary] if companion is None else [binary, companion]
+    if len(set(binaries)) != len(binaries) or any(
+        not re.fullmatch(r"chrono-[a-z0-9]+(?:-[a-z0-9]+)*", name) for name in binaries
+    ):
         raise ValueError("invalid registered component command")
     release = api(base + "releases/tags/" + tag)
     if release["draft"] or release["tag_name"] != tag:
         raise ValueError("expected the public release for the exact tag")
-    target = resolve_release(repository, binary, tag, release)
-    recipe = render(target, binary)
+    target = {name: resolve_release(repository, name, tag, release) for name in binaries}
+    recipe = "\n".join(render(tool, name) for name, tool in target.items())
 
     current = api(base + "git/ref/heads/" + BRANCH, optional=True)
     parent = current["object"]["sha"] if current else None
     if parent:
         doc = api(base + f"contents/{FILE}?ref={parent}")
-        previous = installed_pin(tomllib.loads(base64.b64decode(doc["content"]).decode()), repository, binary)
-        if previous["version"] == version:
+        previous_recipe = tomllib.loads(base64.b64decode(doc["content"]).decode())
+        previous = {name: installed_pin(previous_recipe, repository, name) for name in binaries}
+        previous_version = previous[binary]["version"]
+        if previous_version == version:
             if previous != target:
                 raise ValueError("published digests changed for an existing version")
             return parent
-        if version_key(previous["version"]) > version_key(version):
+        if version_key(previous_version) > version_key(version):
             return parent
 
     tree = api(base + "git/trees", {"tree": [
@@ -136,5 +141,6 @@ if __name__ == "__main__":
     parser.add_argument(
         "--binary", help="command registered by a publisher that does not use a Copier release plan"
     )
+    parser.add_argument("--companion", help="second command published as part of the same release")
     args = parser.parse_args()
-    print(publish(args.repository, args.source_sha, args.tag, args.binary))
+    print(publish(args.repository, args.source_sha, args.tag, args.binary, args.companion))
