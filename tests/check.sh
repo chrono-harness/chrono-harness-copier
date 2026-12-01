@@ -25,7 +25,7 @@ else
 fi
 # Prove and compile the entire decision crate with the pinned mise tools, then compare
 # its output to the fragment the actual render consumes.
-mise exec -- verus --no-cheating --no-external-by-default --compile --edition=2021 \
+MISE_EXEC_AUTO_INSTALL=false mise exec -- verus --no-cheating --no-external-by-default --compile --edition=2021 \
   -o "$stage/install-target" verification/install_target.rs
 "$stage/install-target" --selection > "$stage/install-policy.sh"
 diff -u .chrono-harness/install-policy.sh "$stage/install-policy.sh"
