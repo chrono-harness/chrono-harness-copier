@@ -17,8 +17,7 @@ NEW = "b" * 40
 TAG = "v1.2.1"
 
 
-def tool(version):
-    binary = "chrono-tool"
+def tool(version, binary="chrono-tool"):
     platforms = {k: {"url": f"https://github.com/{REPO}/releases/download/v{version}/{binary}-{suffix}",
                      "checksum": "sha256:" + "d" * 64} for k, suffix in pin.PLATFORMS.items()}
     return {"version": version, "bin": binary, "platforms": platforms}
@@ -27,6 +26,7 @@ def tool(version):
 class PublishTests(unittest.TestCase):
     old = None
     configured = True
+    companion = None
 
     def fake(self, argv, **kw):
         path = next(x for x in argv if x.startswith("repos/")).removeprefix("repos/" + REPO + "/")
@@ -45,7 +45,10 @@ class PublishTests(unittest.TestCase):
         elif path.startswith("contents/mise.toml?ref=" + REF):
             obj = {"content": base64.b64encode(self.old.encode()).decode()}
         elif path == "git/trees":
-            self.assertEqual(data["tree"][0]["content"], pin.render(tool("1.2.1"), "chrono-tool"))
+            recipe = pin.render(tool("1.2.1"), "chrono-tool")
+            if self.companion:
+                recipe += "\n" + pin.render(tool("1.2.1", self.companion), self.companion)
+            self.assertEqual(data["tree"][0]["content"], recipe)
             obj = {"sha": NEW}
         elif path == "git/commits":
             self.assertEqual(data["parents"], [REF] if self.old else [])
@@ -65,7 +68,7 @@ class PublishTests(unittest.TestCase):
     def run_publish(self, **options):
         self.writes = []
         with patch.object(pin.subprocess, "run", side_effect=self.fake), patch.object(
-            pin, "resolve_release", return_value=tool("1.2.1")
+            pin, "resolve_release", side_effect=lambda _, name, __, ___: tool("1.2.1", name)
         ):
             return pin.publish(REPO, SRC, TAG, **options)
 
@@ -82,6 +85,27 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(self.writes, ["git/refs"])
         with self.assertRaisesRegex(ValueError, "invalid registered component command"):
             self.run_publish(binary="../chrono-tool")
+
+    def test_companion_commits_both_recipes_in_one_update(self):
+        self.companion = "chrono-tool-profile"
+        self.assertEqual(self.run_publish(companion=self.companion), NEW)
+        self.assertEqual(self.writes, ["git/refs"])
+        with self.assertRaisesRegex(ValueError, "invalid registered component command"):
+            self.run_publish(companion="chrono-tool")
+        self.assertEqual(self.writes, [])
+
+    def test_missing_companion_assets_leave_the_ref_untouched(self):
+        def resolve(_, name, __, ___):
+            if name == "chrono-tool-profile":
+                raise ValueError("missing macOS companion asset")
+            return tool("1.2.1", name)
+
+        self.writes = []
+        with patch.object(pin.subprocess, "run", side_effect=self.fake), patch.object(
+            pin, "resolve_release", side_effect=resolve
+        ), self.assertRaisesRegex(ValueError, "missing macOS companion asset"):
+            pin.publish(REPO, SRC, TAG, companion="chrono-tool-profile")
+        self.assertEqual(self.writes, [])
 
     def test_resolve_requires_matching_stable_release_and_both_digests(self):
         release = {"prerelease": False, "html_url": f"https://github.com/{REPO}/releases/tag/{TAG}"}
