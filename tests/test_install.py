@@ -9,6 +9,9 @@ import sys
 import tempfile
 import tomllib
 from pathlib import Path
+from unittest import TestCase
+
+check = TestCase()
 
 # The same Python program is the fake external command and its test driver.
 # The shell under test sees the normal argv, stdin, output files and exit status.
@@ -27,19 +30,19 @@ def external(name, args):
         output = Path(args[args.index("-o") + 1])
         if "-D" not in args:
             url = args[args.index("--location") + 1]
-            assert url.endswith("?request=" + output.parent.name)
+            check.assertTrue(url.endswith("?request=" + output.parent.name))
             if os.environ.get("FAULT") == "seed-bytes":
                 output.write_bytes(b"expired redirect")
             else:
                 shutil.copyfile(state / "mock", output)
         else:
-            assert not output.is_relative_to(Path.cwd())
-            assert args[-1].startswith("https://api.github.com/repos/chrono-harness/chrono-harness-test-git/releases?")
+            check.assertFalse(output.is_relative_to(Path.cwd()))
+            check.assertTrue(args[-1].startswith("https://api.github.com/repos/chrono-harness/chrono-harness-test-git/releases?"))
             if os.environ.get("FAULT") == "api":
                 return 22
             number = args[-1].rsplit("=", 1)[1]
             last = int(os.environ.get("LAST_PAGE", "2"))
-            assert 1 <= int(number) <= last
+            check.assertTrue(1 <= int(number) <= last)
             headers = Path(args[args.index("-D") + 1])
             if os.environ.get("FAULT") != "no-headers":
                 raw = NEXT if int(number) < last else DONE
@@ -50,17 +53,17 @@ def external(name, args):
     elif name in ("mv", "rm"):
         target = Path(args[-1])
         if args[:2] == ["-rf", "--"]:
-            assert target.name.startswith((".chrono-install.", "chrono-install."))
+            check.assertTrue(target.name.startswith((".chrono-install.", "chrono-install.")))
             shutil.rmtree(target)
         else:
             selection = Path.cwd() / ".chrono-harness/state/tool-selection"
             legacy = Path.cwd() / ".config/mise/conf.d/zz-chrono-harness-resolved.toml"
-            assert args[0] == "-f"
+            check.assertEqual(args[0], "-f")
             if name == "mv":
-                assert len(args) == 3 and ((target == selection and Path(args[1]).name == "versions.toml")
-                    or (target == legacy and Path(args[1]).name == "mise.toml"))
+                check.assertTrue(len(args) == 3 and ((target == selection and Path(args[1]).name == "versions.toml")
+                    or (target == legacy and Path(args[1]).name == "mise.toml")))
             else:
-                assert len(args) == 2 and target in (selection / "versions.toml", legacy)
+                check.assertTrue(len(args) == 2 and target in (selection / "versions.toml", legacy))
             if os.environ.get("FAULT") == name:
                 return 17
             if name == "mv":
@@ -73,7 +76,7 @@ def external(name, args):
         print(digest, "-")
     elif name == "chrono-host-release":
         if args[:2] == ["resolve-install-v1", "--page-state"]:
-            assert len(args) == 3
+            check.assertEqual(len(args), 3)
             path = Path(args[2])
             if not path.is_file():
                 return 2
@@ -83,13 +86,13 @@ def external(name, args):
             print("unknown" if os.environ.get("FAULT") == "page-state" else states[path.read_bytes()])
             return 0
         operation, flag, command, repo, selector, linux, mac, *pages = args
-        assert (operation, flag, repo) == ("resolve-install-v1", "--fresh-mise-tool", "chrono-harness/chrono-harness-test-git")
-        assert (linux, mac) == (command + "-linux-x86_64", command + "-macos-aarch64")
+        check.assertEqual((operation, flag, repo), ("resolve-install-v1", "--fresh-mise-tool", "chrono-harness/chrono-harness-test-git"))
+        check.assertEqual((linux, mac), (command + "-linux-x86_64", command + "-macos-aarch64"))
         last = int(os.environ.get("LAST_PAGE", "2"))
         if os.environ.get("FAULT") in ("no-headers", "truncated"):
             # A partial array is valid release JSON; the resolver cannot detect the missing page.
             last = 1
-        assert [Path(p).read_text() for p in pages] == [str(i) for i in range(1, last + 1)]
+        check.assertEqual([Path(p).read_text() for p in pages], [str(i) for i in range(1, last + 1)])
         if os.environ.get("FAULT") == "selection":
             return 2
         if selector == "preview":
@@ -97,7 +100,7 @@ def external(name, args):
         elif selector == "stable":
             version = os.environ.get("STABLE", "1.0.0")
         else:
-            assert re.fullmatch(r"v\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?", selector)
+            check.assertTrue(re.fullmatch(r"v\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?", selector))
             version = selector[1:]
         print(f'[tools."http:{command}"]\nversion="{version}"\nbin="{command}"')
         print(f'[tools."http:{command}".platforms]')
@@ -115,12 +118,12 @@ def external(name, args):
                 value = value[key]
             print(value)
         else:
-            assert args[0] == "-C"
+            check.assertEqual(args[0], "-C")
             if args[2] == "install":
                 if os.environ.get("FAULT") == "install":
                     return 9
             else:
-                assert args[2] == "which"
+                check.assertEqual(args[2], "which")
                 payload = state / args[3]
                 payload.write_text("wrong bytes" if os.environ.get("FAULT") == "cache" else args[3] + ("-mac" if os.environ.get("TEST_MAC") else ""))
                 print(payload)
@@ -141,16 +144,16 @@ def exercise(host, state, *, pinned, self_host=False):
                PREVIEW="1.0.0-alpha.1")
     receipt = host / ".chrono-harness/state/tool-selection/versions.toml"
     receipt.parent.mkdir(parents=True)
-    assert not receipt.is_symlink() and not receipt.exists()
+    check.assertTrue(not receipt.is_symlink() and not receipt.exists())
 
     def run(status=0, *, diagnostic=None, **options):
         (state / "calls").write_text("")
         result = subprocess.run(["/bin/sh", str(installer)], cwd=host, env={**env, **options},
                                 capture_output=True, text=True)
-        assert result.returncode == status, (result.returncode, result.stderr)
+        check.assertEqual(result.returncode, status, result.stderr)
         if diagnostic is not None:
-            assert result.stderr == diagnostic + "\n", (diagnostic, result.stderr)
-        assert not list((host / ".config/mise/conf.d").glob(".chrono-install.*"))
+            check.assertEqual(result.stderr, diagnostic + "\n")
+        check.assertFalse(list((host / ".config/mise/conf.d").glob(".chrono-install.*")))
         return [json.loads(line) for line in (state / "calls").read_text().splitlines()]
 
     def versions():
@@ -166,26 +169,26 @@ def exercise(host, state, *, pinned, self_host=False):
         message = "Expected a regular installation selection: " + str(resolved)
         resolved.mkdir()
         calls = run(1, diagnostic=message, CHRONO_TOOL_CHANNEL="preview")
-        assert resolved.is_dir() and not any(call[0] in ("curl", "mv") for call in calls)
+        check.assertTrue(resolved.is_dir() and not any(call[0] in ("curl", "mv") for call in calls))
         resolved.rmdir()
         resolved.symlink_to(state / "uncreated")
         calls = run(1, diagnostic=message, CHRONO_TOOL_CHANNEL="preview")
-        assert resolved.is_symlink() and not resolved.exists()
-        assert not any(call[0] in ("curl", "mv") for call in calls)
+        check.assertTrue(resolved.is_symlink() and not resolved.exists())
+        check.assertFalse(any(call[0] in ("curl", "mv") for call in calls))
         resolved.unlink()
         run(CHRONO_TOOL_CHANNEL="v2.4.1", TEST_MAC="1", SEED_DIGEST=seed[2])
         initial = resolved.read_bytes()
         selected = tomllib.loads(initial.decode())["tools"][tool]
-        assert selected["version"] == "2.4.1"
+        check.assertEqual(selected["version"], "2.4.1")
         for platform, payload in [("macos-arm64", b"chrono-test-git-mac"), ("linux-x64", b"chrono-test-git")]:
-            assert selected["platforms"][platform]["checksum"] == "sha256:" + hashlib.sha256(payload).hexdigest()
+            check.assertEqual(selected["platforms"][platform]["checksum"], "sha256:" + hashlib.sha256(payload).hexdigest())
         for fault, status in [("page-state", 1), ("cache", 1), ("install", 9), ("mv", 17)]:
             run(status, CHRONO_TOOL_CHANNEL="preview", FAULT=fault)
-            assert resolved.read_bytes() == initial
+            check.assertEqual(resolved.read_bytes(), initial)
         run(CHRONO_TOOL_CHANNEL="stable")
-        assert tomllib.loads(resolved.read_text())["tools"][tool]["version"] == "1.0.0"
+        check.assertEqual(tomllib.loads(resolved.read_text())["tools"][tool]["version"], "1.0.0")
         calls = run(DISABLED=json.dumps(commands), CHRONO_TOOL_CHANNEL="preview")
-        assert not resolved.exists() and not any(call[0] == "curl" for call in calls)
+        check.assertTrue(not resolved.exists() and not any(call[0] == "curl" for call in calls))
         return
 
     state_dir = receipt.parent.parent
@@ -199,15 +202,15 @@ def exercise(host, state, *, pinned, self_host=False):
     file_error = "Expected a regular installation selection: "
     def reject(diagnostic):
         calls = run(1, diagnostic=diagnostic, CHRONO_TOOL_CHANNEL="stable")
-        assert not any(call[0] in ("curl", "chrono-host-release") for call in calls)
+        check.assertFalse(any(call[0] in ("curl", "chrono-host-release") for call in calls))
 
     reject(directory_error + str(state_dir))
-    assert state_dir.is_symlink() and not state_dir.exists()
+    check.assertTrue(state_dir.is_symlink() and not state_dir.exists())
     state_dir.unlink()
     receipt.parent.mkdir(parents=True)
     receipt.symlink_to(state / "uncreated")
     reject(file_error + str(legacy))
-    assert legacy.is_dir() and receipt.is_symlink()
+    check.assertTrue(legacy.is_dir() and receipt.is_symlink())
     legacy.rmdir()
     reject(file_error + str(receipt))
     receipt.unlink()
@@ -217,21 +220,21 @@ def exercise(host, state, *, pinned, self_host=False):
     neighbor = receipt / "source"
     neighbor.write_bytes(b"preserve this file")
     calls = run(1, CHRONO_TOOL_CHANNEL="preview")
-    assert neighbor.read_bytes() == b"preserve this file" and list(receipt.iterdir()) == [neighbor]
-    assert not any(call[0] == "curl" for call in calls)
+    check.assertTrue(neighbor.read_bytes() == b"preserve this file" and list(receipt.iterdir()) == [neighbor])
+    check.assertFalse(any(call[0] == "curl" for call in calls))
     neighbor.unlink()
     receipt.rmdir()
     receipt.symlink_to(state / "uncreated")
     calls = run(1, CHRONO_TOOL_CHANNEL="stable")
-    assert receipt.is_symlink() and not (state / "uncreated").exists()
-    assert not any(call[0] == "curl" for call in calls)
+    check.assertTrue(receipt.is_symlink() and not (state / "uncreated").exists())
+    check.assertFalse(any(call[0] == "curl" for call in calls))
     receipt.unlink()
 
     for filename in ("source.swift", "versions.toml.copy", ".hidden"):
         neighbor = receipt.with_name(filename)
         neighbor.write_bytes(b"keep")
         calls = run(1, CHRONO_TOOL_CHANNEL="stable")
-        assert neighbor.read_bytes() == b"keep" and not any(row[0] == "curl" for row in calls)
+        check.assertTrue(neighbor.read_bytes() == b"keep" and not any(row[0] == "curl" for row in calls))
         neighbor.unlink()
 
     if pinned:
@@ -243,45 +246,45 @@ def exercise(host, state, *, pinned, self_host=False):
             selection = selection.replace(config["platforms"]["linux-x64"]["checksum"], "sha256:" + digest)
         base.write_text(selection)
         calls = run()
-        assert not receipt.exists() and not any(c[0] == "curl" for c in calls)
+        check.assertTrue(not receipt.exists() and not any(c[0] == "curl" for c in calls))
         exact = ["mise", "-C"]
         requested = ["%s@%s" % (tool, cfg["version"]) for tool, cfg in tomllib.loads(selection)["tools"].items()]
-        assert [a[4:] for a in calls if a[:2] == exact and a[3] == "install"] == [requested, []]
+        check.assertEqual([a[4:] for a in calls if a[:2] == exact and a[3] == "install"], [requested, []])
         run(CHRONO_TOOL_CHANNEL="stable")
-        assert set(versions().values()) == {"1.0.0"}
+        check.assertEqual(set(versions().values()), {"1.0.0"})
         before = receipt.read_bytes()
         run(9, FAULT="install")
-        assert receipt.read_bytes() == before
+        check.assertEqual(receipt.read_bytes(), before)
         calls = run(17, FAULT="rm")
-        assert receipt.read_bytes() == before and not any(c[0] in ("curl", "chrono-host-release") for c in calls)
+        check.assertTrue(receipt.read_bytes() == before and not any(c[0] in ("curl", "chrono-host-release") for c in calls))
         calls = run()
-        assert not receipt.exists() and not any(c[0] == "curl" for c in calls)
-        assert base.read_text() == selection
+        check.assertTrue(not receipt.exists() and not any(c[0] == "curl" for c in calls))
+        check.assertEqual(base.read_text(), selection)
         return
 
     legacy.write_bytes(b"# previous installation\n")
     for fault, status in (("no-headers", 2), ("truncated", 2), ("mv", 17)):
         run(status, FAULT=fault)
-        assert not receipt.exists() and legacy.read_bytes() == b"# previous installation\n"
+        check.assertTrue(not receipt.exists() and legacy.read_bytes() == b"# previous installation\n")
     rejected = run(1, FAULT="seed-bytes")
-    assert not any(c[0] == "chrono-host-release" for c in rejected)
-    assert not receipt.exists() and legacy.read_bytes() == b"# previous installation\n"
+    check.assertFalse(any(c[0] == "chrono-host-release" for c in rejected))
+    check.assertTrue(not receipt.exists() and legacy.read_bytes() == b"# previous installation\n")
     first = run(LAST_PAGE="10")
     def seed_url(calls):
         call, = [c for c in calls if c[0] == "curl" and "-D" not in c]
         return call[call.index("--location") + 1]
-    assert seed_url(rejected) != seed_url(first)
-    assert not legacy.exists()
-    assert len([c for c in first if c[0] == "curl" and "-D" in c]) == 10
+    check.assertTrue(seed_url(rejected) != seed_url(first))
+    check.assertFalse(legacy.exists())
+    check.assertEqual(len([c for c in first if c[0] == "curl" and "-D" in c]), 10)
     primary = "http:chrono-test-git"
     profile = "http:chrono-test-git-profile"
-    assert versions() == {primary: "1.2.3", profile: "1.0.0-alpha.1"}
-    assert [a[4:] for a in first if a[0] == "mise" and a[3:4] == ["install"]] == [
+    check.assertEqual(versions(), {primary: "1.2.3", profile: "1.0.0-alpha.1"})
+    check.assertEqual([a[4:] for a in first if a[0] == "mise" and a[3:4] == ["install"]], [
         [primary + "@1.2.3", profile + "@1.0.0-alpha.1"], []
-    ]
+    ])
     # The repository pin survives new releases. Explicit installation choices override it.
     run(PREVIEW="1.0.0-alpha.2")
-    assert versions() == {primary: "1.2.3", profile: "1.0.0-alpha.2"}
+    check.assertEqual(versions(), {primary: "1.2.3", profile: "1.0.0-alpha.2"})
     for branch, selector, expected in (
         ("main", "preview", "1.0.0-alpha.1"),
         ("dev", "stable", "1.0.0"),
@@ -293,33 +296,33 @@ def exercise(host, state, *, pinned, self_host=False):
                        GITHUB_EVENT_NAME="pull_request", GITHUB_HEAD_REF=branch,
                        GITHUB_BASE_REF="main", GITHUB_REF="refs/tags/detached")
         calls = run(CHRONO_TOOL_CHANNEL=selector, **context)
-        assert not any(call[0] == "git" for call in calls)
-        assert versions() == {primary: expected, profile: expected}
+        check.assertFalse(any(call[0] == "git" for call in calls))
+        check.assertEqual(versions(), {primary: expected, profile: expected})
     run(CHRONO_TOOL_CHANNEL="stable", STABLE="1.1.0")
-    assert set(versions().values()) == {"1.1.0"}
+    check.assertEqual(set(versions().values()), {"1.1.0"})
     run(CHRONO_TOOL_CHANNEL="v2.4.1", PREVIEW="9.0.0-alpha.2", STABLE="9.0.0")
-    assert set(versions().values()) == {"2.4.1"}
+    check.assertEqual(set(versions().values()), {"2.4.1"})
     run(CHRONO_TOOL_CHANNEL="v2.4.1", TEST_MAC="1", SEED_DIGEST=seed[2])
     both = tomllib.loads(receipt.read_text())["chrono-test-git"]
-    assert both == ["2.4.1", "sha256:" + hashlib.sha256(b"chrono-test-git").hexdigest(),
-                    "sha256:" + hashlib.sha256(b"chrono-test-git-mac").hexdigest()]
+    check.assertEqual(both, ["2.4.1", "sha256:" + hashlib.sha256(b"chrono-test-git").hexdigest(),
+                    "sha256:" + hashlib.sha256(b"chrono-test-git-mac").hexdigest()])
     before = receipt.read_bytes()
     extra = receipt.with_name("..dangling")
     extra.symlink_to(state / "uncreated")
     reject("Unexpected installation data entry: " + str(extra))
-    assert extra.is_symlink() and not extra.exists() and receipt.read_bytes() == before
+    check.assertTrue(extra.is_symlink() and not extra.exists() and receipt.read_bytes() == before)
     extra.unlink()
     for invalid in ("", "all", "development", "v1;cmd", "v1.2", "v1.2.3\nbad"):
         calls = run(1, CHRONO_TOOL_CHANNEL=invalid)
-        assert not any(c[0] == "curl" for c in calls)
-        assert receipt.read_bytes() == before
+        check.assertFalse(any(c[0] == "curl" for c in calls))
+        check.assertEqual(receipt.read_bytes(), before)
     for fault, status in (("api", 22), ("selection", 2), ("no-headers", 2), ("truncated", 2), ("mv", 17), ("cache", 1), ("install", 9)):
         run(status, FAULT=fault)
-        assert receipt.read_bytes() == before
+        check.assertEqual(receipt.read_bytes(), before)
     run(DISABLED='["http:chrono-test-git"]')
-    assert set(versions()) == {"http:chrono-test-git-profile"}
+    check.assertEqual(set(versions()), {"http:chrono-test-git-profile"})
     calls = run(DISABLED='["http:chrono-test-git","http:chrono-test-git-profile"]')
-    assert not versions() and not any(c[0] in ("curl", "chrono-host-release") for c in calls)
+    check.assertTrue(not versions() and not any(c[0] in ("curl", "chrono-host-release") for c in calls))
 
 
 if __name__ == "__main__":
