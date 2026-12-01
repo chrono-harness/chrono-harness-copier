@@ -26,7 +26,12 @@ def external(name, args):
     elif name == "curl":
         output = Path(args[args.index("-o") + 1])
         if "-D" not in args:
-            shutil.copyfile(state / "mock", output)
+            url = args[args.index("--location") + 1]
+            assert url.endswith("?request=" + output.parent.name)
+            if os.environ.get("FAULT") == "seed-bytes":
+                output.write_bytes(b"expired redirect")
+            else:
+                shutil.copyfile(state / "mock", output)
         else:
             assert not output.is_relative_to(Path.cwd())
             assert args[-1].startswith("https://api.github.com/repos/chrono-harness/chrono-harness-test-git/releases?")
@@ -258,7 +263,14 @@ def exercise(host, state, *, pinned, self_host=False):
     for fault, status in (("no-headers", 2), ("truncated", 2), ("mv", 17)):
         run(status, FAULT=fault)
         assert not receipt.exists() and legacy.read_bytes() == b"# previous installation\n"
+    rejected = run(1, FAULT="seed-bytes")
+    assert not any(c[0] == "chrono-host-release" for c in rejected)
+    assert not receipt.exists() and legacy.read_bytes() == b"# previous installation\n"
     first = run(LAST_PAGE="10")
+    def seed_url(calls):
+        call, = [c for c in calls if c[0] == "curl" and "-D" not in c]
+        return call[call.index("--location") + 1]
+    assert seed_url(rejected) != seed_url(first)
     assert not legacy.exists()
     assert len([c for c in first if c[0] == "curl" and "-D" in c]) == 10
     primary = "http:chrono-test-git"
