@@ -17,8 +17,8 @@ jobs:
       - name: Check out the fixed installation Action publisher
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: chrono-harness/chrono-harness-copier
-          ref: e90425869b352be3e01cc790935d91ccd2e02b1f
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           persist-credentials: false
       - name: Resolve and publish the exact component release
         shell: bash
