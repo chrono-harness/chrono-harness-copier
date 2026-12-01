@@ -19,6 +19,7 @@
 | `copier.yml` | Copier 选项、依赖和问题次序。仓库名、仓默认通道与逐工具覆盖校验读取已证明结果 | Copier 9.19.1 的 `copy`、`update`，example 的 `Template adoption / copier` 验收实际采用 | 未知 |
 | `scaffold/.github/workflows/…dependabot-auto-merge.yml…jinja`、`.github/workflows/dependabot-auto-merge.yml` | Copier。输入为更新列表、部署选项和目标分支。工作流消费 GitHub PR 观察与已证明的表达式 | 本仓及启用该选项的宿主。检查核对不部署、默认分支、明确分支和本仓投影的字节 | PR 入选时一次现有合并请求 |
 | `tool-catalog.jinja` | Copier。读选中工具与各工具固定配方 | 实际渲染的 mise 配方、安装器和严格宿主适配器 | 未知 |
+| `scaffold/.github/workflows/…harness-check.yml…jinja` | Copier。读取业务检查配置及已登记的 Action 安装工具 | 生成检查的宿主执行工作流。所选命令使用各自固定 Action 的校验配方，业务检查从 PATH 调用 | 每个所选组件下载当前平台的一份资产 |
 | `tests/check.sh` 的渲染检查 | Copier。以固定候选运行原正常入口，核对编译生成字节、选择、首错、更新与宿主指令 | 本地、Copier CI、发行来源检查 | 未知 |
 | `tests/test_install.py` | Copier。输入为实际渲染的固定选版和动态选版安装器，以及命令替身 | `tests/check.sh` 执行，断言错误文本、首错、原件、安装选择和恢复边界 | 未知 |
 

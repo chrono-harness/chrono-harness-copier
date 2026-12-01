@@ -130,6 +130,8 @@ python3 .github/release/publish_pin.py --repository "$repository" --source-sha "
 
 下游用 `uses: owner/repo@完整配方提交` 调用复合 Action。新版 Action 用 Python 3.11 或更新版读取配方，下载当前平台的固定资产并核对 SHA-256，通过 `executable` 输出提供本地命令。需要下游步骤按命令名调用时设置 `add-to-path: true`。配方分支是独立提交历史，未打源码版本标签。Dependabot 通过已有的 `github-actions` 生态更新这个固定 SHA。回退更新提交即可恢复旧版本。如需停用该组件的自动更新，在下游 `github-actions` 配置的 `ignore` 中填写其 `dependency-name`（例如 `chrono-harness/chrono-harness-pr`）。[example 的安装与验收](https://github.com/chrono-harness/chrono-harness-example/pull/673)
 
+启用 `generate_check` 的仓库可在 `check_component_actions` 选择业务检查实际从 PATH 调用的命令。可选项由已选组件和已发布的安装 Action 决定。CI 从工作流固定的 Action 安装这些命令，其余工具由 mise 安装。默认的 Dependabot 配置为每个所选组件单独建组。自定义 `dependabot_updates` 的仓库在自己的 GitHub Actions 配置中保持独立分组。开发者继续用 `harness-setup` 安装本地选定版本。
+
 Copier 源码产品可选 `version_policy: next_patch`。新提交在最高已公开正式版上递增补丁。需要次版本或主版本时，将仓内 `version` 提高到对应目标。路线图将新事项分配到同一版本里程碑。已经正式发布的提交或其祖先再次收到事件时直接结束。默认的 `explicit` 采用仓内版本，二进制产品沿用原生程序的版本声明。
 
 本仓在 `release.json` 中启用 `check.pr_check_landings`。GitHub 完成 Dependabot 的普通 PR 检查时，`Dependabot landing` 核对已开启的自动合并、固定 PR head 和真实合并记录，再对合并提交执行本仓检查。Release 用同一 PR 检查的运行号命名预览，并在晋升时重读两个工作流的具体尝试、PR 和合并提交。
