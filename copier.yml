@@ -7,6 +7,10 @@ published_instruction_feeds:
   type: yaml
   when: false
   default: !include .chrono-harness/published-rules.json
+release_verifier_workflow:
+  type: yaml
+  when: false
+  default: !include .github/workflows/issue-roadmap.yml
 host_release_artifact:
   type: yaml
   when: false
@@ -167,7 +171,14 @@ check_os:
   choices: [ubuntu-24.04, macos-15]
 dependabot_updates:
   type: yaml
-  default: []
+  default:
+    - package-ecosystem: github-actions
+      directory: /
+      schedule: {interval: daily}
+      groups:
+        github-actions:
+          patterns: ['*']
+          exclude-patterns: ['chrono-harness/*']
   help: GitHub Dependabot v2 的 updates 列表。填写生态、目录及频率，空列表关闭。
   validator: >-
     {% if dependabot_updates is not sequence or dependabot_updates is string or dependabot_updates is mapping
