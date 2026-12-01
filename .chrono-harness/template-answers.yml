@@ -54,5 +54,5 @@ tool_install_channels: pinned
 tool_versions: {}
 dependabot_auto_merge: true
 dependabot_updates:
-- {"package-ecosystem": "github-actions", "directory": "/", "schedule": {"interval": "cron", "cronjob": "17 22 * * *"}, "cooldown": {"exclude": ["chrono-harness/chrono-harness-host-release"]}, "groups": {"chrono-host-release": {"patterns": ["chrono-harness/chrono-harness-host-release"]}, "github-actions": {"patterns": ["*"]}}}
+- {"package-ecosystem": "github-actions", "directory": "/", "schedule": {"interval": "cron", "cronjob": "17 22 * * *"}, "groups": {"chrono-host-release": {"patterns": ["chrono-harness/chrono-harness-host-release"]}, "github-actions": {"patterns": ["*"]}}}
 - {"package-ecosystem": "pip", "directories": ["/.github", "/tests"], "schedule": {"interval": "daily"}}
