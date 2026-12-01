@@ -23,6 +23,10 @@ jobs:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
+      - name: Install the fixed release verifier
+        uses: chrono-harness/chrono-harness-host-release@60cf65e4486e02c95835dfc3183f6e6ff406e07f
+        with:
+          add-to-path: 'true'
       - name: Resolve and publish the exact component release
         shell: bash
         env:
@@ -37,12 +41,6 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             test "$source" = "$GITHUB_SHA"
           fi
-          tools=$(mktemp -d "$RUNNER_TEMP/component-tools.XXXXXXXX")
-          curl --fail --silent --show-error --location \
-            "https://github.com/chrono-harness/chrono-harness-host-release/releases/download/v0.1.15/chrono-host-release-linux-x86_64?request=${tools##*/}" \
-            --output "$tools/chrono-host-release"
-          (cd "$tools" && echo '13cc8a4f0992f04c5f02da11933b433ad2772895cd161efc90b90be583bb32ac  chrono-host-release' | sha256sum --check --status)
-          chmod 755 "$tools/chrono-host-release"
           binaries=(--binary "$BINARY")
           if [[ -n "$COMPANION" ]]; then
             binaries+=(--companion "$COMPANION")
@@ -50,5 +48,5 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             binaries+=(--refresh-action)
           fi
-          PATH="$tools:$PATH" python3 .github/release/publish_pin.py \
+          python3 .github/release/publish_pin.py \
             --repository "$GITHUB_REPOSITORY" --source-sha "$source" --tag "$TAG" "${binaries[@]}"
