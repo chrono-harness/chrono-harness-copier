@@ -42,7 +42,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 tests/test_landed_dependency.py
 PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" python tests/test_publish_pin.py
 PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" --with-requirements .github/requirements.txt python tests/test_release.py
 copier copy --defaults --vcs-ref HEAD -d repository=chrono-harness/chrono-harness-copier "$PWD" "$stage/default"
-copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d 'dependabot_updates=[]' -d github_templates=false -d manage_roadmap=false . "$stage/empty"
+copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d repository=chrono-harness/chrono-harness-copier -d 'dependabot_updates=[]' -d github_templates=false -d manage_roadmap=false . "$stage/empty"
 # Exercise the native update list in existing render cases.
 updates='[{"package-ecosystem":"cargo","directories":["/crates/a","/crates/b"],"schedule":{"interval":"daily"},"groups":{"rust":{"patterns":["*"]}}},{"package-ecosystem":"github-actions","directory":"/","schedule":{"interval":"weekly"},"target-branch":"release"}]'
 copier copy --defaults --vcs-ref HEAD \
@@ -71,17 +71,13 @@ grep -Fq '必须填写 .chrono-harness/state/' "$stage/invalid-checks.log"
   cp -R "$stage/local-check-retention" "$stage/retention-update"
   cd "$stage/retention-update"
   sh .chrono-harness/setup-check-retention.sh
-  python3 -c 'import json; p=json.load(open(".chrono-harness/retention.json")); assert p["max_lifetime_seconds"] == 86400 and p["producers"]["check-original"] == [".chrono-harness/state/"]'
+  python3 -c 'import json, unittest; p=json.load(open(".chrono-harness/retention.json")); unittest.TestCase().assertEqual((p["max_lifetime_seconds"], p["producers"]["check-original"]), (86400, [".chrono-harness/state/"]))'
   echo '{"custom":"host-owned"}' >.chrono-harness/retention.json
   sh .chrono-harness/setup-check-retention.sh
-  git init -qb dev
-  git add .
-  git -c user.name=Copier -c user.email=copier@example.invalid commit -qm "Host with its own policy"
-  copier update --defaults --vcs-ref HEAD \
-    --answers-file .chrono-harness/template-answers.yml -d local_check_retention=false
   grep -Fxq '{"custom":"host-owned"}' .chrono-harness/retention.json
-  test ! -e .chrono-harness/maintain-checks.json
-  test ! -e .chrono-harness/setup-check-retention.sh
+  for path in retention.json maintain-checks.json setup-check-retention.sh; do
+    test ! -e "$stage/empty/.chrono-harness/$path"
+  done
 )
 # Render the self-hosted publisher and both choices of the host release contract.
 source_plan=$(cat .chrono-harness/release.json)
@@ -153,13 +149,15 @@ test ! -e "$stage/empty/.github/workflows/release.yml"
 test ! -e "$stage/empty/.github/release"
 test ! -e "$stage/empty/.github/delivery_decisions.py"
 cmp .github/delivery_decisions.py "$stage/selected/.github/delivery_decisions.py"
-for tool in cache registration diagnostics host-bootstrap host-release inputs judge-routes judge-cost worktree judge-filemap judge-mixed judge-projects judge-ci judge-workflow test-git verus; do
+for tool in instructions cache registration diagnostics host-bootstrap host-release inputs judge-routes judge-cost worktree judge-filemap judge-mixed judge-projects judge-ci judge-workflow test-git verus; do
   copier copy --defaults --vcs-ref HEAD \
     -d repository=chrono-harness/chrono-harness-copier -d "features=[\"$tool\"]" . "$stage/$tool"
 done
 copier copy --defaults --vcs-ref HEAD \
   -d 'features=["judge-ci","verus"]' . "$stage/judge-ci-verus"
 uv run --no-project --python ">=3.11" python tests/check_render.py "$stage/empty" "$stage/selected" "$stage/default" "$stage/diagnostics" "$stage/host-bootstrap" "$stage/host-release" "$stage/inputs" "$stage/judge-routes" "$stage/judge-cost" "$stage/worktree" "$stage/judge-filemap" "$stage/judge-mixed" "$stage/judge-projects" "$stage/judge-ci" "$stage/judge-workflow" "$stage/test-git"
+
+uv run --no-project --python ">=3.11" --with-requirements "$copier_requirements" python tests/check_update.py "$stage"
 
 # Install and update a rendered tool pair entirely through mocked command boundaries.
 copier copy --defaults --vcs-ref HEAD \
@@ -211,41 +209,3 @@ copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d local_check_retention=
 grep -Fq 'native-scratch maintain 18446744073709551615' "$stage/maximum-retention/.config/mise/conf.d/chrono-harness.toml"
 grep -Fq '".chrono-harness/state/A"' "$stage/maximum-retention/.chrono-harness/maintain-checks.json"
 grep -Fq '".chrono-harness/state/a"' "$stage/maximum-retention/.chrono-harness/maintain-checks.json"
-
-
-# Exercise a real host that edits its guide and later changes its tool choices.
-(
-  cd "$stage/default"
-  git init -q -b dev
-  echo '保留这条宿主指令。' >> CLAUDE.md
-  record_host() {
-    git add .
-    git -c user.name=Copier -c user.email=copier@example.invalid commit -qm 'Record local host inputs'
-  }
-  record_host
-  for choice in '["test-git"]' '[]' '["instructions"]'; do
-    copier update --defaults --vcs-ref HEAD \
-      --answers-file .chrono-harness/template-answers.yml -d "features=$choice"
-    echo "Verify tool choice $choice"
-    if [[ -n "$(git ls-files --unmerged)" ]]; then
-      git diff --cc -- CLAUDE.md
-      git ls-files --unmerged
-      exit 1
-    fi
-    grep -Fxq '保留这条宿主指令。' AGENTS.md
-    if [[ "$choice" = '[]' ]]; then
-      test ! -f docs/licenses/trureturing-Apache-2.0.txt
-      if grep -Fq '<!-- chrono-instructions:begin -->' CLAUDE.md; then exit 1; fi
-      test ! -e .chrono-harness/install-tools.sh
-      test ! -e .config/mise/conf.d/selected-chrono-harness.toml
-    elif [[ "$choice" = '["test-git"]' ]]; then
-      grep -Fq 'http:chrono-test-git-profile' .config/mise/conf.d/chrono-harness.toml
-      grep -Fq 'chrono-test-git-profile chrono-harness/chrono-harness-test-git pinned' .chrono-harness/install-tools.sh
-      test ! -e .chrono-harness/pr.json
-    else
-      test -f docs/licenses/trureturing-Apache-2.0.txt
-      grep -Fxq '## job.wait' CLAUDE.md
-    fi
-    record_host
-  done
-)
