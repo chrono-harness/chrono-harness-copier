@@ -20,6 +20,8 @@
 | `scaffold/.github/workflows/…dependabot-auto-merge.yml…jinja`、`.github/workflows/dependabot-auto-merge.yml` | Copier。输入为更新列表、部署选项和目标分支。工作流消费 GitHub PR 观察与已证明的表达式 | 本仓及启用该选项的宿主。检查核对不部署、默认分支、明确分支和本仓投影的字节 | PR 入选时一次现有合并请求 |
 | `tool-catalog.jinja` | Copier。读选中工具与各工具固定配方 | 实际渲染的 mise 配方、安装器和严格宿主适配器 | 未知 |
 | `tests/check.sh` 的渲染检查 | Copier。以固定候选运行原正常入口，核对编译生成字节、选择、首错、更新与宿主指令 | 本地、Copier CI、发行来源检查 | 未知 |
+| `tests/check_render.py` | Copier。读取已生成的空、默认和显式选装宿主 | `tests/check.sh` 核对配置、文件和任务结果，Python 开启优化时执行同一组断言 | 未知 |
+| `tests/check_update.py`、`tests/requirements.txt` | Copier。固定的 Copier 渲染器提供切换前后的文件，merge3 为宿主指南用例提供内存中的 Git 合并替身 | `tests/check.sh` 核对宿主追加文字、选装变化与冲突。真实 Copier 更新走 README 的宿主更新入口 | 未知 |
 | `tests/test_install.py` | Copier。输入为实际渲染的固定选版和动态选版安装器，以及命令替身 | `tests/check.sh` 执行，断言错误文本、首错、原件、安装选择和恢复边界 | 未知 |
 
 本地与 Copier CI 使用 `./tests/check.sh`。证明在该入口运行
