@@ -15,6 +15,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+{% if registered_check %}          fetch-depth: 0
+{% endif -%}
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
         with:
           version: 2026.11.12
@@ -39,3 +41,8 @@ jobs:
         env:
           GITHUB_TOKEN: {{ '${{ github.token }}' }}
       - run: mise run harness-check
+{% if registered_check %}
+        env:
+          CHRONO_CHECK_SOURCE: ci
+          CHRONO_WORKFLOW_REVISION: {{ '${{ github.workflow_sha }}' }}
+{% endif -%}

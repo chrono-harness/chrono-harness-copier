@@ -4,7 +4,7 @@
   "status": "active",
   "enforcement": "enabled",
   "runner": {
-    "path": "chrono-harness",
+    "path": ".chrono-harness/state/bin/chrono-harness",
     "version": "{{ tools.catalog['chrono-harness'][1] }}",
     "sha256": null
   },
@@ -17,7 +17,7 @@
   "canonical_check": {
     "operation": "validate.delta",
     "argv": [
-      "chrono-harness",
+      ".chrono-harness/state/bin/chrono-harness",
       "check"
     ],
     "profile": ".chrono-harness/check.json",
@@ -48,13 +48,6 @@
           "GITHUB_REPOSITORY"
         ]
       }
-    },
-    "participation": {
-      "operation": "worktree.check",
-      "tool": "chrono-worktree",
-      "argv": [
-        "check"
-      ]
     }
   },
   "protocol": {
@@ -194,6 +187,15 @@
     {
       "id": "chrono-ci",
       "program": "chrono-ci",
+      "resolution": "PATH-once",
+      "version_argv": [
+        "--version"
+      ],
+      "expected_version": null
+    },
+    {
+      "id": "verus",
+      "program": "verus",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
