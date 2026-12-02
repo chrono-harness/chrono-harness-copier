@@ -1,0 +1,23 @@
+{% import 'tool-catalog.jinja' as tools with context -%}
+{
+  "schema_version": 1,
+  "status": "active",
+  "migration_validator": "registration",
+  "judges": [
+    {
+      "id": "registration",
+      "executable": "chrono-judge-registration",
+      "version": "{{ tools.catalog['chrono-judge-registration'][1] }}",
+      "sha256": null,
+      "argv": [
+        "--protocol",
+        "chrono-judge/v1"
+      ],
+      "selector": "every-delta",
+      "modes": [
+        "evaluate"
+      ],
+      "after": []
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+test "$(readlink AGENTS.md)" = CLAUDE.md
+chrono-instructions rules --host-root . > /dev/null
+chrono-pr pr-reminders
