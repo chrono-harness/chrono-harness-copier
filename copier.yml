@@ -149,6 +149,12 @@ registered_check:
   type: bool
   when: false
   default: "{{ generate_check and features | sort == tool_dependencies | list | sort and check_command == 'chrono-harness check' }}"
+install_tools:
+  type: bool
+  when: false
+  default: >-
+    {%- import 'render-tools.jinja' as render with context -%}
+    {{ render.install }}
 repository:
   type: str
   default: ""

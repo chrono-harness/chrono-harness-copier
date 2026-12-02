@@ -110,6 +110,7 @@ CHECK_REGISTRY
 )
 # A host can keep roadmap automation while opting out of every locally installed tool.
 test ! -e "$stage/copier/.config/mise/conf.d/chrono-harness.toml"
+test ! -e "$stage/empty/.chrono-harness/install-tools.sh"
 test -f "$stage/default/.chrono-harness/ci/host_adapters.rs"
 copier copy --defaults --vcs-ref HEAD \
   -d repository=sample/strict-example \
