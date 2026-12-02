@@ -13,7 +13,7 @@
       "id": "copier-template",
       "kind": "production",
       "language": "python",
-      "root": "scaffold/.github/{% if release_plan %}release{% endif %}",
+      "root": "scaffold/.github/{%if(release_plan)%}release{%endif%}",
       "test_project": "copier-tests",
       "actions": {
         "plan": {
