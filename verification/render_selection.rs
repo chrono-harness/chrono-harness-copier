@@ -153,7 +153,7 @@ fn check_repository_validator() {
     let (_, validator) = question.split_once("  validator: >-\n").expect("missing Copier repository validator");
     assert_eq!(validator, r#"    {%- import 'render-selection.jinja' as policy -%}
     {%- if not policy.repository['pr' in features, not not repository, not not (repository | regex_search(policy.repository_pattern))] -%}
-    请输入 owner/name
+    {{ messages.repo_name }}
     {%- endif -%}"#);
     let checks = include_str!("../tests/check.sh");
     assert!(checks.contains(r#"copier copy --defaults --vcs-ref HEAD -d repository=sample/.github "$PWD" "$stage/default""#));
