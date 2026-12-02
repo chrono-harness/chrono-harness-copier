@@ -1,6 +1,6 @@
 const childProcess = require('node:child_process')
 
-const english = process.env.CHRONO_ROADMAP_LANGUAGE === 'en'
+const english = ({en: true, 'zh-CN': false})[process.env.CHRONO_ROADMAP_LANGUAGE] ?? false
 
 function judge(command, query) {
   const input = JSON.stringify(query)
