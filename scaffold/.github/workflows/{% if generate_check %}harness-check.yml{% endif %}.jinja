@@ -16,8 +16,7 @@ jobs:
         with:
           persist-credentials: false
 {% if registered_check %}          fetch-depth: 0
-{% endif -%}
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
+{% endif %}      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
         with:
           version: 2026.11.12
           cache: false

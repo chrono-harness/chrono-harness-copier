@@ -1,7 +1,7 @@
 {
   "schema": "chrono-ci-check/v3",
   "judge": {
-    "program": "chrono-judge-ci",
+    "program": ".chrono-harness/bin/chrono-judge-ci",
     "args": [],
     "timeout_seconds": 2400,
     "output_limit_bytes": 8388608
@@ -11,7 +11,8 @@
     "filemap": ".chrono-harness/FILEMAP.json",
     "projects": ".chrono-harness/projects.json",
     "artifacts": [
-      ".chrono-harness/state/"
+      ".chrono-harness/state/",
+      ".chrono-harness/bin/"
     ],
     "required_inputs": [
       ".chrono-harness/check.json",

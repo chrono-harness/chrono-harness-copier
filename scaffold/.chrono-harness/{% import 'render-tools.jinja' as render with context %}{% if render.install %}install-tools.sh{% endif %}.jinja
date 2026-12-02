@@ -122,14 +122,20 @@ publish_selection "$data" "$selection/" "$resolved"
 rm -f "$legacy"
 {% endif -%}
 {% if registered_check %}
-# Canonical check receipts compare the executable with this checkout-local path.
-runner_dir=.chrono-harness/state/bin
-mkdir -p "$runner_dir"
-runner_link="$runner_dir/chrono-harness"
-if [ -e "$runner_link" ] && [ ! -L "$runner_link" ]; then
-    echo "Cannot bind the installed runner over $runner_link" >&2
-    exit 1
-fi
-selected_runner=$(mise which chrono-harness)
-ln -sfn "$selected_runner" "$runner_link"
+# The check binds its executable identity and invokes sibling tools in a clean environment.
+bin=.chrono-harness/bin
+mkdir -p "$bin"
+programs=$(jq -er '.tools[].program | select(startswith(".chrono-harness/bin/"))' .chrono-harness/config.json)
+while IFS= read -r program; do
+    name=${program#"$bin"/}
+    case "$name" in */*|""|.|..) echo "Invalid registered executable: $program" >&2; exit 1 ;; esac
+    if [ -e "$program" ] && [ ! -L "$program" ]; then
+        echo "Cannot bind the installed tool over $program" >&2
+        exit 1
+    fi
+    selected=$(mise which "$name")
+    ln -sfn "$selected" "$program"
+done <<EOF
+$programs
+EOF
 {% endif -%}

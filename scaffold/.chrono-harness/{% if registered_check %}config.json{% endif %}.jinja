@@ -4,7 +4,7 @@
   "status": "active",
   "enforcement": "enabled",
   "runner": {
-    "path": ".chrono-harness/state/bin/chrono-harness",
+    "path": ".chrono-harness/bin/chrono-harness",
     "version": "{{ tools.catalog['chrono-harness'][1] }}",
     "sha256": null
   },
@@ -17,7 +17,7 @@
   "canonical_check": {
     "operation": "validate.delta",
     "argv": [
-      ".chrono-harness/state/bin/chrono-harness",
+      ".chrono-harness/bin/chrono-harness",
       "check"
     ],
     "profile": ".chrono-harness/check.json",
@@ -107,7 +107,7 @@
     },
     {
       "id": "chrono-judge-filemap",
-      "program": "chrono-judge-filemap",
+      "program": ".chrono-harness/bin/chrono-judge-filemap",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
@@ -116,7 +116,7 @@
     },
     {
       "id": "chrono-judge-registration",
-      "program": "chrono-judge-registration",
+      "program": ".chrono-harness/bin/chrono-judge-registration",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
@@ -125,7 +125,7 @@
     },
     {
       "id": "chrono-judge-mixed",
-      "program": "chrono-judge-mixed",
+      "program": ".chrono-harness/bin/chrono-judge-mixed",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
@@ -134,7 +134,7 @@
     },
     {
       "id": "chrono-judge-projects",
-      "program": "chrono-judge-projects",
+      "program": ".chrono-harness/bin/chrono-judge-projects",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
@@ -143,7 +143,7 @@
     },
     {
       "id": "chrono-judge-routes",
-      "program": "chrono-judge-routes",
+      "program": ".chrono-harness/bin/chrono-judge-routes",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
@@ -152,7 +152,7 @@
     },
     {
       "id": "chrono-judge-ci",
-      "program": "chrono-judge-ci",
+      "program": ".chrono-harness/bin/chrono-judge-ci",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
@@ -161,7 +161,7 @@
     },
     {
       "id": "chrono-harness",
-      "program": "chrono-harness",
+      "program": ".chrono-harness/bin/chrono-harness",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
@@ -177,7 +177,7 @@
     },
     {
       "id": "chrono-worktree",
-      "program": "chrono-worktree",
+      "program": ".chrono-harness/bin/chrono-worktree",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
@@ -186,7 +186,7 @@
     },
     {
       "id": "chrono-ci",
-      "program": "chrono-ci",
+      "program": ".chrono-harness/bin/chrono-ci",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
