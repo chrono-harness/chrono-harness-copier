@@ -1,10 +1,16 @@
 {
   "schema": "chrono-github-ci/v4",
-  "workflow_path": ".github/workflows/harness-check.yml",
-  "name": "Harness check",
+  "workflow_path": ".github/workflows/file-checks.yml",
+  "name": "Copier file checks",
   "runs_on": "ubuntu-24.04",
-  "push_branches": ["dev", "main"],
-  "pull_request_branches": ["dev", "main"],
+  "push_branches": [
+    "dev",
+    "main"
+  ],
+  "pull_request_branches": [
+    "dev",
+    "main"
+  ],
   "branch_creation_base_ref": "refs/heads/dev",
   "timeout_minutes": 45,
   "bootstrap": [
