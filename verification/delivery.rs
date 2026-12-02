@@ -219,6 +219,10 @@ macro_rules! project_rule {
 #[verifier::external]
 pub fn emit() {
     boundary_expectations();
+    let plan = include_str!("../.github/release/plan.py");
+    let checks = include_str!("../tests/test_release.py");
+    assert!(plan.contains("if decide.codeql_source("));
+    assert!(checks.contains("plan.successful_run(downstream, \"dev\", workflow, revision)"));
     print!("\"\"\"Generated from verification/delivery.rs. Inputs are ordered observations.\"\"\"");
     project_rule!(codeql_source(repository, workflow, event, branch, completed, successful, commit));
     project_rule!(codeql_attempt(run, attempt));

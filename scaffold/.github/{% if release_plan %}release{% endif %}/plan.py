@@ -56,13 +56,18 @@ def successful_run(repository, branch, workflow, sha):
         return runs[0]
     # A workflow's filtered list can omit a push recorded on the commit (#204).
     # Locate it among this commit's runs before the caller verifies its evidence.
-    expected = {"path": f".github/workflows/{workflow}", "head_sha": sha, "head_branch": branch,
-                "event": "push", "status": "completed", "conclusion": "success"}
     by_commit = urlencode({"head_sha": sha, "per_page": 100})
     for run in paginated_rows(f"repos/{repository}/actions/runs?{by_commit}", "workflow_runs"):
-        if (all(run.get(key) == value for key, value in expected.items())
-                and (run.get("repository") or {}).get("full_name") == repository
-                and (run.get("head_repository") or {}).get("full_name") == repository):
+        if decide.codeql_source(
+            lambda: (run.get("repository") or {}).get("full_name") == repository
+                    and (run.get("head_repository") or {}).get("full_name") == repository,
+            lambda: run["path"] == f".github/workflows/{workflow}",
+            lambda: run["event"] == "push",
+            lambda: run["head_branch"] == branch,
+            lambda: run["status"] == "completed",
+            lambda: run["conclusion"] == "success",
+            lambda: run["head_sha"] == sha,
+        ):
             return run
     raise ValueError(f"no successful {workflow} push for {repository}@{sha}")
 
