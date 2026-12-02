@@ -41,6 +41,18 @@
       "evidence": [
         "https://github.com/chrono-harness/chrono-harness-copier/issues/189"
       ]
+    },
+    {
+      "id": "copier/project-language",
+      "title": "选择项目语言",
+      "behavior": "新接入的项目默认使用英文，也可以选择简体中文。",
+      "acceptance": [
+        "交互提示、生成的指南和贡献表单使用所选语言；安装同步相同语言的上游规则。",
+        "更新沿用已保存的语言，可显式修改，保留宿主追加内容。"
+      ],
+      "evidence": [
+        "https://github.com/chrono-harness/chrono-harness-copier/issues/205"
+      ]
     }
   ],
   "deliveries": []

@@ -1,4 +1,8 @@
 {%- import 'render-tools.jinja' as render with context -%}
+{% if 'instructions' in features %}
+[env]
+CHRONO_INSTRUCTIONS_LOCALE = {{ language | to_json }}
+{% endif %}
 {%- import 'tool-catalog.jinja' as tools with context -%}
 {%- set selected_tools = tools.selected_tools -%}
 # Resolve and verify the selected tools before task execution installs anything.

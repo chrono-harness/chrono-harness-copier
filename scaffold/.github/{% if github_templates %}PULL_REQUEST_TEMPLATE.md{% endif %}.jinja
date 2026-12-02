@@ -1,1 +1,1 @@
-{% include ".github/PULL_REQUEST_TEMPLATE.md" %}
+{% include ("locales/en/" if language == "en" else "") ~ ".github/PULL_REQUEST_TEMPLATE.md" %}

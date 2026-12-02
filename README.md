@@ -1,5 +1,9 @@
 # chrono-harness-copier
 
+Copier defaults to English. Select **简体中文** or pass `-d language=zh-CN` to generate Chinese guides and contribution forms. Copier saves this choice in `.chrono-harness/template-answers.yml` and reuses it on update.
+
+首次接入默认英文。选“简体中文”或在 copy 命令加 `-d language=zh-CN` 可生成中文。已有项目升级到支持语言选择的版本时可显式指定语言；以后更新会沿用答案。切换时运行 `uvx --from copier==9.19.1 copier update --defaults --vcs-ref :current: --answers-file .chrono-harness/template-answers.yml -d language=en`。
+
 组件的用途、开发仓库和示例见 [Chrono Harness 用户与开发者入口](https://github.com/chrono-harness/chrono-harness-main)。
 
 仓库默认安装 GitHub 的四类 Issue 表单和 PR 模板。已有协作模板的仓库可在 Copier 中关闭 `github_templates`。

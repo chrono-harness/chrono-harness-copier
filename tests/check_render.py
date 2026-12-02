@@ -12,12 +12,21 @@ check = TestCase()
 
 empty, selected, full, diagnostics, bootstrap, release, inputs, routes, cost, worktree, filemap, mixed, projects, judge_ci, workflow, test_git = map(Path, sys.argv[1:])
 manifest = Path(".config/mise/conf.d/chrono-harness.toml")
+chinese = full.parent / "chinese"
+check.assertIn("language: en", (full / ".chrono-harness/template-answers.yml").read_text())
+check.assertIn("language: zh-CN", (chinese / ".chrono-harness/template-answers.yml").read_text())
+check.assertEqual(tomllib.loads((full / manifest).read_text())["env"]["CHRONO_INSTRUCTIONS_LOCALE"], "en")
+check.assertEqual(tomllib.loads((chinese / manifest).read_text())["env"]["CHRONO_INSTRUCTIONS_LOCALE"], "zh-CN")
+check.assertIn("Refresh the root guide", (full / ".chrono-harness/USAGE.md").read_text())
+check.assertIn("刷新根指南", (chinese / ".chrono-harness/USAGE.md").read_text())
+check.assertIn("Prerelease [", (full / ".github/roadmap.cjs").read_text())
 for path in (".github/roadmap.cjs", ".github/workflows/issue-roadmap.yml"):
     check.assertFalse((empty / path).exists(), empty / path)
-    check.assertEqual((full / path).read_bytes(), Path(path).read_bytes())
+    check.assertEqual((chinese / path).read_bytes(), Path(path).read_bytes())
 
 for path in [Path(".github/PULL_REQUEST_TEMPLATE.md"), *Path(".github/ISSUE_TEMPLATE").glob("*.yml")]:
-    check.assertEqual((full / path).read_bytes(), path.read_bytes())
+    check.assertEqual((full / path).read_bytes(), (Path("locales/en") / path).read_bytes())
+    check.assertEqual((chinese / path).read_bytes(), path.read_bytes())
     check.assertFalse((empty / path).exists(), empty / path)
 
 dependabot = Path(".github/dependabot.yml")
@@ -136,7 +145,10 @@ for host in (empty, selected, full):
     if host == full:
         check.assertEqual(json.loads((host / ".chrono-harness/rules.json").read_text()), {"mode": "all"})
         check.assertTrue("## job.wait" in guide and "## artifact.cleanup" in guide)
-        check.assertEqual(rule_block(guide), rule_block(Path("CLAUDE.md").read_text()))
+        check.assertEqual(rule_block((chinese / "CLAUDE.md").read_text()), rule_block(Path("CLAUDE.md").read_text()))
+        feed = json.loads(Path(".chrono-harness/published-rules.en.json").read_text())
+        expected_rules = "".join(f"\n## {r['id']}\n\n{r['text']}\n" for r in feed["rules"])
+        check.assertEqual(rule_block(guide).strip(), (feed["notice"] + "\n" + expected_rules).strip())
         check.assertFalse((host / ".chrono-harness/published-rules.json").exists())
         check.assertNotIn("published_instruction_feeds", (host / ".chrono-harness/template-answers.yml").read_text())
         check.assertTrue((host / "docs/licenses/trureturing-Apache-2.0.txt").is_file())
@@ -147,7 +159,7 @@ for host in (empty, selected, full):
     check.assertFalse((host / ".chrono-harness/instructions").exists())
     usage = (host / ".chrono-harness/USAGE.md").read_text()
     check.assertIn(".chrono-harness/USAGE.md", guide)
-    check.assertEqual("刷新根指南" in usage, host == full)
+    check.assertEqual("Refresh the root guide" in usage, host == full)
     if host == selected:
         check.assertIn("mise exec -- chrono-pr pr-reminders", usage)
 
@@ -203,8 +215,8 @@ for host, commands in [
     (routes, {"chrono-harness", "chrono-judge-routes", "chrono-judge-filemap", "chrono-judge-registration"}),
     (cost, {"chrono-harness", "chrono-judge-cost", "chrono-judge-filemap", "chrono-judge-registration"}),
 ]:
-    check.assertEqual((host / "AGENTS.md").read_text().splitlines()[0], "# chrono-harness/chrono-harness-copier 工作说明")
-    check.assertEqual((host / ".chrono-harness/USAGE.md").read_text().splitlines()[0], "# chrono-harness/chrono-harness-copier 工具入口")
+    check.assertEqual((host / "AGENTS.md").read_text().splitlines()[0], "# chrono-harness/chrono-harness-copier project guide")
+    check.assertEqual((host / ".chrono-harness/USAGE.md").read_text().splitlines()[0], "# chrono-harness/chrono-harness-copier tool guide")
     check.assertFalse((host / ".chrono-harness/pr.json").exists())
     tools = tomllib.loads((host / manifest).read_text())["tools"]
     check.assertEqual(set(tools), {"http:" + command for command in commands})
