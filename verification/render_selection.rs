@@ -147,7 +147,7 @@ verus! {
 fn roadmap_english(code: &[u8]) -> (english: bool)
     ensures english == (code.len() == 2 && code[0] == 101u8 && code[1] == 110u8),
 {
-    code.len() == 2 && code[0] == b'e' && code[1] == b'n'
+    code.len() == 2 && code[0] == 101u8 && code[1] == 110u8
 }
 }
 
