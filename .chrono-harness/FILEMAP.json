@@ -51,6 +51,7 @@
     {"path": ".gitignore", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": []},
     {"path": "AGENTS.md", "owner": "host", "surface": "instruction-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "symlink": "CLAUDE.md", "verification": {"role": "data", "roots": []}},
     {"path": "CLAUDE.md", "owner": "host", "surface": "instruction-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
+    {"path": "README.zh-CN.md", "owner": "host", "surface": "documentation", "cost": "unmeasured", "edges": []},
     {"path": "README.md", "owner": "host", "surface": "documentation", "cost": "unmeasured", "edges": []},
     {"path": "copier.yml", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}},
     {"path": "docs/licenses/methodology-attribution.md", "owner": "host", "surface": "documentation", "cost": "unmeasured", "edges": [], "verification": {"role": "data", "roots": []}},
