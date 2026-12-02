@@ -19,7 +19,8 @@
   "integration": {
     "tests": [
       "host-installation",
-      "copier-tests"
+      "copier-tests",
+      "release-tests"
     ],
     "bind": [
       "base",

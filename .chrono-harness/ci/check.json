@@ -38,11 +38,13 @@
       },
       "copier": {
         "tests": [
-          "test:copier-tests"
+          "test:copier-tests",
+          "test:release-tests"
         ],
         "report_path": ".chrono-harness/state/copier/check.json"
       }
     },
-    "shared_operations": {}
+    "shared_operations": {},
+    "execution_diagnostics": "chrono-log-stderr/v1"
   }
 }

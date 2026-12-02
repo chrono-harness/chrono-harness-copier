@@ -12,29 +12,18 @@
     {
       "id": "copier-template",
       "kind": "production",
-      "language": "jinja",
-      "root": "scaffold",
+      "language": "python",
+      "root": "scaffold/.github/{% if release_plan %}release{% endif %}",
       "test_project": "copier-tests",
       "actions": {
-        "render": {
-          "operation": "render.copier",
+        "plan": {
+          "operation": "plan.copier-release",
           "tool": "mise",
           "argv": [
             "exec",
             "--",
-            "uv",
-            "run",
-            "--no-project",
-            "--with-requirements",
-            "tests/requirements.txt",
-            "--",
-            "copier",
-            "copy",
-            "--defaults",
-            "--vcs-ref",
-            "HEAD",
-            ".",
-            "{operation_state}/host"
+            "python3",
+            ".github/release/plan.py"
           ]
         }
       }
@@ -42,11 +31,33 @@
     {
       "id": "copier-tests",
       "kind": "test",
-      "language": "bash",
+      "language": "python",
       "root": "tests",
       "tests_for": "copier-template",
+      "test_groups": {
+        "release-tests": "execute",
+        "copier-tests": "accept"
+      },
       "actions": {
         "execute": {
+          "operation": "test.release-boundaries",
+          "tool": "mise",
+          "argv": [
+            "exec",
+            "--",
+            "uv",
+            "run",
+            "--no-project",
+            "--python",
+            ">=3.11",
+            "--with-requirements",
+            ".github/requirements.txt",
+            "python",
+            "-B",
+            "tests/test_release.py"
+          ]
+        },
+        "accept": {
           "operation": "test.copier",
           "tool": "mise",
           "argv": [
@@ -73,6 +84,27 @@
             "run",
             "harness-setup"
           ]
+        },
+        "render": {
+          "operation": "render.copier",
+          "tool": "mise",
+          "argv": [
+            "exec",
+            "--",
+            "uv",
+            "run",
+            "--no-project",
+            "--with-requirements",
+            "tests/requirements.txt",
+            "--",
+            "copier",
+            "copy",
+            "--defaults",
+            "--vcs-ref",
+            "HEAD",
+            ".",
+            "{operation_state}/host"
+          ]
         }
       }
     },
@@ -88,6 +120,28 @@
           "argv": [
             ".chrono-harness/check-installation.sh"
           ]
+        },
+        "verify-configuration": {
+          "operation": "verify.copier-configuration",
+          "tool": "verus",
+          "argv": [
+            "--crate-type=lib",
+            "--no-cheating",
+            "--no-external-by-default",
+            "--num-threads",
+            "2",
+            "--output-json",
+            "--compile",
+            "--emit=link={operation_state}/verify.copier-configuration.rlib,dep-info={operation_state}/verify.copier-configuration.rlib.d",
+            "verification/install_target.rs",
+            "-o",
+            "{operation_state}/verify.copier-configuration.rlib",
+            "-Zchecksum-hash-algorithm=sha256"
+          ],
+          "output_contract": {
+            "version": "0.2026.04.24.f8e1704",
+            "commit": "f8e17045c4ac17a02e566b8997070f2eecc255be"
+          }
         }
       }
     }

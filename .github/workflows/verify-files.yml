@@ -1,0 +1,11 @@
+name: Verify registered files
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+permissions:
+  contents: read
+jobs:
+  files:
+    uses: ./.github/workflows/file-checks.yml

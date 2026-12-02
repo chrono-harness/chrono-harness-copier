@@ -2,7 +2,7 @@
 {%- set selected_tools = render.selected_tools | unique | list -%}
 {%- set catalog = {
     'chrono-cache': ('chrono-harness/chrono-harness-cache', '0.1.11', '02ec8f4d0eeb304d66caa7edb7b73c3ca3a518a9c808a954f33c81be0d33951a', '051dc2d99c0517761dc4278420881baac72e823f2fe98133379e01f5c6873e7c'),
-    'chrono-ci': ('chrono-harness/chrono-harness-ci', '0.1.11', 'f3ec8a5d2abb2d35cd7b560119142bf070ce5abf76304f00adb849633946a7e1', '5ddb2cddb1e867c5347e5652fa290f29bf8fcdedb628aabf9a8de4b572da2f96'),
+    'chrono-ci': ('chrono-harness/chrono-harness-ci', '0.1.12', 'b0ab3371468bc62a4279e6fc6647df04ea03adafea233d7841c8c1a0747488a6', '1b6b2068ad05181788afa41d2c43fada7020d99a8119baf9d3e0ff46c0320a93'),
     'chrono-diagnostics': ('chrono-harness/chrono-harness-diagnostics', '0.1.8', '6cc54c1d1f0db1b979d17aaa4d0244f882cbe29683fd5c30f3eb52f1d9d65a9a', 'a1243328e5ace46f71b2862919effea025df68bae395a82edcb6cd1332ccd2bb'),
     'chrono-distribution': ('chrono-harness/chrono-harness-distribution', '0.1.10', '3d8fdfadd0a70b4b148f67666a0ea0294a57383a83303adfc2f14d523f91e89b', '0be7eb2da3676d554cee2c424c687a7d2716454f18a93bbe4ca521f910518b79'),
     'chrono-harness': ('chrono-harness/chrono-harness-runner', '0.1.31', '6f9fecb8a7afe2e6ab29924db07d4cec5175f1a6ab710635069315a3322582d5', '29ad22fe7d7d8ff28d9ae9a05ce860cf506992d453f38ead606a1097345d2262'),
@@ -10,7 +10,7 @@
     'chrono-host-release': ('chrono-harness/chrono-harness-host-release', host_release_artifact.version, host_release_artifact.linux_sha256, host_release_artifact.macos_sha256),
     'chrono-inputs': ('chrono-harness/chrono-harness-inputs', '0.1.10', 'd456e9eafdbe9ba564b30420f71afa6ad3c79770d1c5f381cd108451a3216192', 'd9d64594ddea8f1890f40ca89b141a364980688494a1dde6b4adb95cb71f14ec'),
     'chrono-instructions': ('chrono-harness/chrono-harness-instructions', '0.1.14', '2196fadf3e7f9cba78fd136b0bf3758b4729444a354536bdc34b5e3a0f6bab6f', '826598d60f5645e06e16242e0d91f5992fda4ac549dce947b8b7d8e883b6f3f6'),
-    'chrono-judge-ci': ('chrono-harness/chrono-harness-judge-ci', '0.1.17', '3bc080c6c5fe4c12ca5ec1209b2eaaba60ab8e75c0a2f0beb5b9736370fc7aed', '1ca254c3a6949b18c01ab09067240c7088d19657d26c28e3491aab16a029e25f'),
+    'chrono-judge-ci': ('chrono-harness/chrono-harness-judge-ci', '0.1.18', '9b81c763adfcdcea681edc70372663122d9ab254974a303424c6d13f84a9218b', 'f623273754395c23d479ee383be8da02c8a9a716db58ac59724014506bc52e5f'),
     'chrono-judge-cost': ('chrono-harness/chrono-harness-judge-cost', '0.1.8', '340e7693cd67673e3574f76471a891c0630418bd6faa9b1d0f22301ade504be4', 'd3d32451b1241b1fdc2f8ff22f79988f3920e7de0f3918acdf7d0e0770912309'),
     'chrono-judge-filemap': ('chrono-harness/chrono-harness-judge-filemap', '0.1.13', '10159e56f7132ca098574fcf5fed1a06071fb5059ff31d2a3d442e31e7c9ad7d', 'f28341ccbf2b605dd90818e061e6022904e0f4b1154dfb950729f8a88ac6bc30'),
     'chrono-judge-mixed': ('chrono-harness/chrono-harness-judge-mixed', '0.1.11', '024f2a9256f9254da94972457d8004bb0fe140eb5276e1eaf8b3323ab872795f', 'e633be8b6aa15f7750ddaa99d12499617cb887729a6012cfb61fe2c44cb986e9'),
