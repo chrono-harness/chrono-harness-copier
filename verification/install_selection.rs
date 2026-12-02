@@ -187,6 +187,9 @@ fn check_executable_binding() {
     assert!(cases.contains("\".chrono-harness/install-tools.sh\","));
     assert!(cases.contains("exercise(host, area, pinned=False, self_host=True)"));
 
+    let render_tools = include_str!("../render-tools.jinja");
+    assert!(render_tools.contains("set install = policy.setup[not not features, not not generate_check, reports, native]"));
+    assert!(render_tools.contains("{%- if install -%}install-tools.sh{%- endif -%}"));
     let adapter = include_str!("../scaffold/.chrono-harness/{%if(strict_host_adapters)or(registered_check)%}ci{%endif%}/host_adapters.rs.jinja");
     assert!(adapter.contains(r#"{% include "scaffold/.chrono-harness/{%include'render-tools.jinja'%}.jinja" %}"#));
     assert!(adapter.contains("set install_hash = script | hash('sha256')"));
