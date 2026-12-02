@@ -15,7 +15,8 @@
   "timeout_minutes": 45,
   "bootstrap": [
     "sh",
-    ".chrono-harness/ci/bootstrap.sh"
+    "-ec",
+    "sh .chrono-harness/ci/bootstrap.sh && { command -v uv >/dev/null || pipx install uv; } && pipx environment --value PIPX_BIN_DIR >> \"$GITHUB_PATH\""
   ],
   "runner": ".chrono-harness/bin/chrono-harness",
   "generator": ".chrono-harness/bin/chrono-ci",

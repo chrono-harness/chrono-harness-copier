@@ -19,7 +19,7 @@ jobs:
       - name: Bootstrap registered tools
         shell: bash
         run: |
-          'sh' '.chrono-harness/ci/bootstrap.sh'
+          'sh' '-ec' 'sh .chrono-harness/ci/bootstrap.sh && { command -v uv >/dev/null || pipx install uv; } && pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"'
       - name: Canonical harness check
         shell: bash
         env:

@@ -16,7 +16,3 @@ mise trust
 sh .chrono-harness/install-tools.sh
 printf '%s\n' "$stage" >> "$GITHUB_PATH"
 mise bin-paths >> "$GITHUB_PATH"
-if ! command -v uv >/dev/null 2>&1; then
-    pipx install uv
-    pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"
-fi
