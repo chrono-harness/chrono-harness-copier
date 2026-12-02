@@ -158,7 +158,7 @@ pub fn emit() {
     });
     table("repository", |[pr, supplied, valid]| accepts_repository(pr, supplied, valid).to_string());
     // Copier supplies the string and Jinja evaluates the lexical observation.
-    println!("{}", r#"{%- set repository_pattern = '^[A-Za-z0-9][A-Za-z0-9_.-]*/(?:[.]github|[A-Za-z0-9][A-Za-z0-9_.-]*)$' -%}"#);
+    println!("{}", r#"{%- set repository_pattern = '^[A-Za-z0-9][A-Za-z0-9_.-]*/(?:[.]github|[A-Za-z0-9][A-Za-z0-9_.-]*)\\Z' -%}"#);
     table("channel", |[allow_pin, pinned, named, exact]| {
         accepts_channel(allow_pin, pinned, named, exact).to_string()
     });

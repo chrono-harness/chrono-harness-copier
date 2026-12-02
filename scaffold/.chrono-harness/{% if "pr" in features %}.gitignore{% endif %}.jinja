@@ -1,4 +1,5 @@
+{%- import 'render-tools.jinja' as render with context -%}
 /pr-reminders.sqlite3*
-{% if registered_check %}/bin/
+{% if render.registered_check %}/bin/
 /state/
 {% endif -%}

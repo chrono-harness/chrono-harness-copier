@@ -168,7 +168,7 @@ fn check_executable_binding() {
 "#;
     for (name, source, before_record, after_record) in [
         ("self-host installer", self_host, "", ""),
-        ("Copier installer", template, "{% if registered_check -%}\n", "{% endif -%}\n"),
+        ("Copier installer", template, "{% if render.registered_check -%}\n", "{% endif -%}\n"),
     ] {
         let selection = format!("{lookup_and_verify}{before_record}{record}{after_record}done < \"$work/checksums\"\n");
         let (_, rest) = source.split_once(&selection).unwrap_or_else(|| {
@@ -190,7 +190,9 @@ fn check_executable_binding() {
     let render_tools = include_str!("../render-tools.jinja");
     assert!(render_tools.contains("set install = policy.setup[not not features, not not generate_check, reports, native]"));
     assert!(render_tools.contains("{%- if install -%}install-tools.sh{%- endif -%}"));
-    let adapter = include_str!("../scaffold/.chrono-harness/{%if(strict_host_adapters)or(registered_check)%}ci{%endif%}/host_adapters.rs.jinja");
+    let adapter_directory = include_str!("../render-adapter-directory.jinja");
+    assert!(adapter_directory.contains("if strict_host_adapters or render.registered_check"));
+    let adapter = include_str!("../scaffold/.chrono-harness/{%include'render-adapter-directory.jinja'%}/host_adapters.rs.jinja");
     assert!(adapter.contains(r#"{% include "scaffold/.chrono-harness/{%include'render-tools.jinja'%}.jinja" %}"#));
     assert!(adapter.contains("set install_hash = script | hash('sha256')"));
 }

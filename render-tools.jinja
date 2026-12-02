@@ -1,4 +1,5 @@
 {%- import 'render-selection.jinja' as policy -%}
+{%- set registered_check = generate_check and features | sort == tool_dependencies | list | sort and check_command == 'chrono-harness check' -%}
 {%- set reports = not not local_check_retention -%}
 {%- set native = not not native_check_keep_seconds -%}
 {%- set install = policy.setup[not not features, not not generate_check, reports, native] -%}

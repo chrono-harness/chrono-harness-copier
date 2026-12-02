@@ -22,7 +22,7 @@ macos-arm64 = { url = "https://github.com/verus-lang/verus/releases/download/rel
 {% if generate_check %}
 [tasks.harness-check]
 description = "Run the registered business check"
-run = {{ ('.chrono-harness/bin/chrono-harness check' if registered_check else check_command) | to_json }}
+run = {{ ('.chrono-harness/bin/chrono-harness check' if render.registered_check else check_command) | to_json }}
 {% endif %}
 
 {% if render.maintenance %}
