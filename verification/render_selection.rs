@@ -154,9 +154,9 @@ fn roadmap_english(code: &[u8]) -> (english: bool)
 #[verifier::external]
 fn check_roadmap_locale() {
     let script = include_str!("../.github/roadmap.cjs");
-    let scaffold = include_str!("../scaffold/.github/{% if manage_roadmap %}roadmap.cjs{% endif %}");
+    let scaffold = include_str!("../scaffold/.github/{%if(manage_roadmap)%}roadmap.cjs{%endif%}");
     assert_eq!(script, scaffold);
-    let workflow = include_str!("../scaffold/.github/workflows/{% if manage_roadmap %}issue-roadmap.yml{% endif %}.jinja");
+    let workflow = include_str!("../scaffold/.github/workflows/{%if(manage_roadmap)%}issue-roadmap.yml{%endif%}.jinja");
     let checks = include_str!("../tests/check_render.py");
     assert!(workflow.contains("{% if language == 'en' -%}\nenv:\n  CHRONO_ROADMAP_LANGUAGE: en\n{% endif -%}"));
     assert!(checks.contains("CHRONO_ROADMAP_LANGUAGE: en"));
