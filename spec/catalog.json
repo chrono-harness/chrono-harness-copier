@@ -28,6 +28,19 @@
         "https://github.com/chrono-harness/chrono-harness-copier/issues/149",
         "https://github.com/chrono-harness/chrono-harness-example/issues/668"
       ]
+    },
+    {
+      "id": "copier/default-host-check",
+      "title": "默认宿主安装全套工具并执行登记式检查",
+      "behavior": "项目选用默认工具和检查后，本地与 GitHub 工作流根据固定 Git 端点的文件登记选择安装检查与宿主证明。已有项目可以继续选择其已登记的自定义命令。",
+      "acceptance": [
+        "默认渲染的宿主包含全部选定工具和与渲染文件对应的机器登记。普通变更选中实际操作，新增未登记文件时报告路径并失败。",
+        "GitHub 输入覆盖首次提交、普通 push 和双亲 PR 合并提交。本地检查与远端检查都通过已安装的 runner 执行。"
+      ],
+      "requires": [],
+      "evidence": [
+        "https://github.com/chrono-harness/chrono-harness-copier/issues/189"
+      ]
     }
   ],
   "deliveries": []

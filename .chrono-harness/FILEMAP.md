@@ -58,6 +58,9 @@ Shell 的路径观察、调用结果、首错和错误后恢复。
 | `scaffold/.github/…/setup-component.yml` | Copier。模板固定组件名，发行分支提供平台配方 | 下游读取固定配方并校验后使用二进制。可要求将已验证的命令加入后续步骤的 PATH | 每个已登记工具一次平台资产下载 |
 | `tests/fixtures/landed-dependency.json` | Copier。固定 #108 的 GitHub CodeQL、关联 PR 与合并原记录投影 | `tests/test_landed_dependency.py` 与 `tests/test_release.py` 模拟 API 边界 | 一个小型 JSON fixture |
 
+| `copier.yml` 和 `scaffold/.chrono-harness/` 中按 registered_check 生成的 JSON | Copier。输入为宿主的工具选择、检查命令、平台和分支 | runner 读取 config、检查配置和工作树配置。registration、FILEMAP、projects、CI 和 workflow 登记共同向本地与 PR 提供实际检查 | 每次新项目渲染一次，运行按变更选择 |
+| `scaffold/.chrono-harness/` 下生成的 check-installation.sh、ci/bootstrap.sh、ci/host_adapters.rs 及生成的 harness-check.yml | Copier 与已固定的 chrono-ci。输入是工具安装、当前宿主和登记的输入事件 | CI 启动器安装并绑定命令，校验脚本检查规则、PR 配置及原生工作流，Verus 操作使用宿主的编译输入 | 每次选中安装检查时发生，耗时随平台变化 |
+
 外部观察由 POSIX `test -L/-e/-f`、GitHub JSON、正则匹配、POSIX 路径和文件元数据提供。
 Runner 保留的原件由 `retained-artifacts-v1` 校验并返回，发行标签、版本、验收和完整发布状态由固定的
 `chrono-host-release` 命令判定。Python 将这些观察按原访问顺序交给投影，继续负责 GitHub 及

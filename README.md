@@ -63,7 +63,7 @@ CI 使用 `sh .chrono-harness/install-tools.sh` 进行同样的安装。固定�
 
 要在保留窗口结束后释放最后一次成功的本地完整检查报告，在 `expire_local_check_slots` 数组中填写本仓检查登记中的固定报告路径，例如 `[".chrono-harness/state/collection/check.json"]`。默认数组为空。每条路径只填一次。CI 上传、发布交接和失败诊断所需的报告由相应消费者管理。
 
-选择生成业务检查时，填写项目现有的检查命令和运行平台。本地与 GitHub Actions 都会执行 `mise run harness-check`。已有登记式检查的项目可以沿用自己的工作流。
+默认完整安装会生成 `.chrono-harness/FILEMAP.json` 与宿主检查。安装后提交首次同步的指南。新增业务文件时，在 FILEMAP 声明文件与测试的依赖，并在 `.chrono-harness/projects.json` 登记实际操作。使用自有业务检查时，填写已有的检查命令和运行平台。本地与 GitHub Actions 都会执行 `mise run harness-check`。已有登记式检查的项目可以沿用自己的工作流。
 
 先提交工作树里的本地改动。要调整本仓安装的工具，运行下面的命令重新选择，然后运行 `mise run harness-setup`。取消选项后，本仓的安装清单会移除对应工具。共享缓存仍可能供其他仓库使用。
 
@@ -162,7 +162,7 @@ Copier 首次渲染从模板内的 `.chrono-harness/published-rules.json` 读取
 选择路线图、严格适配器和 GitHub Actions 版本更新的宿主，可设置 `roadmap_actions_lock: true`。用 GitHub 的 `gh actions-lock .github/workflows/issue-roadmap.yml` 登记现役工作流，将该工作流和 `.github/workflows/actions.lock` 一起提交，并在运行部署适配器的 Rust 测试项目中提供 `serde_yaml`。验证器从锁中读取该工作流的 checkout 和 github-script 引用，核对 GitHub.com 仓库身份，并比对路线图脚本与工作流其余字节。GitHub Actions 在运行时核验锁定提交的可达性。没有选择此选项的严格宿主继续逐字节核对所选模板。
 
 
-采用 shell 的 mise 安装入口、`source → build → publish` 标签工作流且启用严格 FILEMAP 的 Rust 工具仓，可以设置 `strict_host_adapters`。填写发布二进制名 `binary`、工作流实际安装的有序命令清单 `ci_tools` 和测试项目已有的 Verus 宏导出 crate 名 `verus_macro_crate`。模板生成 `.chrono-harness/ci/host_adapters.rs`。默认空配置不生成该文件。
+采用 shell 的 mise 安装入口、`source → build → publish` 标签工作流且启用严格 FILEMAP 的 Rust 工具仓，可以设置 `strict_host_adapters`。填写发布二进制名 `binary`、工作流实际安装的有序命令清单 `ci_tools` 和测试项目已有的 Verus 宏导出 crate 名 `verus_macro_crate`。模板生成 `.chrono-harness/ci/host_adapters.rs`。默认完整安装也使用该证明根检查实际部署的安装入口。
 
 本宿主把安装入口、发布 workflow 及生成的绑定根登记为 program，关联同一次受影响的整 crate Verus 操作与专属 Cargo 行为检查。Cargo 测试目标直接使用同一文件，本配置的测试项目使用 dev-dependencies `toml = "0.9"`（parse、serde、std）、`serde_yaml = "0.9"`、`tree-sitter = "0.25"` 和 `tree-sitter-bash = "0.25"`，分别读取实际工作流、安装脚本和发布命令。Verus 检查管理器选择、顺序和前置作业条件；实际 POSIX 和 GitHub 行为需要下游运行验收。源绑定固定当前 manager 表、平台摘要、选装工具、发布程序与 tag 参数。模板支持的两个固定上游版本为 host-bootstrap v0.1.0-alpha.15 的 `ci-install-table-v1 manager` 和 host-release v0.1.0-alpha.21 的 `check-pushed-tag`。
 

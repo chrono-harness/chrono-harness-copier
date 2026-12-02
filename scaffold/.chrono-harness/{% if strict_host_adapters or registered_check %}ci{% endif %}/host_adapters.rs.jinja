@@ -9,7 +9,7 @@
 //! Deployment checks for the files selected by this host.
 #![allow(unexpected_cfgs)]
 #[cfg(not(verus_keep_ghost))]
-use {{ strict_host_adapters.verus_macro_crate }}{% if strict_host_adapters.verus_macro_crate == 'vstd' %}::prelude{% endif %}::verus;
+use {{ strict_host_adapters.verus_macro_crate | default('vstd') }}{% if strict_host_adapters.verus_macro_crate | default('vstd') == 'vstd' %}::prelude{% endif %}::verus;
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
@@ -101,6 +101,22 @@ pub fn installed_config() -> (s: &'static str) {
 {% endif %}{% if has_installer -%}
 {% set script %}{% include "scaffold/.chrono-harness/{% import 'render-tools.jinja' as render with context %}{% if render.install %}install-tools.sh{% endif %}.jinja" %}{% endset -%}
 {% set install_hash = script | hash('sha256') -%}
+{% if registered_check %}pub fn registered_ci_workflow() -> (source: &'static str) {
+    include_str!("../../.github/workflows/harness-check.yml")
+}
+{% if dependabot_updates and dependabot_auto_merge %}
+pub fn installed_auto_merge_workflow() -> (source: &'static str) {
+    include_str!("../../.github/workflows/dependabot-auto-merge.yml")
+}
+{% endif %}
+pub fn deployed_ci_bootstrap() -> (source: &'static str) {
+    include_str!("bootstrap.sh")
+}
+
+pub fn deployed_installation_check() -> (source: &'static str) {
+    include_str!("../check-installation.sh")
+}
+{% endif %}
 pub fn deployed_tool_installer() -> (source: &'static str) {
     include_str!("../install-tools.sh")
 }

@@ -137,14 +137,18 @@ expire_local_check_slots:
     {%- endif -%}
 generate_check:
   type: bool
-  default: false
+  default: "{{ features | sort == tool_dependencies | list | sort }}"
   help: 是否为业务检查生成本地命令和 GitHub Actions？已有检查入口的仓库可以保留自己的工作流。
 check_command:
   type: str
   when: "{{ generate_check }}"
-  default: ./check.sh
+  default: "{{ 'chrono-harness check' if features | sort == tool_dependencies | list | sort else './check.sh' }}"
   help: 仓库已有的业务检查命令
   validator: "{% if not check_command.strip() %}请输入业务检查命令{% endif %}"
+registered_check:
+  type: bool
+  when: false
+  default: "{{ generate_check and features | sort == tool_dependencies | list | sort and check_command == 'chrono-harness check' }}"
 repository:
   type: str
   default: ""
@@ -172,7 +176,7 @@ check_os:
 check_component_actions:
   type: str
   multiselect: true
-  when: "{{ generate_check }}"
+  when: "{{ generate_check and not registered_check }}"
   default: []
   choices: >-
     {%- import 'render-tools.jinja' as render with context -%}
