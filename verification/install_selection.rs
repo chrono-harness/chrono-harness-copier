@@ -141,6 +141,17 @@ fn boundary_expectations() {
 /// as the installer. The normal Copier render checks the complete set of tool records.
 #[verifier::external]
 fn check_deployed_recipes() {
+    let host_bootstrap = include_str!("../.chrono-harness/ci/bootstrap.sh");
+    let scaffold_bootstrap = include_str!("../scaffold/.chrono-harness/{% if registered_check %}ci{% endif %}/bootstrap.sh.jinja");
+    // GITHUB_PATH consumes one directory per line. Both distributions use mise's line output.
+    for script in [host_bootstrap, scaffold_bootstrap] {
+        let (_, export) = script.split_once("sh .chrono-harness/install-tools.sh\n")
+            .expect("bootstrap must install before exporting its tool directories");
+        assert!(export.starts_with(r#"printf '%s\n' "$stage" >> "$GITHUB_PATH"
+mise bin-paths >> "$GITHUB_PATH"
+"#));
+    }
+
     let catalog = include_str!("../tool-catalog.jinja");
     let pins = catalog.split_once("{%- macro pins() -%}").expect("missing pins macro").1;
     let actual: Vec<_> = pins.lines().filter(|line| line.contains("checksum =")).collect();
