@@ -17,7 +17,18 @@
       "language": "python",
       "root": "scaffold/.github/{% if release_plan %}release{% endif %}",
       "test_project": "release-tests",
-      "actions": {}
+      "actions": {
+        "plan": {
+          "operation": "plan.copier-release",
+          "tool": "mise",
+          "argv": [
+            "exec",
+            "--",
+            "python3",
+            ".github/release/plan.py"
+          ]
+        }
+      }
     },
     {
       "id": "release-tests",
