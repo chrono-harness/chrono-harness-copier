@@ -219,6 +219,17 @@ macro_rules! project_rule {
 #[verifier::external]
 pub fn emit() {
     boundary_expectations();
+    let plan = include_str!("../scaffold/.github/{%if(release_plan)%}release{%endif%}/plan.py");
+    let checks = include_str!("../tests/test_release.py");
+    assert!(plan.contains("if decide.codeql_source("));
+    assert!(checks.contains("plan.successful_run(downstream, \"dev\", workflow, revision)"));
+    // The publisher and recipe installer are delivered alongside this plan.
+    let publish = include_str!("../scaffold/.github/{%if(release_plan)%}release{%endif%}/publish.py");
+    let pin = include_str!("../scaffold/.github/{%if(release_plan)%}release{%endif%}/publish_pin.py");
+    let setup = include_str!("../scaffold/.github/{%if(release_plan)%}release{%endif%}/setup-component.yml");
+    assert!(publish.contains("from plan import "));
+    assert!(pin.contains("Path(__file__).with_name(\"setup-component.yml\")"));
+    assert!(setup.contains("COMPONENT_RECIPE: ${{ github.action_path }}/mise.toml"));
     print!("\"\"\"Generated from verification/delivery.rs. Inputs are ordered observations.\"\"\"");
     project_rule!(codeql_source(repository, workflow, event, branch, completed, successful, commit));
     project_rule!(codeql_attempt(run, attempt));

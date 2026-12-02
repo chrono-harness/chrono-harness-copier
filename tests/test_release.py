@@ -404,6 +404,38 @@ class ReleasePlan(ReleaseAdapterTest):
         options = parse_qs(request.call_args.args[0].partition("?")[2])
         self.assertEqual((options["status"], options["per_page"]), (["success"], ["1"]))
 
+    def test_missing_workflow_result_uses_the_matching_repository_run(self):
+        fixture = Path(__file__).parent / "fixtures/adoption-run.json"
+        adopted = json.loads(fixture.read_text())
+        downstream = adopted["repository"]["full_name"]
+        revision = adopted["head_sha"]
+        prefix = f"repos/{downstream}/actions"
+        workflow = "template-adoption.yml"
+        filtered = (f"{prefix}/workflows/{workflow}/runs?event=push&branch=dev"
+                    f"&head_sha={revision}&status=success&per_page=1")
+        by_commit = f"{prefix}/runs?head_sha={revision}&per_page=100"
+        unrelated = [dict(adopted, **change) for change in (
+            {"path": ".github/workflows/pr-adoption.yml"}, {"event": "workflow_dispatch"},
+            {"head_branch": "main"}, {"head_sha": "b" * 40}, {"status": "in_progress"},
+            {"conclusion": "failure"}, {"repository": {"full_name": "other/repo"}},
+            {"head_repository": {"full_name": "other/repo"}}, {"head_repository": None},
+        )]
+        for matching in ([], [adopted]):
+            with self.subTest(has_adoption=bool(matching)):
+                def github(args):
+                    if args == ["gh", "api", filtered]:
+                        return json.dumps({"workflow_runs": []})
+                    self.assertEqual(args, ["gh", "api", "--paginate", "--slurp", by_commit])
+                    return json.dumps([{"workflow_runs": unrelated}, {"workflow_runs": matching}])
+
+                with patch.object(plan.subprocess, "check_output", side_effect=github):
+                    if matching:
+                        result = plan.successful_run(downstream, "dev", workflow, revision)
+                        self.assertEqual((result["id"], result["run_attempt"]), (46937333003, 1))
+                    else:
+                        with self.assertRaisesRegex(ValueError, "no successful template-adoption.yml push"):
+                            plan.successful_run(downstream, "dev", workflow, revision)
+
     def test_late_check_uses_the_version_from_its_checked_source(self):
         later = "b" * 40
         configs = {sha: dict(config, version="0.1.3"), later: dict(config, version="0.1.4")}
@@ -533,7 +565,8 @@ class ReleasePlan(ReleaseAdapterTest):
 
     def test_dispatch_requires_landed_consumer(self):
         consumer = {"branch":"dev","workflow":"pr-adoption.yml","repository":"example/org","pin":"lock.toml"}
-        with patch.object(plan,"sha_of",return_value=sha), patch.object(plan,"api",return_value={"workflow_runs":[]}):
+        with patch.object(plan,"sha_of",return_value=sha), patch.object(plan,"api",return_value={"workflow_runs":[]}), \
+                patch.object(plan.subprocess, "check_output", return_value='[{"workflow_runs":[]}]'):
             with self.assertRaisesRegex(ValueError, "no successful"):
                 plan.plan(dict(config, consumer=consumer), repository,
                           {"ref":"refs/heads/dev","repository":{"full_name":repository}}, "workflow_dispatch")

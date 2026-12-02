@@ -1,0 +1,19 @@
+{
+  "check_suite_id": 126937661642,
+  "conclusion": "success",
+  "event": "push",
+  "head_branch": "dev",
+  "head_repository": {
+    "full_name": "chrono-harness/chrono-harness-example"
+  },
+  "head_sha": "914963cc267cf6302f596a286a32ed6c10a2d8fb",
+  "html_url": "https://github.com/chrono-harness/chrono-harness-example/actions/runs/46937333003",
+  "id": 46937333003,
+  "path": ".github/workflows/template-adoption.yml",
+  "repository": {
+    "full_name": "chrono-harness/chrono-harness-example"
+  },
+  "run_attempt": 1,
+  "run_number": 861,
+  "status": "completed"
+}
