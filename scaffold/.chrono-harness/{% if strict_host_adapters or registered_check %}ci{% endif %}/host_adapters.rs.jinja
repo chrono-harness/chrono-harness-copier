@@ -101,7 +101,11 @@ pub fn installed_config() -> (s: &'static str) {
 {% endif %}{% if has_installer -%}
 {% set script %}{% include "scaffold/.chrono-harness/{% import 'render-tools.jinja' as render with context %}{% if render.install %}install-tools.sh{% endif %}.jinja" %}{% endset -%}
 {% set install_hash = script | hash('sha256') -%}
-{% if registered_check %}pub fn deployed_installation_check() -> (source: &'static str) {
+{% if registered_check %}pub fn deployed_ci_bootstrap() -> (source: &'static str) {
+    include_str!("bootstrap.sh")
+}
+
+pub fn deployed_installation_check() -> (source: &'static str) {
     include_str!("../check-installation.sh")
 }
 {% endif %}

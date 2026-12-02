@@ -9,11 +9,11 @@
   "timeout_minutes": 45,
   "bootstrap": [
     "sh",
-    ".chrono-harness/install-tools.sh"
+    ".chrono-harness/ci/bootstrap.sh"
   ],
   "runner": ".chrono-harness/bin/chrono-harness",
   "generator": ".chrono-harness/bin/chrono-ci",
-  "check_config": ".chrono-harness/check.json",
+  "check_config": ".chrono-harness/ci/check.json",
   "context_path": ".chrono-harness/state/collection/event.json",
   "artifact_directory": ".chrono-harness/state/collection/",
   "facts_config": ".chrono-harness/config.json",
