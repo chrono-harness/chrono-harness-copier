@@ -50,7 +50,7 @@ copier copy --defaults --vcs-ref HEAD \
   -d "dependabot_updates=$updates" -d check_landed_dependencies=true -d 'project_guide=业务源码位于 src/。' -d generate_check=true -d 'check_command=python3 check.py' . "$stage/selected"
 cmp .github/workflows/dependabot-auto-merge.yml "$stage/selected/.github/workflows/dependabot-auto-merge.yml"
 copier copy --defaults --vcs-ref HEAD \
-  -d 'features=["instructions","ci","pr"]' -d repository=sample/component-ci \
+  -d 'features=["instructions","ci","pr"]' -d repository=sample/.github \
   -d generate_check=true -d 'check_component_actions=["chrono-instructions","chrono-ci"]' \
   -d 'check_command=chrono-instructions rules --host-root .' . "$stage/component-ci"
 copier copy --defaults --vcs-ref HEAD \

@@ -112,7 +112,7 @@ def external(name, args):
             print(os.environ.get("DISABLED", "[]"))
         elif args[:1] == ["which"]:
             check.assertEqual(len(args), 2)
-            print(state / args[1])
+            print(state / ("ambient-" + args[1]))
         elif args[:3] == ["config", "get", "--file"]:
             config = tomllib.loads(Path(args[3]).read_text())
             tool, field = re.fullmatch(r'tools\."(http:[a-z-]+)"\.(.+)', args[4]).groups()
@@ -164,6 +164,11 @@ def exercise(host, state, *, pinned, self_host=False):
         return {"http:" + name: values[0] for name, values in tools.items()}
 
     if self_host:
+        config_path = host / ".chrono-harness/config.json"
+        config = json.loads(config_path.read_text())
+        bound = Path(".chrono-harness/bin/chrono-test-git")
+        config["tools"].append({"program": str(bound)})
+        config_path.write_text(json.dumps(config))
         source = host / ".config/mise/conf.d/chrono-harness.toml"
         resolved = source.with_name("zz-chrono-harness-resolved.toml")
         commands = [key for key in tomllib.loads(source.read_text())["tools"] if key.startswith("http:chrono-")]
@@ -180,6 +185,7 @@ def exercise(host, state, *, pinned, self_host=False):
         check.assertFalse(any(call[0] in ("curl", "mv") for call in calls))
         resolved.unlink()
         run(CHRONO_TOOL_CHANNEL="v2.4.1", TEST_MAC="1", SEED_DIGEST=seed[2])
+        check.assertEqual((host / bound).readlink(), state / "chrono-test-git")
         initial = resolved.read_bytes()
         selected = tomllib.loads(initial.decode())["tools"][tool]
         check.assertEqual(selected["version"], "2.4.1")
