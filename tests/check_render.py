@@ -19,7 +19,7 @@ check.assertEqual(tomllib.loads((full / manifest).read_text())["env"]["CHRONO_IN
 check.assertEqual(tomllib.loads((chinese / manifest).read_text())["env"]["CHRONO_INSTRUCTIONS_LOCALE"], "zh-CN")
 check.assertIn("Refresh the root guide", (full / ".chrono-harness/USAGE.md").read_text())
 check.assertIn("刷新根指南", (chinese / ".chrono-harness/USAGE.md").read_text())
-check.assertIn("Prerelease [", (full / ".github/roadmap.cjs").read_text())
+check.assertIn("CHRONO_ROADMAP_LANGUAGE: en", (full / ".github/workflows/issue-roadmap.yml").read_text())
 for path in (".github/roadmap.cjs", ".github/workflows/issue-roadmap.yml"):
     check.assertFalse((empty / path).exists(), empty / path)
     check.assertEqual((chinese / path).read_bytes(), Path(path).read_bytes())

@@ -225,7 +225,7 @@ if grep -Eq 'fn (installer|workflow|deployed_roadmap)\(' "$root"; then
   exit 1
 fi
 cmp .github/roadmap.cjs "$stage/chinese/.github/roadmap.cjs"
-cmp .github/workflows/issue-roadmap.yml "$stage/copier/.github/workflows/issue-roadmap.yml"
+cmp .github/workflows/issue-roadmap.yml "$stage/chinese/.github/workflows/issue-roadmap.yml"
 cmp .github/workflows/release.yml "$stage/copier/.github/workflows/release.yml"
 grep -q '^  build:' "$stage/binary/.github/workflows/release.yml"
 pin_plan=$(python3 -c 'import json,sys; p=json.load(sys.stdin); p["dependabot_pin"]=True; print(json.dumps(p))' <<< "$binary_plan")
