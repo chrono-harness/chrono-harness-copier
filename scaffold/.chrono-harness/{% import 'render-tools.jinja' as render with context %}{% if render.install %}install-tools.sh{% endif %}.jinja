@@ -124,6 +124,10 @@ rm -f "$legacy"
 {% if registered_check %}
 # The check binds its executable identity and invokes sibling tools in a clean environment.
 bin=.chrono-harness/bin
+if [ -L "$bin" ]; then
+    echo "Cannot bind installed tools through symbolic link $bin" >&2
+    exit 1
+fi
 mkdir -p "$bin"
 programs=$(jq -er '.tools[].program | select(startswith(".chrono-harness/bin/"))' .chrono-harness/config.json)
 while IFS= read -r program; do
