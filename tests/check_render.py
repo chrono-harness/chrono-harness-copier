@@ -154,8 +154,8 @@ for host in (empty, selected, full):
 expected = ['http:chrono-cache', 'http:chrono-ci', 'http:chrono-diagnostics', 'http:chrono-distribution', 'http:chrono-harness', 'http:chrono-host-bootstrap', 'http:chrono-host-release', 'http:chrono-inputs', 'http:chrono-instructions', 'http:chrono-judge-ci', 'http:chrono-judge-cost', 'http:chrono-judge-filemap', 'http:chrono-judge-mixed', 'http:chrono-judge-projects', 'http:chrono-judge-registration', 'http:chrono-judge-routes', 'http:chrono-judge-workflow', 'http:chrono-pr', 'http:chrono-test-git', 'http:chrono-test-git-profile', 'http:chrono-worktree', 'http:verus']
 # A parentless default host must register every rendered path, including its guide alias.
 entry = json.loads((full / ".chrono-harness/config.json").read_text())
-filemap = json.loads((full / entry["registries"]["filemap"]).read_text())
-registered = {row["path"]: row for row in filemap["files"]}
+rendered_registry = json.loads((full / entry["registries"]["filemap"]).read_text())
+registered = {row["path"]: row for row in rendered_registry["files"]}
 rendered_paths = {p.relative_to(full).as_posix() for p in full.rglob("*") if p.is_file() or p.is_symlink()}
 check.assertEqual(set(registered), rendered_paths)
 check.assertEqual(registered["AGENTS.md"]["symlink"], "CLAUDE.md")
