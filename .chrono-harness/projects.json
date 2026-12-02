@@ -6,17 +6,15 @@
     "installer",
     "host-installation",
     "copier-template",
-    "copier-tests",
-    "copier-release",
-    "release-tests"
+    "copier-tests"
   ],
   "projects": [
     {
-      "id": "copier-release",
+      "id": "copier-template",
       "kind": "production",
       "language": "python",
       "root": "scaffold/.github/{% if release_plan %}release{% endif %}",
-      "test_project": "release-tests",
+      "test_project": "copier-tests",
       "actions": {
         "plan": {
           "operation": "plan.copier-release",
@@ -31,11 +29,11 @@
       }
     },
     {
-      "id": "release-tests",
+      "id": "copier-tests",
       "kind": "test",
       "language": "python",
       "root": "tests",
-      "tests_for": "copier-release",
+      "tests_for": "copier-template",
       "test_groups": {
         "release-tests": "execute",
         "copier-tests": "accept"
