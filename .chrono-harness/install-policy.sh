@@ -30,6 +30,22 @@ select_tool() {
         *) dynamic=1 ;;
     esac
 }
+select_recipe() {
+    has_fixed=0
+    if [ -n "$fixed_pins" ] && grep -Fqx "[tools.\"http:$command\"]" "$fixed_pins"; then
+        has_fixed=1
+    fi
+    case "$dynamic:$has_fixed:${CHRONO_TOOL_CHANNEL+x}" in
+        0:0:) source=$config_dir/chrono-harness.toml ;;
+        0:0:x) source=$config_dir/chrono-harness.toml ;;
+        0:1:) source=$config_dir/chrono-harness.toml ;;
+        0:1:x) source=$config_dir/chrono-harness.toml ;;
+        1:0:) resolve_dynamic; source=$manifest ;;
+        1:0:x) resolve_dynamic; source=$manifest ;;
+        1:1:) source=$manifest ;;
+        1:1:x) resolve_dynamic; source=$manifest ;;
+    esac
+}
 select_platform() {
     case "$1" in
         Linux-x86_64) platform=linux-x64; asset=linux-x86_64; seed_sha=$2; other_platform=macos-arm64 ;;
