@@ -110,6 +110,9 @@ def external(name, args):
     elif name == "mise":
         if args == ["settings", "get", "disable_tools"]:
             print(os.environ.get("DISABLED", "[]"))
+        elif args[:1] == ["which"]:
+            check.assertEqual(len(args), 2)
+            print(state / args[1])
         elif args[:3] == ["config", "get", "--file"]:
             config = tomllib.loads(Path(args[3]).read_text())
             tool, field = re.fullmatch(r'tools\."(http:[a-z-]+)"\.(.+)', args[4]).groups()
@@ -338,6 +341,7 @@ if __name__ == "__main__":
         host = area / "copier"
         for rel in (
             ".chrono-harness/install-tools.sh",
+            ".chrono-harness/config.json",
             ".chrono-harness/install-policy.sh",
             ".chrono-harness/install-target.sh",
             ".config/mise/conf.d/chrono-harness.toml",
