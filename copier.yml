@@ -7,6 +7,10 @@ published_instruction_feeds:
   type: yaml
   when: false
   default: !include .chrono-harness/published-rules.json
+published_english_feed:
+  type: yaml
+  when: false
+  default: !include .chrono-harness/published-rules.en.json
 release_verifier_workflow:
   type: yaml
   when: false
@@ -50,21 +54,41 @@ tool_dependencies:
     test-git: [chrono-test-git, chrono-test-git-profile]
     worktree: [chrono-worktree]
     verus: [rust, verus]
+# A GitHub template binds repository and branch during its first setup.
+portable_guides:
+  type: bool
+  ask: false
+  default: false
+language:
+  type: str
+  help: Project language / 项目语言
+  choices:
+    English: en
+    简体中文: zh-CN
+  default: en
+message_catalog:
+  type: yaml
+  when: false
+  default: !include locales/messages.yml
+messages:
+  type: yaml
+  when: false
+  default: "{{ (message_catalog | first)[language] | to_json }}"
 features:
   type: str
   multiselect: true
-  help: 默认安装全部工具。按空格取消本仓不需要的工具，回车确认。组件介绍见 https://github.com/chrono-harness/chrono-harness-main
+  help: "{{ messages.features }}"
   default: "{{ tool_dependencies | list }}"
   choices: "{{ tool_dependencies | list }}"
 project_guide:
   type: str
   multiline: true
   default: ""
-  help: 本仓职责、源码位置和验证入口（可选，可直接在根指南追加）。
+  help: "{{ messages.project_guide }}"
 strict_host_adapters:
   type: yaml
   default: {}
-  help: 选装严格模板部署检查时填写 verus_macro_crate。另填 binary 和 ci_tools 可验证对应的 CI 启动器与标签发布工作流。
+  help: "{{ messages.strict_host_adapters }}"
   validator: |
     {%- import 'render-selection.jinja' as policy -%}
     {%- if strict_host_adapters -%}
@@ -74,7 +98,7 @@ strict_host_adapters:
     {%- set crate = keys and a.verus_macro_crate is string
         and not not (a.verus_macro_crate | regex_search('^[a-z][a-z0-9_]*\\Z')) -%}
     {%- if not policy.adapter_crate[keys, crate] -%}
-    请填写 verus_macro_crate；验证 CI 和发布入口时还需同时填写 binary 与 ci_tools
+    {{ messages.adapter }}
     {%- elif a.binary is defined -%}
     {%- set tools = a.ci_tools -%}
     {%- set binary = a.binary is string and not not (a.binary | regex_search('^[a-z][a-z0-9-]*\\Z')) -%}
@@ -89,11 +113,11 @@ strict_host_adapters:
     {%- endfor -%}
     {%- endif -%}
     {%- if not policy.adapter_tools[binary, array, array and not not tools, unique.value] -%}
-    请填写有效的发布程序名与非空且唯一的 CI 工具清单
+    {{ messages.adapter_tools }}
     {%- else -%}
     {%- for tool in tools if not policy.adapter_name[
         tool is string, tool is string and not not (tool | regex_search('^[a-z][a-z0-9-]*\\Z'))] -%}
-    CI 工具名只接受小写字母、数字和连字符
+    {{ messages.adapter_name }}
     {%- endfor -%}
     {%- endif -%}
     {%- endif -%}
@@ -101,21 +125,21 @@ strict_host_adapters:
 local_check_retention:
   type: bool
   default: false
-  help: 本地检查会向 runner 登记原件，并需要使用 runner 维护它们吗？已有专属维护入口的宿主可以继续沿用。
+  help: "{{ messages.local_check_retention }}"
 native_check_keep_seconds:
   type: int
   default: 0
-  help: 原生开发检查的临时编译目录保留多少秒？0 关闭，86400 为一天。宿主通过 host-bootstrap 的 native-scratch run 运行原生检查。
+  help: "{{ messages.native_check_keep_seconds }}"
   validator: >-
     {%- import 'render-selection.jinja' as policy -%}
     {%- if not policy.native_seconds[native_check_keep_seconds >= 0, native_check_keep_seconds <= policy.native_limit] -%}
-    原生检查目录保留秒数必须在 0 到 {{ policy.native_limit }} 之间
+    {{ messages.native_range | replace("{limit}", policy.native_limit | string) }}
     {%- endif -%}
 expire_local_check_slots:
   when: "{{ local_check_retention }}"
   type: json
   default: []
-  help: 选择可在窗口到期后释放的成功本地完整检查报告，填宿主登记的固定报告相对路径数组。默认空。
+  help: "{{ messages.expire_local_check_slots }}"
   validator: |
     {%- import 'render-selection.jinja' as policy -%}
     {%- set slots = expire_local_check_slots -%}
@@ -124,14 +148,14 @@ expire_local_check_slots:
     {%- set unique = strings and slots | unique(case_sensitive=true) | list | length == slots | length -%}
     {%- set error = policy.report_slots[array, strings, unique] -%}
     {%- if error -%}
-    {{ error }}
+    {{ messages.report_errors[error] }}
     {%- else -%}
     {%- for slot in slots -%}
     {%- set parts = slot.split('/') -%}
     {%- if not policy.report_slot[
         slot.startswith('.chrono-harness/state/'), not (slot | regex_search('[\\\\\\x00-\\x1f*?\\[\\]]')),
         '' in parts, '.' in parts, '..' in parts] -%}
-    必须填写 .chrono-harness/state/ 下面的固定文件路径
+    {{ messages.report_path }}
     {%- endif -%}
     {%- endfor -%}
     {%- endif -%}
@@ -140,7 +164,7 @@ generate_check:
   default: >-
     {%- import 'render-selection.jinja' as policy -%}
     {{ not not policy.full_features(features, tool_dependencies) }}
-  help: 是否为业务检查生成本地命令和 GitHub Actions？已有检查入口的仓库可以保留自己的工作流。
+  help: "{{ messages.generate_check }}"
 check_command:
   type: str
   when: "{{ generate_check }}"
@@ -154,38 +178,38 @@ check_command:
     {%- else -%}
     ./check.sh
     {%- endif -%}
-  help: 请输入仓库已有的业务检查命令。chrono-harness check 需要选中全部工具。也可关闭 generate_check。
+  help: "{{ messages.check_command }}"
   validator: >-
     {%- import 'render-selection.jinja' as policy -%}
     {%- set full = not not policy.full_features(features, tool_dependencies) -%}
     {%- set native = check_command.strip() == policy.native_check_command -%}
     {%- if not check_command.strip() -%}
-    请输入业务检查命令
+    {{ messages.missing_command }}
     {%- elif policy.check_kind[generate_check, full, native] == 'missing_features' -%}
-    chrono-harness check 需要选中全部工具。请填写仓库已有的业务检查命令，或关闭 generate_check。
+    {{ messages.all_tools }}
     {%- endif -%}
 repository:
   type: str
   default: ""
-  help: GitHub 仓库 owner/name（选用 pr 时必填，其他仓库可以留空）
+  help: "{{ messages.repository }}"
   validator: >-
     {%- import 'render-selection.jinja' as policy -%}
     {%- if not policy.repository['pr' in features, not not repository, not not (repository | regex_search(policy.repository_pattern))] -%}
-    请输入 owner/name
+    {{ messages.repo_name }}
     {%- endif -%}
 dev_branch:
   type: str
   default: dev
-  help: 开发分支。正式版使用 main。
+  help: "{{ messages.dev_branch }}"
 required_check:
   type: str
   when: "{{ 'pr' in features }}"
   default: check
-  help: PR 状态需要核对的 GitHub 检查名
+  help: "{{ messages.required_check }}"
 check_os:
   type: str
   when: "{{ generate_check }}"
-  help: 业务检查在哪个平台执行？
+  help: "{{ messages.check_os }}"
   default: ubuntu-24.04
   choices: [ubuntu-24.04, macos-15]
 check_component_actions:
@@ -199,7 +223,7 @@ check_component_actions:
     {%- import 'render-tools.jinja' as render with context -%}
     {%- import 'tool-catalog.jinja' as tools with context -%}
     {{ render.selected_tools | select('in', tools.component_actions) | list }}
-  help: 业务检查通过 PATH 调用的工具中，哪些应使用 Dependabot 可更新的固定安装 Action？
+  help: "{{ messages.check_component_actions }}"
 dependabot_updates:
   type: yaml
   default: >-
@@ -210,44 +234,44 @@ dependabot_updates:
     {%- endfor -%}
     {%- set _ = groups.update({"github-actions": {"patterns": ["*"], "exclude-patterns": ["chrono-harness/*"]}}) -%}
     {{ [{"package-ecosystem": "github-actions", "directory": "/", "schedule": {"interval": "daily"}, "groups": groups}] | to_json }}
-  help: GitHub Dependabot v2 的 updates 列表。填写生态、目录及频率，空列表关闭。
+  help: "{{ messages.dependabot_updates }}"
   validator: >-
     {% if dependabot_updates is not sequence or dependabot_updates is string or dependabot_updates is mapping
-       or dependabot_updates | reject("mapping") | list %}请提供 Dependabot updates 对象列表{% endif %}
+       or dependabot_updates | reject("mapping") | list %}{{ messages.updates_list }}{% endif %}
 dependabot_auto_merge:
   type: bool
   default: true
   when: "{{ dependabot_updates | length > 0 }}"
-  help: 本仓 Dependabot PR 通过开发分支的必需检查后自动合并？
+  help: "{{ messages.dependabot_auto_merge }}"
 check_landed_dependencies:
   type: bool
   default: false
   when: >-
     {%- import 'render-selection.jinja' as policy -%}
     {{ policy.enable_auto_merge[not not dependabot_updates, dependabot_auto_merge] and dev_branch == 'dev' }}
-  help: 为采用 chrono-harness 本地 DELTA 入口（./check.sh）的宿主，在依赖自动合并后按第一父提交运行落地检查。
+  help: "{{ messages.check_landed_dependencies }}"
 github_templates:
   type: bool
-  help: 安装 GitHub Issue 表单及 PR 模板？
+  help: "{{ messages.github_templates }}"
   default: true
 manage_roadmap:
   type: bool
   default: true
-  help: 使用本仓 GitHub Issues、Milestones 和公开发行自动维护版本路线图。
+  help: "{{ messages.manage_roadmap }}"
 roadmap_actions_lock:
   type: bool
   default: false
   when: "{{ manage_roadmap and strict_host_adapters and dependabot_updates | selectattr('package-ecosystem', 'defined') | selectattr('package-ecosystem', 'equalto', 'github-actions') | list | length > 0 }}"
-  help: 严格验证路线图时，使用 GitHub 原生 actions.lock 管理 checkout 和 github-script 的版本？
+  help: "{{ messages.roadmap_actions_lock }}"
 publisher_workflow:
   type: str
   when: "{{ manage_roadmap }}"
   default: Release
-  help: 本仓发布工作流的 name。GitHub Actions 发布完成后用它同步路线图。
+  help: "{{ messages.publisher_workflow }}"
 release_plan:
   type: json
   default: {}
-  help: 可选的独立发布配置。填写版本、产品类型、开发检查和真实下游验收。留空可沿用宿主已有的发布方式。
+  help: "{{ messages.release_plan }}"
   validator: |
     {%- if release_plan -%}
     {%- set p = release_plan -%}
@@ -255,34 +279,34 @@ release_plan:
         or p.check is not mapping or not p.check.name or not p.check.file
         or p.consumer is not mapping or not p.consumer.repository or not p.consumer.branch or not p.consumer.workflow
         or not p.consumer.pin or not p.consumer.jobs or p.consumer.jobs is string or not p.consumer.step -%}
-    请填写 kind、version、check 和完整的 consumer 验收配置
+    {{ messages.plan_fields }}
     {%- elif p.version_policy | default("explicit") not in ["explicit", "next_patch"] or (p.version_policy | default("explicit") == "next_patch" and p.kind != "copier") -%}
-    next_patch 只适用于 Copier 源码发布
+    {{ messages.patch_policy }}
     {%- elif "dependabot_pin" in p and (p.kind != "binary" or p.dependabot_pin is not boolean) -%}
-    dependabot_pin 只适用于二进制发布且必须为布尔值
+    {{ messages.pin_policy }}
     {%- elif p.kind == "binary" and (not (p.binary | default("") | regex_search("^[A-Za-z0-9_-]+$"))
          or not (p.build | default("") | regex_search("^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"))
          or ".." in p.build.split("/")) -%}
-    请填写二进制名称 binary 和宿主内的构建入口 build
+    {{ messages.binary_fields }}
     {%- endif -%}
     {%- endif -%}
 
 tool_install_channels:
   type: str
   default: pinned
-  help: 默认选用固定配方 pinned、最新正式版 stable、最新测试版 preview 或精确 v 标签。
+  help: "{{ messages.tool_install_channels }}"
   validator: >-
     {%- import 'render-tools.jinja' as render with context -%}
-    {{ '' if render.valid_channel(tool_install_channels, true) else '需要 pinned、stable、preview 或精确 v 版本标签' }}
+    {{ '' if render.valid_channel(tool_install_channels, true) else messages.channel }}
 tool_versions:
   type: json
   default: {}
-  help: 按命令选择 stable、preview 或精确的 v 标签，例如 {"chrono-pr":"stable","chrono-diagnostics":"v0.1.0"}。
+  help: "{{ messages.tool_versions }}"
   validator: |
-    {%- if tool_versions is not mapping -%}需要工具命令名到精确标签的对象
+    {%- if tool_versions is not mapping -%}{{ messages.versions_map }}
     {%- else -%}
     {%- import 'render-selection.jinja' as policy -%}
     {%- import 'render-tools.jinja' as render with context -%}
     {%- for command, tag in tool_versions.items() -%}
-    {%- if not policy.override[command in render.selected_tools, command is string and command.startswith('chrono-'), not not render.valid_channel(tag, false)] -%}需要已选组织工具名和 stable、preview 或精确 v 版本标签
+    {%- if not policy.override[command in render.selected_tools, command is string and command.startswith('chrono-'), not not render.valid_channel(tag, false)] -%}{{ messages.tool_channel }}
     {%- endif -%}{%- endfor -%}{%- endif -%}

@@ -48,6 +48,7 @@ compare_renders() {
     <(sed '/^_commit: /d' "$2/.chrono-harness/template-answers.yml")
 }
 copier copy --defaults --vcs-ref HEAD -d repository=sample/.github "$PWD" "$stage/default"
+copier copy --defaults --vcs-ref HEAD -d repository=sample/.github -d language=zh-CN "$PWD" "$stage/chinese"
 grep -Fxq 'repository: sample/.github' "$stage/default/.chrono-harness/template-answers.yml"
 grep -Fxq 'run = ".chrono-harness/bin/chrono-harness check"' "$stage/default/.config/mise/conf.d/chrono-harness.toml"
 grep -Fq "'.chrono-harness/ci/bootstrap.sh'" "$stage/default/.github/workflows/harness-check.yml"
@@ -63,7 +64,7 @@ for features in '["test-git"]' '["instructions"]' '[]'; do
     echo "Accepted saved chrono-harness check with features=$features" >&2
     exit 1
   fi
-  if ! grep -Fq 'chrono-harness check 需要选中全部工具' "$stage/saved-native-check.log"; then
+  if ! grep -Fq 'chrono-harness check requires all tools' "$stage/saved-native-check.log"; then
     cat "$stage/saved-native-check.log" >&2
     exit 1
   fi
@@ -128,7 +129,7 @@ if copier copy --defaults --vcs-ref HEAD \
   echo 'accepted a report path outside the state directory' >&2
   exit 1
 fi
-grep -Fq '必须填写 .chrono-harness/state/' "$stage/invalid-checks.log"
+grep -Fq 'Enter a fixed file path under .chrono-harness/state/' "$stage/invalid-checks.log"
 (
   cp -R "$stage/local-check-retention" "$stage/retention-update"
   cd "$stage/retention-update"
@@ -223,8 +224,8 @@ if grep -Eq 'fn (installer|workflow|deployed_roadmap)\(' "$root"; then
   echo "Installation-only adapter references CI, release or roadmap files" >&2
   exit 1
 fi
-cmp .github/roadmap.cjs "$stage/copier/.github/roadmap.cjs"
-cmp .github/workflows/issue-roadmap.yml "$stage/copier/.github/workflows/issue-roadmap.yml"
+cmp .github/roadmap.cjs "$stage/chinese/.github/roadmap.cjs"
+cmp .github/workflows/issue-roadmap.yml "$stage/chinese/.github/workflows/issue-roadmap.yml"
 cmp .github/workflows/release.yml "$stage/copier/.github/workflows/release.yml"
 grep -q '^  build:' "$stage/binary/.github/workflows/release.yml"
 pin_plan=$(python3 -c 'import json,sys; p=json.load(sys.stdin); p["dependabot_pin"]=True; print(json.dumps(p))' <<< "$binary_plan")
@@ -255,7 +256,7 @@ uv run --no-project --python ">=3.11" python tests/test_install.py "$stage/insta
 reject_render() {
   local message=$1
   shift
-  if copier copy --defaults --vcs-ref HEAD "$@" . "$stage/rejected" >"$stage/rejected.log" 2>&1; then
+  if copier copy -d language=zh-CN --defaults --vcs-ref HEAD "$@" . "$stage/rejected" >"$stage/rejected.log" 2>&1; then
     echo "unexpectedly accepted Copier answers: $*" >&2
     exit 1
   fi

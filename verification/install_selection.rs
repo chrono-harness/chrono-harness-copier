@@ -239,10 +239,11 @@ mise bin-paths >> "$GITHUB_PATH"
     let (_, run) = task.split_once("run = \"\"\"\n").expect("missing rule refresh commands");
     // set -e propagates a failed publish before the temporary file can replace the installed rules.
     assert_eq!(run.trim_end(), r#"set -eu
-snapshot=$(mktemp .chrono-harness/.published-rules.XXXXXXXX)
-trap 'rm -f "$snapshot"' EXIT
-chrono-instructions publish-rules > "$snapshot"
-mv -f "$snapshot" .chrono-harness/published-rules.json
+snapshot=$(mktemp -d .chrono-harness/.published-rules.XXXXXXXX)
+trap 'rm -rf "$snapshot"' EXIT
+chrono-instructions publish-rules > "$snapshot/published-rules.json"
+chrono-instructions publish-rules --locale en > "$snapshot/published-rules.en.json"
+mv "$snapshot"/*.json .chrono-harness/
 """"#);
 }
 

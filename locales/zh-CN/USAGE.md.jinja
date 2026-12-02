@@ -1,0 +1,53 @@
+{%- import 'render-tools.jinja' as render with context -%}
+# {{ repository ~ ' 工具入口' if repository and not portable_guides else '本仓工具入口' }}
+
+组件的用途、开发仓库和示例见 [Chrono Harness 用户与开发者入口](https://github.com/chrono-harness/chrono-harness-main)。
+
+{% if portable_guides %}首次设置时从 origin 绑定仓库和默认分支。{% else %}开发分支为 `{{ dev_branch }}`，正式分支为 `main`。{% endif %}{% if features %}本仓选装 {% for feature in features %}`{{ feature }}`{% if not loop.last %}、{% endif %}{% endfor %}。{% endif %}
+{% if github_templates or 'pr' in features %}
+[组织协作规范](https://github.com/chrono-harness/chrono-harness-instructions/blob/dev/docs/contributing.md)
+{% endif %}
+{% if render.install %}
+首次检出运行 `mise trust` 和 `mise run harness-setup`。本仓默认安装策略为 `{{ tool_install_channels }}`。固定配方读取 [.config/mise/conf.d/chrono-harness.toml](../.config/mise/conf.d/chrono-harness.toml)。模板答案 `tool_versions` 可以为每个工具选择 stable、preview 或精确标签。临时运行 `CHRONO_TOOL_CHANNEL=preview mise run harness-setup` 会为已选组织工具安装各自最新测试版，也可以把 `preview` 换成 `stable` 或精确的 `v` 标签。再次运行普通安装即可恢复本仓选择。CI 使用 `sh .chrono-harness/install-tools.sh`，支持相同设置。各分支、标签和 detached HEAD 使用相同规则。{% endif %}
+{% if 'instructions' in features %}
+刷新根指南使用 `mise run harness-setup`。`.chrono-harness/rules.json` 可用 `all` 配合 `exclude`，或 `only` 配合 `include` 逐项选择规则 ID，`off` 关闭继承。
+{% endif %}
+{% if local_check_retention %}
+本地检查使用 runner 登记的原件供单元报告、汇总和排错读取。保留期限由本仓 `.chrono-harness/retention.json` 决定，初始窗口为 24 小时。首次启用时运行 `mise run harness-setup` 初始化缺失的策略，并将该文件提交到本仓。以后由宿主管理，切换模板选项时仍可供其他生产者使用。需要长期使用的报告和原件应在窗口内复制到持久存储。维护回收已经到期且引用已释放的原件。启用前生成的未登记文件由原生产者负责。
+{% if expire_local_check_slots %}
+本仓选择下列成功的本地完整检查报告。到期后，runner 会核对读者和交接义务，再释放报告的固定路径和引用。
+
+{% for slot in expire_local_check_slots -%}
+- `{{ slot }}`
+{% endfor %}
+{% else %}
+最后一次报告可以持续引用原件，直到宿主释放该报告。
+{% endif %}
+
+{% endif %}
+{% if native_check_keep_seconds %}
+原生检查入口用 `chrono-host-bootstrap native-scratch run PROGRAM [ARG ...]` 启动编译或测试。子程序从 `CHRONO_NATIVE_SCRATCH` 取得本次专用目录。成功且读者退出后即可回收；失败或中断的目录保留 {{ native_check_keep_seconds }} 秒，仍持租约时继续保全。需要留存的诊断应在窗口内转存并核对摘要。
+{% endif %}
+{% if render.maintenance %}
+运行 `mise run harness-maintain-checks` 可执行一轮本仓已选的维护。宿主已将此命令接入事件维护服务时，业务事件唤醒服务，由持有协调者独占租约的进程调用它。模板只生成这条命令。保留期届满且读者已释放的产物，由下一次成功处理该目录的维护轮次回收。长期没有事件或显式维护时，已到期的产物会继续占用磁盘。
+{% endif %}
+{% if generate_check %}
+业务检查使用 `mise run harness-check`。
+{% endif %}
+{% if 'pr' in features %}
+用 `mise exec -- chrono-pr pr-reminders` 查看本地提醒，再运行 `mise exec -- chrono-pr pr-status --pr NUMBER --head-sha SHA` 查询 GitHub。
+{% endif %}
+
+{% if render.registered_check %}
+## 按变更运行检查
+
+首次设置后提交同步的指南和宿主文件。以开发分支为基线，在有提交的工作分支上运行 `mise run harness-check`。安装脚本、选版配置和对应证明的变更会选择 `test:host-installation`。结果和操作回执在 `.chrono-harness/state/`。
+
+添加项目文件时，在 `.chrono-harness/FILEMAP.json` 登记文件、负责方和测试依赖，在 `.chrono-harness/projects.json` 声明实际命令。未登记的新文件会让检查失败，并在结果中给出路径。
+{% endif %}
+
+要切换项目语言，在干净的工作区运行以下命令选择英文或简体中文。将生成文件和答案一起提交。
+
+```sh
+uvx --from copier==9.19.1 copier update --vcs-ref :current: --answers-file .chrono-harness/template-answers.yml --skip-answered --ask language
+```
