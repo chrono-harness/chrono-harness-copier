@@ -116,7 +116,7 @@ check.assertEqual(config["tasks"]["harness-check"]["run"], "python3 check.py")
 
 component_ci = full.parent / "component-ci"
 component_workflow = (component_ci / ".github/workflows/harness-check.yml").read_text()
-check.assertIn('uses: chrono-harness/chrono-harness-instructions@c7b0fa59d80c87d01e0b7ef41134d7775531d987', component_workflow)
+check.assertIn('uses: chrono-harness/chrono-harness-instructions@5be1e4d3869bc6541885f4fbb55cbb069c73a58d', component_workflow)
 check.assertIn('uses: chrono-harness/chrono-harness-ci@578cbc6de4e40a974c1685695cb974abfe2e550a', component_workflow)
 check.assertNotIn('uses: chrono-harness/chrono-harness-pr@', component_workflow)
 action_tools = next(line.strip() for line in component_workflow.splitlines() if "ACTION_TOOLS:" in line)
