@@ -21,3 +21,5 @@
 {%- macro channel_for(command, overrides, default_channel) -%}
     {{- overrides[command] if policy.use_override[(command in overrides,)] else default_channel -}}
 {%- endmacro -%}
+{# The installer filename includes this template to keep its source path free of spaces for rustc dep-info. #}
+{%- if install -%}install-tools.sh{%- endif -%}

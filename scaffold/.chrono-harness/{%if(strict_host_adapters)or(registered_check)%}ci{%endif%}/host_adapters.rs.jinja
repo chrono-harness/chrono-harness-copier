@@ -1,3 +1,4 @@
+{%- import 'render-tools.jinja' as render with context -%}
 {%- import 'tool-catalog.jinja' as tools with context -%}
 {%- set selected_commands = tools.selected_tools | select('in', tools.catalog) | sort | list -%}
 {%- set install_command = 'sh .chrono-harness/install-tools.sh' -%}
@@ -5,7 +6,6 @@
 {%- set verify_ci = strict_host_adapters.ci_tools is defined -%}
 {%- set basic_setup_length = 2 if local_check_retention else 1 -%}
 {%- set retention_setup_command = 'sh .chrono-harness/setup-check-retention.sh' -%}
-{%- set has_installer = features or generate_check or local_check_retention or native_check_keep_seconds -%}
 //! Deployment checks for the files selected by this host.
 #![allow(unexpected_cfgs)]
 #[cfg(not(verus_keep_ghost))]
@@ -45,7 +45,7 @@ pub fn requires_success(needs_id: &String, predecessor: &String, explicit_if: bo
 { *needs_id == *predecessor && !explicit_if && !allow_failure }
 
 {% endif -%}
-{% if features or generate_check %}/// A mise setup installs tools first and refreshes the rules only when selected.
+{% if render.install %}/// A mise setup installs tools first and refreshes the rules only when selected.
 pub fn setup_sequence(commands: &[String], instructions: bool) -> (accepted: bool)
     ensures accepted == (commands.len() == (if instructions { {{ basic_setup_length + 1 }}usize } else { {{ basic_setup_length }}usize })
         && commands@[0]@ == "{{ install_command }}"@
@@ -98,8 +98,8 @@ pub fn installed_config() -> (s: &'static str) {
     include_str!("../../.config/mise/conf.d/selected-chrono-harness.toml")
 }
 
-{% endif %}{% if has_installer -%}
-{% set script %}{% include "scaffold/.chrono-harness/{%if(install_tools)%}install-tools.sh{%endif%}.jinja" %}{% endset -%}
+{% endif %}{% if render.install -%}
+{% set script %}{% include "scaffold/.chrono-harness/{%include'render-tools.jinja'%}.jinja" %}{% endset -%}
 {% set install_hash = script | hash('sha256') -%}
 {% if registered_check %}pub fn registered_ci_workflow() -> (source: &'static str) {
     include_str!("../../.github/workflows/harness-check.yml")
@@ -168,7 +168,7 @@ pub fn roadmap_matches(script: &String, workflow: &String) -> (accepted: bool)
 mod native {
     use super::*;
 {% if verify_ci or locked_roadmap %}    use serde_yaml::Value;
-{% endif %}{% if has_installer %}
+{% endif %}{% if render.install %}
     #[test]
     fn deployed_tool_installer_matches_the_selected_template() {
         use sha2::{Digest, Sha256};
@@ -526,7 +526,7 @@ mod native {
         }
     }
 
-{% endif %}{% if features or generate_check %}    fn setup_matches(source: &str, instructions: bool) -> bool {
+{% endif %}{% if render.install %}    fn setup_matches(source: &str, instructions: bool) -> bool {
         let Ok(doc) = source.parse::<toml::Table>() else {
             return false;
         };

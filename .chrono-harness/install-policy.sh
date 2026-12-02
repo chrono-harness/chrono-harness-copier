@@ -58,11 +58,12 @@ accept_checksum() {
     fi
 }
 record_verified_executable() {
-    printf '%s\n' "$2" > "$work/$1.path"
+    printf '%s' "$2" > "$work/$1.path"
 }
 select_executable() {
     if [ -f "$work/$1.path" ]; then
-        IFS= read -r selected < "$work/$1.path"
+        # The path ends in the command basename, so command substitution preserves it.
+        selected=$(cat "$work/$1.path")
     else
         selected=$(mise which "$1")
     fi

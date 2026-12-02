@@ -18,6 +18,10 @@ check = TestCase()
 NEXT = 'HTTP/2 200\r\nLink: <url>; rel="next"\r\n\r\n'
 DONE = "HTTP/2 200\r\n\r\n"
 
+def pinned_tools():
+    return tomllib.loads(Path(".config/mise/conf.d/chrono-harness.toml").read_text())["tools"]
+
+
 def external(name, args):
     state = Path(os.environ["INSTALL_FIXTURE"])
     with (state / "calls").open("a") as log:
@@ -37,7 +41,7 @@ def external(name, args):
                 shutil.copyfile(state / "mock", output)
         else:
             check.assertFalse(output.is_relative_to(Path.cwd()))
-            check.assertTrue(args[-1].startswith("https://api.github.com/repos/chrono-harness/chrono-harness-test-git/releases?"))
+            check.assertTrue(args[-1].startswith(f"https://api.github.com/repos/chrono-harness/{output.parent.name}/releases?"))
             if os.environ.get("FAULT") == "api":
                 return 22
             number = args[-1].rsplit("=", 1)[1]
@@ -86,7 +90,9 @@ def external(name, args):
             print("unknown" if os.environ.get("FAULT") == "page-state" else states[path.read_bytes()])
             return 0
         operation, flag, command, repo, selector, linux, mac, *pages = args
-        check.assertEqual((operation, flag, repo), ("resolve-install-v1", "--fresh-mise-tool", "chrono-harness/chrono-harness-test-git"))
+        check.assertEqual((operation, flag), ("resolve-install-v1", "--fresh-mise-tool"))
+        pin_url = pinned_tools()[f"http:{command}"]["platforms"]["linux-x64"]["url"]
+        check.assertEqual(repo, pin_url.removeprefix("https://github.com/").split("/releases/")[0])
         check.assertEqual((linux, mac), (command + "-linux-x86_64", command + "-macos-aarch64"))
         last = int(os.environ.get("LAST_PAGE", "2"))
         if os.environ.get("FAULT") in ("no-headers", "truncated"):
@@ -105,7 +111,8 @@ def external(name, args):
         print(f'[tools."http:{command}"]\nversion="{version}"\nbin="{command}"')
         print(f'[tools."http:{command}".platforms]')
         for platform, asset in (("linux-x64", linux), ("macos-arm64", mac)):
-            digest = hashlib.sha256((command + ("-mac" if platform == "macos-arm64" else "")).encode()).hexdigest()
+            payload = f"{command}@{version}" + ("-mac" if platform == "macos-arm64" else "")
+            digest = hashlib.sha256(payload.encode()).hexdigest()
             print(f'{platform} = {{url="https://github.com/{repo}/releases/download/v{version}/{asset}",checksum="sha256:{digest}"}}')
     elif name == "jq":
         check.assertEqual(args, ["-er", '.tools[].program | select(startswith(".chrono-harness/bin/"))',
@@ -135,15 +142,21 @@ def external(name, args):
                     return 9
             else:
                 check.assertEqual(args[2], "which")
-                payload = state / "verified tools" / args[3]
-                payload.write_text("wrong bytes" if os.environ.get("FAULT") == "cache" else args[3] + ("-mac" if os.environ.get("TEST_MAC") else ""))
+                command = args[3]
+                tool = f"http:{command}"
+                staged = tomllib.loads((Path(args[1]) / "mise.toml").read_text()).get("tools", {})
+                version = (staged.get(tool) or pinned_tools()[tool])["version"]
+                payload = Path(os.environ["MISE_DATA_DIR"]) / "installs" / f"http-{command}" / version / command
+                payload.parent.mkdir(parents=True, exist_ok=True)
+                content = f"{command}@{version}" + ("-mac" if os.environ.get("TEST_MAC") else "")
+                payload.write_text("wrong bytes" if os.environ.get("FAULT") == "cache" else content)
                 print(payload)
     else:
         raise AssertionError(name)
     return 0
 
 
-def check_bindings(host, state, calls, verified):
+def check_bindings(host, state, data_dir, calls, verified, *, mac=False):
     config = json.loads((host / ".chrono-harness/config.json").read_text())
     programs = [Path(tool["program"]) for tool in config["tools"]
                 if tool["program"].startswith(".chrono-harness/bin/")]
@@ -152,12 +165,15 @@ def check_bindings(host, state, calls, verified):
     for program in programs:
         name = program.name
         if name in verified:
-            directory = "verified tools"
+            version = verified[name]
+            target = data_dir / "installs" / f"http-{name}" / version / name
+            content = (f"{name}@{version}" + ("-mac" if mac else "")).encode()
         else:
-            directory = "ambient tools"
+            target = state / "ambient tools" / name
+            content = b"unverified ambient bytes"
             ambient.append(["mise", "which", name])
-        check.assertEqual((host / program).readlink(), state / directory / name)
-        check.assertTrue((host / program).is_file())
+        check.assertEqual((host / program).readlink(), target)
+        check.assertEqual((host / program).read_bytes(), content)
     check.assertEqual([call for call in calls if call[:2] == ["mise", "which"]], ambient)
 
 
@@ -167,12 +183,12 @@ def exercise(host, state, *, pinned, self_host=False, registered=False):
     mock.chmod(0o700)
     for name in ("git", "uname", "curl", "sha256sum", "mise", "jq", "mv", "rm"):
         (state / name).symlink_to(mock.name)
-    (state / "verified tools").mkdir()
+    data_dir = state / "mise data\nwith newline"
     (state / "ambient tools").mkdir()
     installer = host / ".chrono-harness/install-tools.sh"
     seed = re.search(r'select_platform "\$\(uname -s\)-\$\(uname -m\)" ([a-f0-9]{64}) ([a-f0-9]{64})', installer.read_text())
     env = dict(PATH=str(state) + os.pathsep + os.defpath, INSTALL_FIXTURE=str(state), SEED_DIGEST=seed[1],
-               PREVIEW="1.0.0-alpha.1")
+               PREVIEW="1.0.0-alpha.1", MISE_DATA_DIR=str(data_dir))
     receipt = host / ".chrono-harness/state/tool-selection/versions.toml"
     receipt.parent.mkdir(parents=True)
     check.assertTrue(not receipt.is_symlink() and not receipt.exists())
@@ -213,11 +229,11 @@ def exercise(host, state, *, pinned, self_host=False, registered=False):
         check.assertFalse(any(call[0] in ("curl", "mv") for call in calls))
         resolved.unlink()
         calls = run(CHRONO_TOOL_CHANNEL="v2.4.1", TEST_MAC="1", SEED_DIGEST=seed[2])
-        check_bindings(host, state, calls, {"chrono-test-git"})
+        check_bindings(host, state, data_dir, calls, {"chrono-test-git": "2.4.1"}, mac=True)
         initial = resolved.read_bytes()
         selected = tomllib.loads(initial.decode())["tools"][tool]
         check.assertEqual(selected["version"], "2.4.1")
-        for platform, payload in [("macos-arm64", b"chrono-test-git-mac"), ("linux-x64", b"chrono-test-git")]:
+        for platform, payload in [("macos-arm64", b"chrono-test-git@2.4.1-mac"), ("linux-x64", b"chrono-test-git@2.4.1")]:
             check.assertEqual(selected["platforms"][platform]["checksum"], "sha256:" + hashlib.sha256(payload).hexdigest())
         for fault, status in [("page-state", 1), ("cache", 1), ("install", 9), ("mv", 17)]:
             run(status, CHRONO_TOOL_CHANNEL="preview", FAULT=fault)
@@ -226,7 +242,7 @@ def exercise(host, state, *, pinned, self_host=False, registered=False):
         check.assertEqual(tomllib.loads(resolved.read_text())["tools"][tool]["version"], "1.0.0")
         calls = run(DISABLED=json.dumps(commands), CHRONO_TOOL_CHANNEL="preview")
         check.assertTrue(not resolved.exists() and not any(call[0] == "curl" for call in calls))
-        check_bindings(host, state, calls, set())
+        check_bindings(host, state, data_dir, calls, {})
         return
 
     state_dir = receipt.parent.parent
@@ -278,28 +294,36 @@ def exercise(host, state, *, pinned, self_host=False, registered=False):
     if pinned:
         base = host / ".config/mise/conf.d/chrono-harness.toml"
         selection = base.read_text()
-        for name, config in tomllib.loads(selection)["tools"].items():
-            if not name.startswith("http:chrono-"):
-                continue
-            binary = name.removeprefix("http:")
-            digest = hashlib.sha256(binary.encode()).hexdigest()
+        pins = {name.removeprefix("http:"): config for name, config in tomllib.loads(selection)["tools"].items()
+                if name.startswith("http:chrono-")}
+        for command, config in pins.items():
+            digest = hashlib.sha256(f"{command}@{config['version']}".encode()).hexdigest()
             selection = selection.replace(config["platforms"]["linux-x64"]["checksum"], "sha256:" + digest)
         base.write_text(selection)
         if registered:
-            commands = {name.removeprefix("http:") for name in tomllib.loads(selection)["tools"]
-                        if name.startswith("http:chrono-")}
+            pinned_versions = {command: config["version"] for command, config in pins.items()}
             calls = run(1, FAULT="cache")
             check.assertFalse((host / ".chrono-harness/bin").exists())
             check.assertFalse(any(call[:2] == ["mise", "which"] for call in calls))
             calls = run()
             check.assertTrue(not receipt.exists() and not any(call[0] == "curl" for call in calls))
             staged = {call[4] for call in calls if call[:2] == ["mise", "-C"] and call[3] == "which"}
-            check.assertEqual(staged, commands)
-            check_bindings(host, state, calls, commands)
+            check.assertEqual(staged, pins.keys())
+            check_bindings(host, state, data_dir, calls, pinned_versions)
+
+            calls = run(CHRONO_TOOL_CHANNEL="preview")
+            preview_versions = dict.fromkeys(pins, env["PREVIEW"])
+            check.assertEqual(versions(), {f"http:{name}": version for name, version in preview_versions.items()})
+            check_bindings(host, state, data_dir, calls, preview_versions)
+            calls = run()
+            check.assertTrue(not receipt.exists() and not any(call[0] == "curl" for call in calls))
+            check_bindings(host, state, data_dir, calls, pinned_versions)
+
             fallback = "chrono-judge-ci"
-            check.assertIn(fallback, commands)
+            check.assertIn(fallback, pinned_versions)
             calls = run(DISABLED=json.dumps([f"http:{fallback}"]))
-            check_bindings(host, state, calls, commands - {fallback})
+            del pinned_versions[fallback]
+            check_bindings(host, state, data_dir, calls, pinned_versions)
             return
         calls = run()
         check.assertTrue(not receipt.exists() and not any(c[0] == "curl" for c in calls))
@@ -360,8 +384,8 @@ def exercise(host, state, *, pinned, self_host=False, registered=False):
     check.assertEqual(set(versions().values()), {"2.4.1"})
     run(CHRONO_TOOL_CHANNEL="v2.4.1", TEST_MAC="1", SEED_DIGEST=seed[2])
     both = tomllib.loads(receipt.read_text())["chrono-test-git"]
-    check.assertEqual(both, ["2.4.1", "sha256:" + hashlib.sha256(b"chrono-test-git").hexdigest(),
-                    "sha256:" + hashlib.sha256(b"chrono-test-git-mac").hexdigest()])
+    check.assertEqual(both, ["2.4.1", "sha256:" + hashlib.sha256(b"chrono-test-git@2.4.1").hexdigest(),
+                    "sha256:" + hashlib.sha256(b"chrono-test-git@2.4.1-mac").hexdigest()])
     before = receipt.read_bytes()
     extra = receipt.with_name("..dangling")
     extra.symlink_to(state / "uncreated")

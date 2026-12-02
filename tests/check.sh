@@ -120,6 +120,15 @@ for program in .github/roadmap.cjs .chrono-harness/install-tools.sh; do
   digest=$(shasum -a 256 "$stage/strict/$program" | cut -d ' ' -f 1)
   grep -Fq "$digest" "$stage/strict/.chrono-harness/ci/host_adapters.rs"
 done
+printf 'defaults:\n  install_tools: false\n' > "$stage/copier-settings.yml"
+COPIER_SETTINGS_PATH="$stage/copier-settings.yml" copier copy --defaults --vcs-ref HEAD \
+  -d repository=sample/.github "$PWD" "$stage/settings-override"
+copier copy --defaults --vcs-ref HEAD -d repository=sample/.github -d install_tools=false "$PWD" "$stage/data-override"
+for host in settings-override data-override; do
+  for path in .chrono-harness/install-tools.sh .chrono-harness/ci/host_adapters.rs .config/mise/conf.d/chrono-harness.toml; do
+    cmp "$stage/default/$path" "$stage/$host/$path"
+  done
+done
 digest=$(
   sed -E 's|^(        uses: chrono-harness/chrono-harness-host-release@)[0-9a-f]{40}$|\1PINNED|' \
     "$stage/strict/.github/workflows/issue-roadmap.yml" |
