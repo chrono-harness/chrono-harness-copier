@@ -160,11 +160,12 @@ fn check_roadmap_locale() {
     let checks = include_str!("../tests/check_render.py");
     assert!(workflow.contains("{% if language == 'en' -%}\nenv:\n  CHRONO_ROADMAP_LANGUAGE: en\n{% endif -%}"));
     assert!(checks.contains("CHRONO_ROADMAP_LANGUAGE: en"));
-    // Compare the lookup consumed by Node with the verified selection for
-    // both supported answers. An absent variable uses the existing Chinese roadmap.
-    let table = format!("const english = ({{en: {}, 'zh-CN': {}}})[process.env.CHRONO_ROADMAP_LANGUAGE] ?? false",
-        roadmap_english(b"en"), roadmap_english(b"zh-CN"));
-    assert!(script.lines().any(|line| line == table));
+    // Bind Node's exact-match predicate to the accepted language codes.
+    let predicate = ["en", "zh-CN"].into_iter()
+        .filter(|code| roadmap_english(code.as_bytes()))
+        .map(|code| format!("process.env.CHRONO_ROADMAP_LANGUAGE === '{code}'"))
+        .collect::<Vec<_>>().join(" || ");
+    assert!(script.lines().any(|line| line == format!("const english = {predicate}")));
 }
 
 #[verifier::external]
