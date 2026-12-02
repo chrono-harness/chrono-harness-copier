@@ -123,6 +123,7 @@
     {"path": "tests/check.sh", "owner": "copier-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}},
     {"path": "tests/check_render.py", "owner": "copier-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}},
     {"path": "tests/check_update.py", "owner": "copier-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
+    {"path": "tests/fixtures/adoption-run.json", "owner": "copier-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
     {"path": "tests/fixtures/landed-dependency.json", "owner": "copier-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
     {"path": "tests/requirements.txt", "owner": "copier-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
     {"path": "tests/roadmap.test.cjs", "owner": "copier-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
