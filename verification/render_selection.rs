@@ -33,6 +33,22 @@ fn include_tool(from_features: bool, report_runner: bool, native_bootstrap: bool
     from_features || report_runner || native_bootstrap
 }
 
+enum CheckKind { Other, Registered, MissingFeatures }
+
+fn select_check(enabled: bool, full: bool, native: bool) -> (out: CheckKind)
+    ensures
+        (out is Registered) == (enabled && full && native),
+        (out is MissingFeatures) == (enabled && !full && native),
+{
+    if !enabled || !native {
+        CheckKind::Other
+    } else if full {
+        CheckKind::Registered
+    } else {
+        CheckKind::MissingFeatures
+    }
+}
+
 fn accepts_repository(pr: bool, supplied: bool, owner_and_name: bool) -> (out: bool)
     ensures out == ((!pr && !supplied) || owner_and_name),
 {
@@ -75,6 +91,13 @@ fn boundary_expectations() {
     assert(observed);
     let observed = include_tool(false, false, false);
     assert(!observed);
+    let full_native = select_check(true, true, true);
+    let partial_native = select_check(true, false, true);
+    let partial_custom = select_check(true, false, false);
+    let disabled_native = select_check(false, false, true);
+    assert(full_native is Registered && partial_native is MissingFeatures);
+    assert(!(partial_custom is Registered) && !(partial_custom is MissingFeatures));
+    assert(!(disabled_native is Registered) && !(disabled_native is MissingFeatures));
     let observed = accepts_repository(false, false, false);
     assert(observed);
     let observed = accepts_repository(true, false, false);
@@ -155,6 +178,17 @@ pub fn emit() {
     });
     table("include_tool", |[feature, report, native]| {
         include_tool(feature, report, native).to_string()
+    });
+    println!("{{%- set native_check_command = 'chrono-harness check' -%}}");
+    println!("{{%- macro full_features(features, tool_dependencies) -%}}");
+    println!("    {{%- if features | sort == tool_dependencies | list | sort -%}}1{{%- endif -%}}");
+    println!("{{%- endmacro -%}}");
+    table("check_kind", |[enabled, full, native]| {
+        format!("{:?}", match select_check(enabled, full, native) {
+            CheckKind::Other => "other",
+            CheckKind::Registered => "registered",
+            CheckKind::MissingFeatures => "missing_features",
+        })
     });
     table("repository", |[pr, supplied, valid]| accepts_repository(pr, supplied, valid).to_string());
     // Copier supplies the string and Jinja evaluates the lexical observation.

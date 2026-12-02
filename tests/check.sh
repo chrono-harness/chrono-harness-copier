@@ -49,6 +49,36 @@ compare_renders() {
 }
 copier copy --defaults --vcs-ref HEAD -d repository=sample/.github "$PWD" "$stage/default"
 grep -Fxq 'repository: sample/.github' "$stage/default/.chrono-harness/template-answers.yml"
+grep -Fxq 'run = ".chrono-harness/bin/chrono-harness check"' "$stage/default/.config/mise/conf.d/chrono-harness.toml"
+grep -Fq "'.chrono-harness/ci/bootstrap.sh'" "$stage/default/.github/workflows/harness-check.yml"
+
+# Replay the saved answers from an actual default host, changing only its features.
+answers=.chrono-harness/template-answers.yml
+saved_host="$stage/saved-native-check"
+mkdir -p "$saved_host/.chrono-harness"
+cp "$stage/default/$answers" "$saved_host/$answers"
+for features in '["test-git"]' '["instructions"]' '[]'; do
+  if copier copy --defaults --vcs-ref HEAD --answers-file "$answers" -d "features=$features" \
+      . "$saved_host" >"$stage/saved-native-check.log" 2>&1; then
+    echo "Accepted saved chrono-harness check with features=$features" >&2
+    exit 1
+  fi
+  if ! grep -Fq 'chrono-harness check 需要选中全部工具' "$stage/saved-native-check.log"; then
+    cat "$stage/saved-native-check.log" >&2
+    exit 1
+  fi
+  cmp "$stage/default/$answers" "$saved_host/$answers"
+  test ! -e "$saved_host/.github/workflows/harness-check.yml"
+done
+copier copy --defaults --overwrite --vcs-ref HEAD --answers-file "$answers" \
+  -d 'features=["test-git"]' -d 'check_command=python3 check.py' . "$saved_host"
+grep -Fxq 'run = "python3 check.py"' "$saved_host/.config/mise/conf.d/chrono-harness.toml"
+grep -Fq 'run: mise run harness-check' "$saved_host/.github/workflows/harness-check.yml"
+test ! -e "$saved_host/.chrono-harness/config.json"
+copier copy --defaults --overwrite --vcs-ref HEAD --answers-file "$answers" \
+  -d 'features=["instructions"]' . "$saved_host"
+grep -Fxq 'run = "python3 check.py"' "$saved_host/.config/mise/conf.d/chrono-harness.toml"
+
 empty_answers=(-d 'features=[]' -d repository=chrono-harness/chrono-harness-copier -d 'dependabot_updates=[]' -d github_templates=false -d manage_roadmap=false)
 copier copy --defaults --vcs-ref HEAD "${empty_answers[@]}" . "$stage/empty"
 copier copy --defaults --vcs-ref HEAD "${empty_answers[@]}" -d registered_check=true . "$stage/empty-data-override"

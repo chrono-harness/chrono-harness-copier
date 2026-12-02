@@ -137,14 +137,33 @@ expire_local_check_slots:
     {%- endif -%}
 generate_check:
   type: bool
-  default: "{{ features | sort == tool_dependencies | list | sort }}"
+  default: >-
+    {%- import 'render-selection.jinja' as policy -%}
+    {{ not not policy.full_features(features, tool_dependencies) }}
   help: 是否为业务检查生成本地命令和 GitHub Actions？已有检查入口的仓库可以保留自己的工作流。
 check_command:
   type: str
   when: "{{ generate_check }}"
-  default: "{{ 'chrono-harness check' if features | sort == tool_dependencies | list | sort else './check.sh' }}"
-  help: 仓库已有的业务检查命令
-  validator: "{% if not check_command.strip() %}请输入业务检查命令{% endif %}"
+  default: >-
+    {%- import 'render-selection.jinja' as policy -%}
+    {%- if policy.full_features(features, tool_dependencies) -%}
+    {{ policy.native_check_command }}
+    {%- elif generate_check and check_command is string and check_command.strip() == policy.native_check_command -%}
+    {# Copier discards an invalid saved answer. Prompt for a replacement, or validate the saved command again with --defaults. #}
+    {{- policy.native_check_command if _copier_conf.defaults else UNSET }}
+    {%- else -%}
+    ./check.sh
+    {%- endif -%}
+  help: 请输入仓库已有的业务检查命令。chrono-harness check 需要选中全部工具。也可关闭 generate_check。
+  validator: >-
+    {%- import 'render-selection.jinja' as policy -%}
+    {%- set full = not not policy.full_features(features, tool_dependencies) -%}
+    {%- set native = check_command.strip() == policy.native_check_command -%}
+    {%- if not check_command.strip() -%}
+    请输入业务检查命令
+    {%- elif policy.check_kind[generate_check, full, native] == 'missing_features' -%}
+    chrono-harness check 需要选中全部工具。请填写仓库已有的业务检查命令，或关闭 generate_check。
+    {%- endif -%}
 repository:
   type: str
   default: ""
