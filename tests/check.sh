@@ -91,6 +91,22 @@ for kind in copier binary; do
   cmp .github/release/publish.py "$stage/$kind/.github/release/publish.py"
   cmp .github/delivery_decisions.py "$stage/$kind/.github/delivery_decisions.py"
 done
+# The setup-owned retention policy is part of the combined host's first commit.
+copier copy --defaults --vcs-ref HEAD -d repository=sample/retained-release \
+  -d local_check_retention=true -d "release_plan=$source_plan" . "$stage/retained-release"
+(
+  cd "$stage/retained-release"
+  sh .chrono-harness/setup-check-retention.sh
+  python3 - <<'CHECK_REGISTRY'
+import json
+from pathlib import Path
+
+paths = {path.as_posix() for path in Path(".").rglob("*") if path.is_file() or path.is_symlink()}
+registered = {row["path"] for row in json.loads(Path(".chrono-harness/FILEMAP.json").read_text())["files"]}
+if paths != registered:
+    raise SystemExit(f"Unregistered: {sorted(paths - registered)}; absent: {sorted(registered - paths)}")
+CHECK_REGISTRY
+)
 # A host can keep roadmap automation while opting out of every locally installed tool.
 test ! -e "$stage/copier/.config/mise/conf.d/chrono-harness.toml"
 test -f "$stage/default/.chrono-harness/ci/host_adapters.rs"

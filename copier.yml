@@ -148,7 +148,7 @@ check_command:
 registered_check:
   type: bool
   when: false
-  default: "{{ generate_check and check_command == 'chrono-harness check' }}"
+  default: "{{ generate_check and features | sort == tool_dependencies | list | sort and check_command == 'chrono-harness check' }}"
 repository:
   type: str
   default: ""
