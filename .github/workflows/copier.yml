@@ -20,7 +20,6 @@ permissions:
   contents: read
 jobs:
   check:
-    name: Copier rendering
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     steps:

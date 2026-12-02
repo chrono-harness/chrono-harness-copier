@@ -1,25 +1,7 @@
 # chrono-ci: owned github-actions/v1
 name: "Copier file checks"
 on:
-  push:
-    branches: ["dev","main"]
-  pull_request:
-    branches: ["dev","main"]
-  workflow_dispatch:
-    inputs:
-      base:
-        description: Full base commit OID (omit only with initial)
-        required: false
-        type: string
-      candidate:
-        description: Full candidate commit OID
-        required: true
-        type: string
-      initial:
-        description: Explicit parentless initial inventory
-        required: true
-        default: false
-        type: boolean
+  workflow_call:
 permissions:
   contents: read
 jobs:
