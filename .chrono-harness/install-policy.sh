@@ -57,6 +57,16 @@ accept_checksum() {
         fail "SHA-256 mismatch for $3"
     fi
 }
+record_verified_executable() {
+    printf '%s\n' "$2" > "$work/$1.path"
+}
+select_executable() {
+    if [ -f "$work/$1.path" ]; then
+        IFS= read -r selected < "$work/$1.path"
+    else
+        selected=$(mise which "$1")
+    fi
+}
 publish_selection() {
     # $1 is the staged selection, $2 the mv destination, $3 the file to remove.
     # Installation, digest and path failures keep the previous file by exiting before this call.

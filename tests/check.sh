@@ -41,7 +41,8 @@ node --test tests/roadmap.test.cjs
 PYTHONDONTWRITEBYTECODE=1 python3 tests/test_landed_dependency.py
 PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" python tests/test_publish_pin.py
 PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" --with-requirements .github/requirements.txt python tests/test_release.py
-copier copy --defaults --vcs-ref HEAD -d repository=chrono-harness/chrono-harness-copier "$PWD" "$stage/default"
+copier copy --defaults --vcs-ref HEAD -d repository=sample/.github "$PWD" "$stage/default"
+grep -Fxq 'repository: sample/.github' "$stage/default/.chrono-harness/template-answers.yml"
 copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d repository=chrono-harness/chrono-harness-copier -d 'dependabot_updates=[]' -d github_templates=false -d manage_roadmap=false . "$stage/empty"
 # Exercise the native update list in existing render cases.
 updates='[{"package-ecosystem":"cargo","directories":["/crates/a","/crates/b"],"schedule":{"interval":"daily"},"groups":{"rust":{"patterns":["*"]}}},{"package-ecosystem":"github-actions","directory":"/","schedule":{"interval":"weekly"},"target-branch":"release"}]'
@@ -50,7 +51,7 @@ copier copy --defaults --vcs-ref HEAD \
   -d "dependabot_updates=$updates" -d check_landed_dependencies=true -d 'project_guide=业务源码位于 src/。' -d generate_check=true -d 'check_command=python3 check.py' . "$stage/selected"
 cmp .github/workflows/dependabot-auto-merge.yml "$stage/selected/.github/workflows/dependabot-auto-merge.yml"
 copier copy --defaults --vcs-ref HEAD \
-  -d 'features=["instructions","ci","pr"]' -d repository=sample/.github \
+  -d 'features=["instructions","ci","pr"]' -d repository=sample/component-ci \
   -d generate_check=true -d 'check_component_actions=["chrono-instructions","chrono-ci"]' \
   -d 'check_command=chrono-instructions rules --host-root .' . "$stage/component-ci"
 copier copy --defaults --vcs-ref HEAD \
@@ -179,7 +180,7 @@ uv run --no-project --python ">=3.11" --with-requirements "$copier_requirements"
 copier copy --defaults --vcs-ref HEAD \
   -d 'features=["test-git"]' -d tool_install_channels=stable \
   -d 'tool_versions={"chrono-test-git":"v1.2.3","chrono-test-git-profile":"preview"}' . "$stage/install-channels"
-uv run --no-project --python ">=3.11" python tests/test_install.py "$stage/install-channels" "$stage/test-git"
+uv run --no-project --python ">=3.11" python tests/test_install.py "$stage/install-channels" "$stage/test-git" "$stage/default"
 
 # Exercise the Copier validation path and retain the first reported error.
 reject_render() {
@@ -195,6 +196,7 @@ reject_render() {
   fi
 }
 reject_render '请输入 owner/name' -d 'features=["pr"]' -d repository=bad -d tool_install_channels=bad
+reject_render '请输入 owner/name' -d repository=sample/.github-extra
 reject_render '需要 pinned、stable、preview 或精确 v 版本标签' -d 'features=[]' -d tool_install_channels=bad -d 'tool_versions=[]'
 reject_render '需要工具命令名到精确标签的对象' -d 'features=[]' -d 'tool_versions=[]'
 reject_render '需要已选组织工具名和 stable、preview 或精确 v 版本标签' -d 'features=[]' -d 'tool_versions={"chrono-test-git-profile":"preview"}'
