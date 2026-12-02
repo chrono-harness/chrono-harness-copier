@@ -17,3 +17,5 @@
 ## 本仓验证
 
 模板选项在 `copier.yml`，生成宿主的文件在 `scaffold/`，模板自身的检查在 `tests/`。从仓库根目录运行 `./tests/check.sh` 验证生成结果、路线图和发布流程。
+
+逐文件依赖、检查和成本见 [FILEMAP.json](FILEMAP.json)。安装选择、渲染及发布的输入与责任见[模板实现说明](../docs/template-implementation.md)。

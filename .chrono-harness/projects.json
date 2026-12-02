@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "status": "active",
+  "owners": [
+    "host",
+    "installer",
+    "host-installation",
+    "copier-template",
+    "copier-tests"
+  ],
+  "projects": [
+    {
+      "id": "copier-template",
+      "kind": "production",
+      "language": "jinja",
+      "root": "scaffold",
+      "test_project": "copier-tests",
+      "actions": {
+        "render": {
+          "operation": "render.copier",
+          "tool": "mise",
+          "argv": [
+            "exec",
+            "--",
+            "uv",
+            "run",
+            "--no-project",
+            "--with-requirements",
+            "tests/requirements.txt",
+            "--",
+            "copier",
+            "copy",
+            "--defaults",
+            "--vcs-ref",
+            "HEAD",
+            ".",
+            "{operation_state}/host"
+          ]
+        }
+      }
+    },
+    {
+      "id": "copier-tests",
+      "kind": "test",
+      "language": "bash",
+      "root": "tests",
+      "tests_for": "copier-template",
+      "actions": {
+        "execute": {
+          "operation": "test.copier",
+          "tool": "mise",
+          "argv": [
+            "exec",
+            "--",
+            "bash",
+            "tests/check.sh"
+          ]
+        }
+      }
+    }
+  ],
+  "scripts": [
+    {
+      "id": "installer",
+      "language": "sh",
+      "path": ".chrono-harness/install-tools.sh",
+      "test_script": "host-installation",
+      "actions": {
+        "install": {
+          "operation": "install.host",
+          "tool": "mise",
+          "argv": [
+            "run",
+            "harness-setup"
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-installation",
+      "language": "sh",
+      "path": ".chrono-harness/check-installation.sh",
+      "tests_for": "installer",
+      "actions": {
+        "execute": {
+          "operation": "verify.host-installation",
+          "tool": "sh",
+          "argv": [
+            ".chrono-harness/check-installation.sh"
+          ]
+        }
+      }
+    }
+  ]
+}

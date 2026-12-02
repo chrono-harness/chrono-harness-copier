@@ -116,3 +116,24 @@ while read -r command expected; do
 done < "$work/checksums"
 validate_target
 publish_selection "$manifest" "$resolved" "$resolved"
+
+# The check binds its executable identity and invokes sibling tools in a clean environment.
+bin=.chrono-harness/bin
+if [ -L "$bin" ]; then
+    echo "Cannot bind installed tools through symbolic link $bin" >&2
+    exit 1
+fi
+mkdir -p "$bin"
+programs=$(jq -er '.tools[].program | select(startswith(".chrono-harness/bin/"))' .chrono-harness/config.json)
+while IFS= read -r program; do
+    name=${program#"$bin"/}
+    case "$name" in */*|""|.|..) echo "Invalid registered executable: $program" >&2; exit 1 ;; esac
+    if [ -e "$program" ] && [ ! -L "$program" ]; then
+        echo "Cannot bind the installed tool over $program" >&2
+        exit 1
+    fi
+    selected=$(mise which "$name")
+    ln -sfn "$selected" "$program"
+done <<EOF
+$programs
+EOF

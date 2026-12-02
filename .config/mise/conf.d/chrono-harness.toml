@@ -201,3 +201,7 @@ trap 'rm -f "$snapshot"' EXIT
 chrono-instructions publish-rules > "$snapshot"
 mv -f "$snapshot" .chrono-harness/published-rules.json
 """
+
+[tasks.harness-check]
+description = "Run registered checks for changed files"
+run = ".chrono-harness/bin/chrono-harness check"
