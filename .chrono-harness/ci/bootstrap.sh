@@ -14,6 +14,9 @@ chmod 700 "$stage/mise"
 export PATH="$stage:$PATH"
 mise trust
 sh .chrono-harness/install-tools.sh
-paths=$(mise bin-paths --json)
 printf '%s\n' "$stage" >> "$GITHUB_PATH"
-printf '%s\n' "$paths" | jq -er '.[]' >> "$GITHUB_PATH"
+mise bin-paths >> "$GITHUB_PATH"
+if ! command -v uv >/dev/null 2>&1; then
+    pipx install uv
+    pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"
+fi
