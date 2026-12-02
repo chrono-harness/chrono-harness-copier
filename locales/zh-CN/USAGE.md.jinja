@@ -1,9 +1,9 @@
 {%- import 'render-tools.jinja' as render with context -%}
-# {{ repository ~ ' 工具入口' if repository else '本仓工具入口' }}
+# {{ repository ~ ' 工具入口' if repository and not portable_guides else '本仓工具入口' }}
 
 组件的用途、开发仓库和示例见 [Chrono Harness 用户与开发者入口](https://github.com/chrono-harness/chrono-harness-main)。
 
-开发分支为 `{{ dev_branch }}`，正式分支为 `main`。{% if features %}本仓选装 {% for feature in features %}`{{ feature }}`{% if not loop.last %}、{% endif %}{% endfor %}。{% endif %}
+{% if portable_guides %}首次设置时从 origin 绑定仓库和默认分支。{% else %}开发分支为 `{{ dev_branch }}`，正式分支为 `main`。{% endif %}{% if features %}本仓选装 {% for feature in features %}`{{ feature }}`{% if not loop.last %}、{% endif %}{% endfor %}。{% endif %}
 {% if github_templates or 'pr' in features %}
 [组织协作规范](https://github.com/chrono-harness/chrono-harness-instructions/blob/dev/docs/contributing.md)
 {% endif %}
@@ -46,4 +46,8 @@
 添加项目文件时，在 `.chrono-harness/FILEMAP.json` 登记文件、负责方和测试依赖，在 `.chrono-harness/projects.json` 声明实际命令。未登记的新文件会让检查失败，并在结果中给出路径。
 {% endif %}
 
-要切换为英文，在干净的 Git 工作区运行 `uvx --from copier==9.19.1 copier update --defaults --vcs-ref :current: --answers-file .chrono-harness/template-answers.yml -d language=en`。将生成文件和答案一起提交。
+要切换项目语言，在干净的工作区运行以下命令选择英文或简体中文。将生成文件和答案一起提交。
+
+```sh
+uvx --from copier==9.19.1 copier update --vcs-ref :current: --answers-file .chrono-harness/template-answers.yml --skip-answered --ask language
+```

@@ -54,6 +54,11 @@ tool_dependencies:
     test-git: [chrono-test-git, chrono-test-git-profile]
     worktree: [chrono-worktree]
     verus: [rust, verus]
+# A GitHub template binds repository and branch during its first setup.
+portable_guides:
+  type: bool
+  ask: false
+  default: false
 language:
   type: str
   help: Project language / 项目语言

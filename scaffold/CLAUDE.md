@@ -1,11 +1,11 @@
 {% if language == 'en' -%}
-# {{ repository ~ ' project guide' if repository else 'Project guide' }}
+# {{ repository ~ ' project guide' if repository and not portable_guides else 'Project guide' }}
 
 See the [Chrono Harness project index](https://github.com/chrono-harness/chrono-harness-main) for component documentation, repositories and examples.
 
 See the [usage guide](.chrono-harness/USAGE.md) for branches, installation and tool commands.
 {% else -%}
-# {{ repository ~ ' 工作说明' if repository else '本仓工作说明' }}
+# {{ repository ~ ' 工作说明' if repository and not portable_guides else '本仓工作说明' }}
 
 组件的用途、开发仓库和示例见 [Chrono Harness 用户与开发者入口](https://github.com/chrono-harness/chrono-harness-main)。
 

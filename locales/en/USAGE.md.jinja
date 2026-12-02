@@ -1,9 +1,9 @@
 {%- import 'render-tools.jinja' as render with context -%}
-# {{ repository ~ ' tool guide' if repository else 'Project tool guide' }}
+# {{ repository ~ ' tool guide' if repository and not portable_guides else 'Project tool guide' }}
 
 Find components, repositories and examples in the [Chrono Harness project index](https://github.com/chrono-harness/chrono-harness-main).
 
-Develop on `{{ dev_branch }}` and publish stable releases from `main`.{% if features %} Selected components: {% for feature in features %}`{{ feature }}`{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}
+{% if portable_guides %}Setup binds the repository and default branch from origin.{% else %}Develop on `{{ dev_branch }}` and publish stable releases from `main`.{% endif %}{% if features %} Selected components: {% for feature in features %}`{{ feature }}`{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}
 {% if github_templates or 'pr' in features %}
 [Contribution guidelines](https://github.com/chrono-harness/chrono-harness-instructions/blob/dev/docs/contributing.md)
 {% endif %}
@@ -45,4 +45,8 @@ After setup, commit the synchronized guides and host files. Run `mise run harnes
 Register project files, owners and test dependencies in `.chrono-harness/FILEMAP.json` and executable commands in `.chrono-harness/projects.json`. The check reports the path of each unregistered new file.
 {% endif %}
 
-To switch to Simplified Chinese, run `uvx --from copier==9.19.1 copier update --defaults --vcs-ref :current: --answers-file .chrono-harness/template-answers.yml -d language=zh-CN` in a clean checkout. Commit the generated files and answers together.
+To change language in a clean checkout, run the command below and select English or Simplified Chinese. Commit the generated files and answers together.
+
+```sh
+uvx --from copier==9.19.1 copier update --vcs-ref :current: --answers-file .chrono-harness/template-answers.yml --skip-answered --ask language
+```
