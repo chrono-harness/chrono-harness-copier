@@ -18,7 +18,7 @@
     {"path": ".chrono-harness/pr.json", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/projects.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/published-rules.json", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
-    {"path": ".chrono-harness/release.json", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
+    {"path": ".chrono-harness/release.json", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}, {"kind": "test-execution", "to": "test:release-tests"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/rules.json", "owner": "host", "surface": "instruction-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/template-answers.yml", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/workflow.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
@@ -31,12 +31,12 @@
     {"path": ".github/ISSUE_TEMPLATE/question.yml", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [], "verification": {"role": "data", "roots": []}},
     {"path": ".github/PULL_REQUEST_TEMPLATE.md", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [], "verification": {"role": "data", "roots": []}},
     {"path": ".github/checkout_landed.py", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
-    {"path": ".github/delivery_decisions.py", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "symlink": "../scaffold/.github/{% if check_landed_dependencies or release_plan %}delivery_decisions.py{% endif %}"},
+    {"path": ".github/delivery_decisions.py", "owner": "copier-release", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}, {"kind": "test-execution", "to": "test:release-tests"}], "symlink": "../scaffold/.github/{% if check_landed_dependencies or release_plan %}delivery_decisions.py{% endif %}"},
     {"path": ".github/dependabot.yml", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [], "verification": {"role": "data", "roots": []}},
     {"path": ".github/landed_dependency.py", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "symlink": "../scaffold/.github/{% if check_landed_dependencies or release_plan.get(\"kind\") == \"copier\" and release_plan.check.get(\"dependency_landings\") %}landed_dependency.py{% endif %}"},
     {"path": ".github/recover_landing.py", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
-    {"path": ".github/release", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "symlink": "../scaffold/.github/{% if release_plan %}release{% endif %}"},
-    {"path": ".github/requirements.txt", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
+    {"path": ".github/release", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}, {"kind": "test-execution", "to": "test:release-tests"}], "symlink": "../scaffold/.github/{% if release_plan %}release{% endif %}"},
+    {"path": ".github/requirements.txt", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}, {"kind": "test-execution", "to": "test:release-tests"}], "verification": {"role": "data", "roots": []}},
     {"path": ".github/roadmap.cjs", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}]},
     {"path": ".github/workflows/base-tools.yml", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": []},
     {"path": ".github/workflows/copier.yml", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
@@ -96,9 +96,9 @@
     {"path": "scaffold/.github/{% if github_templates %}ISSUE_TEMPLATE{% endif %}/question.yml.jinja", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
     {"path": "scaffold/.github/{% if github_templates %}PULL_REQUEST_TEMPLATE.md{% endif %}.jinja", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
     {"path": "scaffold/.github/{% if manage_roadmap %}roadmap.cjs{% endif %}", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
-    {"path": "scaffold/.github/{% if release_plan %}release{% endif %}/plan.py", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
-    {"path": "scaffold/.github/{% if release_plan %}release{% endif %}/publish.py", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
-    {"path": "scaffold/.github/{% if release_plan %}release{% endif %}/publish_pin.py", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
+    {"path": "scaffold/.github/{% if release_plan %}release{% endif %}/plan.py", "owner": "copier-release", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}, {"kind": "test-execution", "to": "test:release-tests"}]},
+    {"path": "scaffold/.github/{% if release_plan %}release{% endif %}/publish.py", "owner": "copier-release", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}, {"kind": "test-execution", "to": "test:release-tests"}]},
+    {"path": "scaffold/.github/{% if release_plan %}release{% endif %}/publish_pin.py", "owner": "copier-release", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}, {"kind": "test-execution", "to": "test:release-tests"}]},
     {"path": "scaffold/.github/{% if release_plan %}release{% endif %}/setup-component.yml", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
     {"path": "scaffold/.github/{% if release_plan.get(\"kind\") == \"copier\" %}requirements.txt{% endif %}.jinja", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
     {"path": "scaffold/AGENTS.md", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "symlink": "CLAUDE.md"},
@@ -117,7 +117,7 @@
     {"path": "tests/test_install.py", "owner": "copier-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
     {"path": "tests/test_landed_dependency.py", "owner": "copier-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
     {"path": "tests/test_publish_pin.py", "owner": "copier-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
-    {"path": "tests/test_release.py", "owner": "copier-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
+    {"path": "tests/test_release.py", "owner": "release-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}, {"kind": "test-execution", "to": "test:release-tests"}]},
     {"path": "tool-catalog.jinja", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
     {"path": "verification/delivery.rs", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
     {"path": "verification/install_selection.rs", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
@@ -125,7 +125,18 @@
     {"path": "verification/render_selection.rs", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]},
     {"path": "verification/template_admission.rs", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]}
   ],
-  "project_edges": [],
+  "project_edges": [
+    {
+      "from": "project:copier-release",
+      "kind": "test-execution",
+      "to": "test:copier-tests"
+    },
+    {
+      "from": "project:copier-release",
+      "kind": "test-execution",
+      "to": "test:release-tests"
+    }
+  ],
   "execution_plans": {
     "test:host-installation": {
       "operations": [
@@ -139,6 +150,13 @@
         "test.copier"
       ],
       "timeout_seconds": 600,
+      "output_limit_bytes": 2097152
+    },
+    "test:release-tests": {
+      "operations": [
+        "test.release-boundaries"
+      ],
+      "timeout_seconds": 120,
       "output_limit_bytes": 2097152
     }
   },
@@ -158,6 +176,10 @@
     },
     {
       "test": "copier-tests",
+      "cost": "unmeasured"
+    },
+    {
+      "test": "release-tests",
       "cost": "unmeasured"
     }
   ]

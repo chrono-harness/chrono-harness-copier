@@ -38,7 +38,8 @@
       },
       "copier": {
         "tests": [
-          "test:copier-tests"
+          "test:copier-tests",
+          "test:release-tests"
         ],
         "report_path": ".chrono-harness/state/copier/check.json"
       }
