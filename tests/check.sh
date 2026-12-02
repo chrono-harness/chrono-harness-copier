@@ -93,7 +93,7 @@ for kind in copier binary; do
 done
 # A host can keep roadmap automation while opting out of every locally installed tool.
 test ! -e "$stage/copier/.config/mise/conf.d/chrono-harness.toml"
-test ! -e "$stage/default/.chrono-harness/ci/host_adapters.rs"
+test -f "$stage/default/.chrono-harness/ci/host_adapters.rs"
 copier copy --defaults --vcs-ref HEAD \
   -d repository=sample/strict-example \
   -d 'strict_host_adapters={"binary":"chrono-example","verus_macro_crate":"chrono_example","ci_tools":["chrono-harness","verus"]}' \

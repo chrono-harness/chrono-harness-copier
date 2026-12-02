@@ -37,7 +37,7 @@
         "argv": [
           "check-inputs",
           "--config",
-          ".chrono-harness/ci/units.json",
+          ".chrono-harness/ci/github.json",
           "--event-env",
           "GITHUB_EVENT_NAME",
           "--payload-env",
@@ -215,6 +215,12 @@
       "path": ".chrono-harness/state/preparation/",
       "owner": "host",
       "kind": "check-result",
+      "tracked": false
+    },
+    {
+      "path": ".chrono-harness/bin/",
+      "owner": "host",
+      "kind": "installed-tools",
       "tracked": false
     }
   ]

@@ -37,3 +37,11 @@
 {% if 'pr' in features %}
 用 `mise exec -- chrono-pr pr-reminders` 查看本地提醒，再运行 `mise exec -- chrono-pr pr-status --pr NUMBER --head-sha SHA` 查询 GitHub。
 {% endif %}
+
+{% if registered_check %}
+## 按变更运行检查
+
+首次设置后提交同步的指南和宿主文件。以开发分支为基线，在有提交的工作分支上运行 `mise run harness-check`。安装脚本、选版配置和对应证明的变更会选择 `test:host-installation`。结果和操作回执在 `.chrono-harness/state/`。
+
+添加项目文件时，在 `.chrono-harness/FILEMAP.json` 登记文件、负责方和测试依赖，在 `.chrono-harness/projects.json` 声明实际命令。未登记的新文件会让检查失败，并在结果中给出路径。
+{% endif %}
