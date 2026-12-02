@@ -112,6 +112,9 @@ mise -C "$work" install
 while read -r command expected; do
     executable=$(mise -C "$work" which "$command")
     verify "$executable" "${expected#sha256:}"
+{% if render.registered_check -%}
+    record_verified_executable "$command" "$executable"
+{% endif -%}
 done < "$work/checksums"
 validate_target
 if [ -s "$data" ]; then
@@ -121,7 +124,7 @@ fi
 publish_selection "$data" "$selection/" "$resolved"
 rm -f "$legacy"
 {% endif -%}
-{% if registered_check %}
+{% if render.registered_check %}
 # The check binds its executable identity and invokes sibling tools in a clean environment.
 bin=.chrono-harness/bin
 if [ -L "$bin" ]; then
@@ -137,7 +140,7 @@ while IFS= read -r program; do
         echo "Cannot bind the installed tool over $program" >&2
         exit 1
     fi
-    selected=$(mise which "$name")
+    select_executable "$name"
     ln -sfn "$selected" "$program"
 done <<EOF
 $programs

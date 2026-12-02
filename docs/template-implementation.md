@@ -15,7 +15,7 @@
 | `verification/render_selection.rs` | Copier。 `program`，证明根 `verification/install_target.rs`。输入是工具在显式组件依赖中的成员关系、保留开关、检查入口选择、仓库名及版本观察 | 同次 `tests/check.sh` 验证整根、独立边界预期并编译生成 `render-selection.jinja` | 每次检查生成一次 |
 | `verification/template_admission.rs` | Copier。 `program`，证明根 `verification/install_target.rs`，操作 `./tests/check.sh`。输入为保留秒数、报告数组与路径、严格适配器和 PR 观察 | 同次整根检查验证独立预期，生成供 Copier 渲染与 GitHub Actions 准入读取的表和表达式 | 每次检查生成一次 |
 | `render-selection.jinja` | 同一证明编译程序以 `--render-selection` 枚举布尔输入，按原结果生成数据 | `copier.yml`、`render-tools.jinja` 实际读取。检查逐字对照，源码发行包含该文件 | 渲染无需额外可执行文件 |
-| `render-tools.jinja` | Copier 渲染适配器。读取 `copier.yml` 的组件依赖、宿主回答及生成数据 | `tool-catalog.jinja` 读取工具并集。生成路径、mise 任务、安装脚本、版本 validator 读取同一决定 | 未知 |
+| `render-tools.jinja` | Copier 渲染适配器。读取 `copier.yml` 的组件依赖、宿主回答及生成数据 | `tool-catalog.jinja` 读取工具并集。生成路径、mise 任务、安装脚本、版本 validator 读取同一决定；从 generate_check、features、check_command 推导登记式检查选择 | 未知 |
 | `copier.yml` | Copier 选项、依赖和问题次序。仓库名、仓默认通道与逐工具覆盖校验读取已证明结果 | Copier 9.19.1 的 `copy`、`update`，example 的 `Template adoption / copier` 验收实际采用 | 未知 |
 | `scaffold/.github/workflows/…dependabot-auto-merge.yml…jinja`、`.github/workflows/dependabot-auto-merge.yml` | Copier。输入为更新列表、部署选项和目标分支。工作流消费 GitHub PR 观察与已证明的表达式 | 本仓及启用该选项的宿主。检查核对不部署、默认分支、明确分支和本仓投影的字节 | PR 入选时一次现有合并请求 |
 | `tool-catalog.jinja` | Copier。读选中工具与各工具固定配方 | 实际渲染的 mise 配方、安装器和严格宿主适配器 | 未知 |
@@ -58,7 +58,7 @@ Shell 的路径观察、调用结果、首错和错误后恢复。
 | `scaffold/.github/…/setup-component.yml` | Copier。模板固定组件名，发行分支提供平台配方 | 下游读取固定配方并校验后使用二进制。可要求将已验证的命令加入后续步骤的 PATH | 每个已登记工具一次平台资产下载 |
 | `tests/fixtures/landed-dependency.json` | Copier。固定 #108 的 GitHub CodeQL、关联 PR 与合并原记录投影 | `tests/test_landed_dependency.py` 与 `tests/test_release.py` 模拟 API 边界 | 一个小型 JSON fixture |
 
-| `copier.yml` 和 `scaffold/.chrono-harness/` 中按 registered_check 生成的 JSON | Copier。输入为宿主的工具选择、检查命令、平台和分支 | runner 读取 config、检查配置和工作树配置。registration、FILEMAP、projects、CI 和 workflow 登记共同向本地与 PR 提供实际检查 | 每次新项目渲染一次，运行按变更选择 |
+| `copier.yml` 和 `scaffold/.chrono-harness/` 中按 render-tools.jinja 的 registered_check 决定生成的 JSON | Copier。输入为宿主的工具选择、检查命令、平台和分支 | runner 读取 config、检查配置和工作树配置。registration、FILEMAP、projects、CI 和 workflow 登记共同向本地与 PR 提供实际检查 | 每次新项目渲染一次，运行按变更选择 |
 | `scaffold/.chrono-harness/` 下生成的 check-installation.sh、ci/bootstrap.sh、ci/host_adapters.rs 及生成的 harness-check.yml | Copier 与已固定的 chrono-ci。输入是工具安装、当前宿主和登记的输入事件 | CI 启动器安装并绑定命令，校验脚本检查规则、PR 配置及原生工作流，Verus 操作使用宿主的编译输入 | 每次选中安装检查时发生，耗时随平台变化 |
 
 外部观察由 POSIX `test -L/-e/-f`、GitHub JSON、正则匹配、POSIX 路径和文件元数据提供。

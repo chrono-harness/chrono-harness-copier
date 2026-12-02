@@ -33,6 +33,20 @@
     (true, true, false): true,
     (true, true, true): true,
 } -%}
+{%- set native_check_command = 'chrono-harness check' -%}
+{%- macro full_features(features, tool_dependencies) -%}
+    {%- if features | sort == tool_dependencies | list | sort -%}1{%- endif -%}
+{%- endmacro -%}
+{%- set check_kind = {
+    (false, false, false): "other",
+    (false, false, true): "other",
+    (false, true, false): "other",
+    (false, true, true): "other",
+    (true, false, false): "other",
+    (true, false, true): "missing_features",
+    (true, true, false): "other",
+    (true, true, true): "registered",
+} -%}
 {%- set repository = {
     (false, false, false): true,
     (false, false, true): true,
@@ -43,6 +57,7 @@
     (true, true, false): false,
     (true, true, true): true,
 } -%}
+{%- set repository_pattern = '^[A-Za-z0-9][A-Za-z0-9_.-]*/(?:[.]github|[A-Za-z0-9][A-Za-z0-9_.-]*)\\Z' -%}
 {%- set channel = {
     (false, false, false, false): false,
     (false, false, false, true): true,

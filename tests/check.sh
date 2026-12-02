@@ -41,13 +41,75 @@ node --test tests/roadmap.test.cjs
 PYTHONDONTWRITEBYTECODE=1 python3 tests/test_landed_dependency.py
 PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" python tests/test_publish_pin.py
 PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" --with-requirements .github/requirements.txt python tests/test_release.py
-copier copy --defaults --vcs-ref HEAD -d repository=chrono-harness/chrono-harness-copier "$PWD" "$stage/default"
-copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d repository=chrono-harness/chrono-harness-copier -d 'dependabot_updates=[]' -d github_templates=false -d manage_roadmap=false . "$stage/empty"
+# Copier creates a fresh temporary commit on each render of a dirty template.
+compare_renders() {
+  diff -r -x template-answers.yml "$1" "$2"
+  diff -u <(sed '/^_commit: /d' "$1/.chrono-harness/template-answers.yml") \
+    <(sed '/^_commit: /d' "$2/.chrono-harness/template-answers.yml")
+}
+copier copy --defaults --vcs-ref HEAD -d repository=sample/.github "$PWD" "$stage/default"
+grep -Fxq 'repository: sample/.github' "$stage/default/.chrono-harness/template-answers.yml"
+grep -Fxq 'run = ".chrono-harness/bin/chrono-harness check"' "$stage/default/.config/mise/conf.d/chrono-harness.toml"
+grep -Fq "'.chrono-harness/ci/bootstrap.sh'" "$stage/default/.github/workflows/harness-check.yml"
+
+# Replay the saved answers from an actual default host, changing only its features.
+answers=.chrono-harness/template-answers.yml
+saved_host="$stage/saved-native-check"
+mkdir -p "$saved_host/.chrono-harness"
+cp "$stage/default/$answers" "$saved_host/$answers"
+for features in '["test-git"]' '["instructions"]' '[]'; do
+  if copier copy --defaults --vcs-ref HEAD --answers-file "$answers" -d "features=$features" \
+      . "$saved_host" >"$stage/saved-native-check.log" 2>&1; then
+    echo "Accepted saved chrono-harness check with features=$features" >&2
+    exit 1
+  fi
+  if ! grep -Fq 'chrono-harness check 需要选中全部工具' "$stage/saved-native-check.log"; then
+    cat "$stage/saved-native-check.log" >&2
+    exit 1
+  fi
+  cmp "$stage/default/$answers" "$saved_host/$answers"
+  test ! -e "$saved_host/.github/workflows/harness-check.yml"
+done
+copier copy --defaults --overwrite --vcs-ref HEAD --answers-file "$answers" \
+  -d 'features=["test-git"]' -d 'check_command=python3 check.py' . "$saved_host"
+grep -Fxq 'run = "python3 check.py"' "$saved_host/.config/mise/conf.d/chrono-harness.toml"
+grep -Fq 'run: mise run harness-check' "$saved_host/.github/workflows/harness-check.yml"
+test ! -e "$saved_host/.chrono-harness/config.json"
+copier copy --defaults --overwrite --vcs-ref HEAD --answers-file "$answers" \
+  -d 'features=["instructions"]' . "$saved_host"
+grep -Fxq 'run = "python3 check.py"' "$saved_host/.config/mise/conf.d/chrono-harness.toml"
+
+empty_answers=(-d 'features=[]' -d repository=chrono-harness/chrono-harness-copier -d 'dependabot_updates=[]' -d github_templates=false -d manage_roadmap=false)
+copier copy --defaults --vcs-ref HEAD "${empty_answers[@]}" . "$stage/empty"
+copier copy --defaults --vcs-ref HEAD "${empty_answers[@]}" -d registered_check=true . "$stage/empty-data-override"
+printf 'defaults:\n  registered_check: true\n' > "$stage/registered-settings.yml"
+COPIER_SETTINGS_PATH="$stage/registered-settings.yml" copier copy --defaults --vcs-ref HEAD \
+  "${empty_answers[@]}" . "$stage/empty-settings-override"
+for host in empty-data-override empty-settings-override; do
+  compare_renders "$stage/empty" "$stage/$host"
+done
+copier copy --defaults --vcs-ref HEAD "${empty_answers[@]}" -d registered_check=true \
+  -d generate_check=true -d 'check_command=python3 check.py' . "$stage/empty-custom-check"
+test -f "$stage/empty-custom-check/.chrono-harness/install-tools.sh"
+test ! -e "$stage/empty-custom-check/.chrono-harness/FILEMAP.json"
+test ! -e "$stage/empty-custom-check/.chrono-harness/ci"
+grep -Fq 'run = "python3 check.py"' "$stage/empty-custom-check/.config/mise/conf.d/chrono-harness.toml"
+grep -Fq 'run: mise run harness-check' "$stage/empty-custom-check/.github/workflows/harness-check.yml"
+copier copy --defaults --vcs-ref HEAD -d repository=sample/.github -d registered_check=true \
+  -d generate_check=false . "$stage/no-check"
+test ! -e "$stage/no-check/.github/workflows/harness-check.yml"
+test ! -e "$stage/no-check/.chrono-harness/FILEMAP.json"
+test ! -e "$stage/no-check/.chrono-harness/ci"
+test -f "$stage/no-check/.chrono-harness/install-tools.sh"
+if grep -Fq '[tasks.harness-check]' "$stage/no-check/.config/mise/conf.d/chrono-harness.toml"; then
+  echo 'Generated a check task for generate_check=false' >&2
+  exit 1
+fi
 # Exercise the native update list in existing render cases.
 updates='[{"package-ecosystem":"cargo","directories":["/crates/a","/crates/b"],"schedule":{"interval":"daily"},"groups":{"rust":{"patterns":["*"]}}},{"package-ecosystem":"github-actions","directory":"/","schedule":{"interval":"weekly"},"target-branch":"release"}]'
 copier copy --defaults --vcs-ref HEAD \
   -d 'features=["pr"]' -d repository=chrono-harness/chrono-harness-copier \
-  -d "dependabot_updates=$updates" -d check_landed_dependencies=true -d 'project_guide=业务源码位于 src/。' -d generate_check=true -d 'check_command=python3 check.py' . "$stage/selected"
+  -d "dependabot_updates=$updates" -d check_landed_dependencies=true -d 'project_guide=业务源码位于 src/。' -d generate_check=true -d registered_check=true -d 'check_command=python3 check.py' . "$stage/selected"
 cmp .github/workflows/dependabot-auto-merge.yml "$stage/selected/.github/workflows/dependabot-auto-merge.yml"
 copier copy --defaults --vcs-ref HEAD \
   -d 'features=["instructions","ci","pr"]' -d repository=sample/component-ci \
@@ -109,6 +171,7 @@ CHECK_REGISTRY
 )
 # A host can keep roadmap automation while opting out of every locally installed tool.
 test ! -e "$stage/copier/.config/mise/conf.d/chrono-harness.toml"
+test ! -e "$stage/empty/.chrono-harness/install-tools.sh"
 test -f "$stage/default/.chrono-harness/ci/host_adapters.rs"
 copier copy --defaults --vcs-ref HEAD \
   -d repository=sample/strict-example \
@@ -117,6 +180,13 @@ copier copy --defaults --vcs-ref HEAD \
 for program in .github/roadmap.cjs .chrono-harness/install-tools.sh; do
   digest=$(shasum -a 256 "$stage/strict/$program" | cut -d ' ' -f 1)
   grep -Fq "$digest" "$stage/strict/.chrono-harness/ci/host_adapters.rs"
+done
+printf 'defaults:\n  install_tools: false\n  registered_check: false\n' > "$stage/copier-settings.yml"
+COPIER_SETTINGS_PATH="$stage/copier-settings.yml" copier copy --defaults --vcs-ref HEAD \
+  -d repository=sample/.github "$PWD" "$stage/settings-override"
+copier copy --defaults --vcs-ref HEAD -d repository=sample/.github -d install_tools=false -d registered_check=false "$PWD" "$stage/data-override"
+for host in settings-override data-override; do
+  compare_renders "$stage/default" "$stage/$host"
 done
 digest=$(
   sed -E 's|^(        uses: chrono-harness/chrono-harness-host-release@)[0-9a-f]{40}$|\1PINNED|' \
@@ -179,7 +249,7 @@ uv run --no-project --python ">=3.11" --with-requirements "$copier_requirements"
 copier copy --defaults --vcs-ref HEAD \
   -d 'features=["test-git"]' -d tool_install_channels=stable \
   -d 'tool_versions={"chrono-test-git":"v1.2.3","chrono-test-git-profile":"preview"}' . "$stage/install-channels"
-uv run --no-project --python ">=3.11" python tests/test_install.py "$stage/install-channels" "$stage/test-git"
+uv run --no-project --python ">=3.11" python tests/test_install.py "$stage/install-channels" "$stage/test-git" "$stage/default"
 
 # Exercise the Copier validation path and retain the first reported error.
 reject_render() {
@@ -195,6 +265,9 @@ reject_render() {
   fi
 }
 reject_render '请输入 owner/name' -d 'features=["pr"]' -d repository=bad -d tool_install_channels=bad
+reject_render '请输入 owner/name' -d repository=sample/.github-extra
+reject_render '请输入 owner/name' -d "repository=sample/.github"$'\n'
+reject_render '请输入 owner/name' -d "repository=sample/valid-repo"$'\n'
 reject_render '需要 pinned、stable、preview 或精确 v 版本标签' -d 'features=[]' -d tool_install_channels=bad -d 'tool_versions=[]'
 reject_render '需要工具命令名到精确标签的对象' -d 'features=[]' -d 'tool_versions=[]'
 reject_render '需要已选组织工具名和 stable、preview 或精确 v 版本标签' -d 'features=[]' -d 'tool_versions={"chrono-test-git-profile":"preview"}'
