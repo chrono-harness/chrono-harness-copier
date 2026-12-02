@@ -349,6 +349,28 @@ def exercise(host, state, *, pinned, self_host=False, registered=False):
     rejected = run(1, FAULT="seed-bytes")
     check.assertFalse(any(c[0] == "chrono-host-release" for c in rejected))
     check.assertTrue(not receipt.exists() and legacy.read_bytes() == b"# previous installation\n")
+    # Use an Action recipe for one floating tool while resolving the other.
+    fixed_pins = state / "action recipes.toml"
+    command = "chrono-test-git-profile"
+    version = "8.3.1"
+    recipe = [f'[tools."http:{command}"]', f'version = "{version}"',
+              f'[tools."http:{command}".platforms]']
+    for platform, suffix in (("linux-x64", ""), ("macos-arm64", "-mac")):
+        digest = hashlib.sha256(f"{command}@{version}{suffix}".encode()).hexdigest()
+        recipe.append(f'{platform} = {{checksum = "sha256:{digest}"}}')
+    fixed_pins.write_text("\n".join(recipe) + "\n")
+    calls = run(CHRONO_CI_FIXED_PINS=str(fixed_pins))
+    check.assertEqual(versions(), {"http:chrono-test-git": "1.2.3", "http:" + command: version})
+    resolved_tools = [call[3] for call in calls if call[:3] == [
+        "chrono-host-release", "resolve-install-v1", "--fresh-mise-tool"]]
+    check.assertEqual(resolved_tools, ["chrono-test-git"])
+    calls = run(CHRONO_CI_FIXED_PINS=str(fixed_pins), CHRONO_TOOL_CHANNEL="stable")
+    check.assertEqual(set(versions().values()), {"1.0.0"})
+    check.assertTrue(any(call[0] == "curl" for call in calls))
+    calls = run(CHRONO_CI_FIXED_PINS=str(fixed_pins), DISABLED=json.dumps(["http:" + command]))
+    check.assertEqual(versions(), {"http:chrono-test-git": "1.2.3"})
+    check.assertTrue(any(call[0] == "curl" for call in calls))
+    legacy.write_bytes(b"# previous installation\n")
     first = run(LAST_PAGE="10")
     def seed_url(calls):
         call, = [c for c in calls if c[0] == "curl" and "-D" not in c]

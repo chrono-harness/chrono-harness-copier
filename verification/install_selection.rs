@@ -88,9 +88,18 @@ pub(crate) fn channel(named: bool, safe: bool, exact: bool) -> (out: Override)
     else if exact { Override::Use } else { Override::Invalid }
 }
 
-fn needs_resolver(pinned: bool) -> (dynamic: bool)
-    ensures dynamic == !pinned,
-{ !pinned }
+enum Recipe { Pinned, Fixed, Resolve }
+
+fn recipe(pinned: bool, fixed: bool, override_supplied: bool) -> (source: Recipe)
+    ensures
+        (source is Pinned) == pinned,
+        (source is Fixed) == (!pinned && fixed && !override_supplied),
+        (source is Resolve) == (!pinned && (!fixed || override_supplied)),
+{
+    if pinned { Recipe::Pinned }
+    else if fixed && !override_supplied { Recipe::Fixed }
+    else { Recipe::Resolve }
+}
 
 enum ExecutableSource { Verified, Ambient }
 
@@ -112,10 +121,12 @@ fn boundary_expectations() {
     let tag = channel(false, true, true);
     let invalid = channel(false, true, false);
     let unsafe_text = channel(false, false, true);
-    let fixed = needs_resolver(true);
-    let floating = needs_resolver(false);
+    let pinned = recipe(true, true, false);
+    let fixed = recipe(false, true, false);
+    let missing = recipe(false, false, false);
+    let requested = recipe(false, true, true);
     assert(stable is Use && tag is Use && invalid is Invalid && unsafe_text is Unsafe);
-    assert(!fixed && floating);
+    assert(pinned is Pinned && fixed is Fixed && missing is Resolve && requested is Resolve);
     let observed = selection(true, false);
     assert(observed is Disabled);
     let observed = selection(true, true);
@@ -280,7 +291,27 @@ pub fn emit() {
     }
     println!("    esac\n    case \"$selector\" in");
     for (pattern, is_pinned) in [("pinned",true), ("*",false)] {
-        println!("        {pattern}) dynamic={} ;;", u8::from(needs_resolver(is_pinned)));
+        println!("        {pattern}) dynamic={} ;;", u8::from(!matches!(recipe(is_pinned, false, false), Recipe::Pinned)));
+    }
+    println!("    esac\n}}");
+    println!(r#"select_recipe() {{
+    has_fixed=0
+    if [ -n "$fixed_pins" ] && grep -Fqx "[tools.\"http:$command\"]" "$fixed_pins"; then
+        has_fixed=1
+    fi
+    case "$dynamic:$has_fixed:${{CHRONO_TOOL_CHANNEL+x}}" in"#);
+    for dynamic in [false, true] {
+        for fixed in [false, true] {
+            for supplied in [false, true] {
+                let command = match recipe(!dynamic, fixed, supplied) {
+                    Recipe::Pinned => r#"source=$config_dir/chrono-harness.toml"#,
+                    Recipe::Fixed => r#"source=$manifest"#,
+                    Recipe::Resolve => r#"resolve_dynamic; source=$manifest"#,
+                };
+                println!("        {}:{}:{}) {command} ;;", u8::from(dynamic), u8::from(fixed),
+                         if supplied { "x" } else { "" });
+            }
+        }
     }
     println!("    esac\n}}");
     println!("select_platform() {{\n    case \"$1\" in");
