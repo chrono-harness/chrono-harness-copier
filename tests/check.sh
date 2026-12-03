@@ -26,7 +26,7 @@ fi
 # Prove and compile the entire decision crate with the pinned mise tools, then compare
 # its output to the fragment the actual render consumes.
 export COPIER203_OBSERVATION="$stage"
-linker_arguments=()
+compiler_arguments=(--compile)
 if [ "$(uname -s)" = Linux ]; then
   cat > "$stage/trace-cc" <<'LINKER'
 #!/bin/sh
@@ -38,10 +38,10 @@ cat "$trace"
 exit "$status"
 LINKER
   chmod 700 "$stage/trace-cc"
-  linker_arguments=(-C "linker=$stage/trace-cc")
+  compiler_arguments+=(-C "linker=$stage/trace-cc")
 fi
 export RUSTC_LOG=rustc_codegen_ssa::back::link=info
-MISE_EXEC_AUTO_INSTALL=false mise exec -- verus --no-cheating --no-external-by-default --compile "${linker_arguments[@]}" --edition=2021 \
+MISE_EXEC_AUTO_INSTALL=false mise exec -- verus --no-cheating --no-external-by-default "${compiler_arguments[@]}" --edition=2021 \
   -o "$stage/install-target" verification/install_target.rs 2>"$stage/product-link.log" || { code=$?; cat "$stage/product-link.log" >&2; exit "$code"; }
 unset RUSTC_LOG
 python3 - "$stage/product-link.log" <<'OBSERVE'
