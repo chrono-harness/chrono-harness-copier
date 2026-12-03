@@ -1,6 +1,7 @@
 {%- import 'tool-catalog.jinja' as tools with context -%}
 {%- import 'registered-check.jinja' as check -%}
-{%- set digest = 2 if platform == 'linux-x86_64' else 3 -%}
+{%- import 'render-selection.jinja' as policy -%}
+{%- set digest = policy.digest_column[platform] -%}
 {
   "schema_version": 4,
   "status": "active",
@@ -23,7 +24,7 @@
     "check"
   ],
   "profile": ".chrono-harness/config.json",
-  "initial_profile": ".chrono-harness/initial-{{ platform }}.json",
+  "initial_profile": ".chrono-harness/ci/check.json",
   "inputs": {
     "local": {
       "operation": "prepare.check.local",

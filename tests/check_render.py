@@ -167,12 +167,26 @@ expected = ['http:chrono-cache', 'http:chrono-ci', 'http:chrono-diagnostics', 'h
 # A parentless default host must register every rendered path, including its guide alias.
 entry = json.loads((full / ".chrono-harness/config.json").read_text())
 check.assertEqual(set(entry["platforms"]), {"linux-x86_64", "macos-aarch64"})
-for platform, path in entry["platforms"].items():
+manifest_tools = tomllib.loads((full / manifest).read_text())["tools"]
+for platform, mise_platform in (("linux-x86_64", "linux-x64"), ("macos-aarch64", "macos-arm64")):
+    path = entry["platforms"][platform]
     profile = json.loads((full / path).read_text())
-    judges = json.loads((full / profile["registries"]["judges"]).read_text())
-    check.assertEqual({row["id"] for row in judges["judges"]},
+    judges = json.loads((full / profile["registries"]["judges"]).read_text())["judges"]
+    check.assertEqual({row["id"] for row in judges},
                       {"registration", "filemap", "projects", "routes", "cost", "mixed", "workflow"})
-rendered_registry = json.loads((full / profile["registries"]["filemap"]).read_text())
+    inventory = json.loads((full / profile["canonical_check"]["initial_profile"]).read_text())
+    check.assertTrue(inventory["policy"]["units"])
+    check.assertEqual(inventory["policy"]["registration_config"], ".chrono-harness/config.json")
+    check.assertEqual(inventory["policy"]["facts_config"], ".chrono-harness/config.json")
+    for program, digest in [(j["executable"], j["sha256"]) for j in judges] + [(profile["runner"]["path"], profile["runner"]["sha256"])]:
+        checksum = manifest_tools["http:" + Path(program).name]["platforms"][mise_platform]["checksum"]
+        check.assertEqual("sha256:" + digest, checksum)
+    rendered_registry = json.loads((full / profile["registries"]["filemap"]).read_text())
+    platform_edges, = (item["edges"] for item in rendered_registry["configuration_edges"]["configurations"]
+                       if item["config"] == path)
+    required = {(source, binding["consumer"], "runtime-input") for binding in profile["input_closure"]["bindings"]
+                for source in binding["inputs"]}
+    check.assertCountEqual([(edge["from"], edge["to"], edge["kind"]) for edge in platform_edges], required)
 registered = {row["path"]: row for row in rendered_registry["files"]}
 rendered_paths = {p.relative_to(full).as_posix() for p in full.rglob("*") if p.is_file() or p.is_symlink()}
 check.assertEqual(set(registered), rendered_paths)

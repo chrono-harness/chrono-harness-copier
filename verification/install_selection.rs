@@ -208,6 +208,17 @@ fn check_executable_binding() {
     assert!(adapter.contains("set install_hash = script | hash('sha256')"));
 }
 
+/// Project the installer's verified catalog columns into the registered profiles.
+#[verifier::external]
+pub(crate) fn emit_digest_columns() {
+    println!("{{%- set digest_column = {{");
+    for platform in [Platform::Linux, Platform::Mac] {
+        let fields = platform_fields(platform).unwrap();
+        println!("    '{}': {},", fields.asset, fields.seed);
+    }
+    println!("}} -%}}");
+}
+
 /// The two release tables use the same verified platform key, asset and seed column
 /// as the installer. The normal Copier render checks the complete set of tool records.
 #[verifier::external]
@@ -219,6 +230,17 @@ fn check_deployed_recipes() {
     assert_eq!(export, r#"printf '%s\n' "$stage" >> "$GITHUB_PATH"
 mise bin-paths >> "$GITHUB_PATH"
 "#);
+
+    let config = include_str!("../registered-config.jinja");
+    let judges = include_str!("../registered-judges.jinja");
+    for profile in [config, judges] {
+        assert!(profile.lines().any(|line| line == "{%- set digest = policy.digest_column[platform] -%}"));
+    }
+    assert!(judges.contains("tools.catalog[name][digest]"));
+    assert!(config.contains("tools.catalog['chrono-harness'][digest]"));
+    let bindings = include_str!("../registered-check.jinja");
+    assert!(config.contains("check.bindings") && bindings.contains("for source in binding.inputs"));
+    assert!(config.contains("check.linux_shell") && bindings.contains("[linux_shell]"));
 
     let catalog = include_str!("../tool-catalog.jinja");
     let pins = catalog.split_once("{%- macro pins() -%}").expect("missing pins macro").1;
