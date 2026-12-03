@@ -13,6 +13,16 @@ check = TestCase()
 empty, selected, full, diagnostics, bootstrap, release, inputs, routes, cost, worktree, filemap, mixed, projects, judge_ci, workflow, test_git = map(Path, sys.argv[1:])
 manifest = Path(".config/mise/conf.d/chrono-harness.toml")
 chinese = full.parent / "chinese"
+for host, branches, runner, name in (
+    (full, ["dev", "main"], "ubuntu-24.04", "check"),
+    (full.parent / "strict", ["main"], "macos-15", "Host check"),
+):
+    ci = json.loads((host / ".chrono-harness/ci/github.json").read_text())
+    collection = ci["collection"]
+    check.assertEqual((collection["push_branches"], collection["pull_request_branches"]), (branches, branches))
+    check.assertEqual(collection["name"], name)
+    check.assertEqual({collection["runs_on"], ci["units"]["setup"]["runs_on"], ci["job_gating"]["detector"]["runs_on"]}, {runner})
+    check.assertTrue((host / ci["standalone_profile"]).is_file())
 check.assertIn("language: en", (full / ".chrono-harness/template-answers.yml").read_text())
 check.assertIn("language: zh-CN", (chinese / ".chrono-harness/template-answers.yml").read_text())
 check.assertEqual(tomllib.loads((full / manifest).read_text())["env"]["CHRONO_INSTRUCTIONS_LOCALE"], "en")
