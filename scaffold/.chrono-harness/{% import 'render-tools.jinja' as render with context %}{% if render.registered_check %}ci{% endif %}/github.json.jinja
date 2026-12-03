@@ -1,13 +1,14 @@
 {
   "schema": "chrono-github-units/v2",
+  "standalone_profile": ".chrono-harness/ci/check.json",
   "collection": {
     "schema": "chrono-github-ci/v4",
     "workflow_path": ".github/workflows/harness-check.yml",
-    "name": "Harness check",
+    "name": {{ (required_check or "check") | to_json }},
     "runs_on": {{ check_os | to_json }},
     "push_branches": {{ [dev_branch or "main", "main"] | unique | list | to_json }},
     "pull_request_branches": {{ [dev_branch or "main", "main"] | unique | list | to_json }},
-    "branch_creation_base_ref": {{ ("refs/heads/" ~ (dev_branch or "main")) | to_json }},
+    "branch_creation_base_ref": "refs/heads/main",
     "timeout_minutes": 45,
     "bootstrap": [
       "sh",

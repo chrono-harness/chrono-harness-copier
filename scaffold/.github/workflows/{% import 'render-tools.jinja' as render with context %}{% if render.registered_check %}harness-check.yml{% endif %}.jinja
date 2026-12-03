@@ -1,10 +1,25 @@
 # chrono-ci: owned github-job-gating/v1
-name: "Harness check"
+name: {{ (required_check or "check") | to_json }}
 on:
   push:
     branches: [{{ [dev_branch or 'main', 'main'] | unique | map('to_json') | join(',') }}]
   pull_request:
     branches: [{{ [dev_branch or 'main', 'main'] | unique | map('to_json') | join(',') }}]
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Full base commit OID (omit only with initial)
+        required: false
+        type: string
+      candidate:
+        description: Full candidate commit OID
+        required: true
+        type: string
+      initial:
+        description: Explicit parentless initial inventory
+        required: true
+        default: false
+        type: boolean
 permissions:
   contents: read
   actions: read
@@ -13,6 +28,7 @@ concurrency:
   cancel-in-progress: ${% raw %}{{ github.event_name == 'pull_request' }}{% endraw %}
 jobs:
   detect:
+    if: ${% raw %}{{ github.event.deleted != true && !(github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.created == true)) }}{% endraw %}
     name: Detect registered DELTA
     runs-on: {{ check_os | to_json }}
     timeout-minutes: 45
@@ -96,9 +112,9 @@ jobs:
           retention-days: 1
           include-hidden-files: true
   aggregate:
-    name: "Harness check"
+    name: {{ (required_check or "check") | to_json }}
     needs: ["detect","unit_setup"]
-    if: ${% raw %}{{ always() }}{% endraw %}
+    if: ${% raw %}{{ always() && needs.detect.result != 'skipped' }}{% endraw %}
     runs-on: {{ check_os | to_json }}
     timeout-minutes: 45
     steps:
@@ -128,6 +144,36 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: chrono-collection-${% raw %}{{ github.run_id }}{% endraw %}-${% raw %}{{ github.run_attempt }}{% endraw %}
+          path: ".chrono-harness/state/collection/"
+          if-no-files-found: error
+          include-hidden-files: true
+  standalone:
+    if: ${% raw %}{{ github.event.deleted != true && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.created == true)) }}{% endraw %}
+    runs-on: {{ check_os | to_json }}
+    timeout-minutes: 45
+    steps:
+      - name: Check out exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${% raw %}{{ inputs.candidate || github.sha }}{% endraw %}
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Bootstrap registered tools
+        shell: bash
+        run: |
+          'sh' '.chrono-harness/ci/bootstrap.sh'
+      - name: Canonical harness check
+        shell: bash
+        env:
+          CHRONO_CHECK_SOURCE: ci
+          CHRONO_WORKFLOW_REVISION: ${% raw %}{{ github.workflow_sha }}{% endraw %}
+        run: |
+          '.chrono-harness/bin/chrono-harness' 'check'
+      - name: Preserve actual check evidence
+        if: ${% raw %}{{ always() }}{% endraw %}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: chrono-standalone-${% raw %}{{ github.run_id }}{% endraw %}-${% raw %}{{ github.run_attempt }}{% endraw %}
           path: ".chrono-harness/state/collection/"
           if-no-files-found: error
           include-hidden-files: true
