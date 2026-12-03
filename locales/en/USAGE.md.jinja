@@ -40,7 +40,7 @@ Run `mise exec -- chrono-pr pr-reminders` to see local reminders and `mise exec 
 {% if render.registered_check %}
 ## Check changed files
 
-After setup, commit the synchronized guides and host files. Run `mise run harness-check` on a branch with committed changes against the development branch. Changes to the installer, tool selection or its proof select `test:host-installation`. Results and operation receipts are under `.chrono-harness/state/`.
+After setup, commit the synchronized guides and host files. On a parentless first commit, `mise run harness-check` inventories the tracked files against the host registries. For subsequent changes, create your worktree with `chrono-worktree start`, commit the change and run the same check there. The report includes registration, filemap, projects, routes, cost, mixed and workflow. Changes to the installer, tool selection or its proof select `test:host-installation`. Results and operation receipts are under `.chrono-harness/state/`.
 
 Register project files, owners and test dependencies in `.chrono-harness/FILEMAP.json` and executable commands in `.chrono-harness/projects.json`. The check reports the path of each unregistered new file.
 {% endif %}
