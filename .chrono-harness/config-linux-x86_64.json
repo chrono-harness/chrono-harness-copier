@@ -688,6 +688,12 @@
         "location": "/usr/libexec/gcc/x86_64-linux-gnu/13/collect2",
         "presence": "present",
         "sha256": "4d1f341ae5b763b513258ee2812422a45e063c30a2f1924a0cf63d3699f3a158"
+      },
+      {
+        "id": "mise",
+        "location": ".chrono-harness/bin/mise",
+        "presence": "present",
+        "sha256": "9c12c24f5eac6b6357e5265e2629166cc3005459037f5d747680a99e375ff2ab"
       }
     ]
   },
@@ -816,6 +822,7 @@
         "kind": "installation",
         "inputs": [
           "tool:mise",
+          "input:mise",
           "environment:PATH",
           "environment:HOME",
           "environment:MISE_DATA_DIR",
@@ -880,6 +887,7 @@
         "kind": "template-render-and-release-tests",
         "inputs": [
           "tool:mise",
+          "input:mise",
           "tool:git",
           "tool:verus",
           "environment:PATH",
@@ -965,7 +973,7 @@
     },
     {
       "id": "mise",
-      "program": "mise",
+      "program": ".chrono-harness/bin/mise",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"

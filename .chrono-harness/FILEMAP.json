@@ -966,6 +966,16 @@
             "kind": "runtime-input",
             "from": "input:render-usr-libexec-gcc-x86-64-linux-gnu-13-collect2",
             "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:mise",
+            "to": "script:installer"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:mise",
+            "to": "project:copier-tests"
           }
         ]
       },
@@ -1870,6 +1880,16 @@
           {
             "kind": "runtime-input",
             "from": "input:chrono-host-bootstrap",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:mise",
+            "to": "script:installer"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:mise",
             "to": "project:copier-tests"
           }
         ]

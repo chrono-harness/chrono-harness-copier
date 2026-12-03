@@ -143,6 +143,7 @@ if [ -L "$bin" ]; then
     exit 1
 fi
 mkdir -p "$bin"
+record_verified_executable mise "$(realpath "$(command -v mise)")"
 while IFS= read -r program; do
     name=${program#"$bin"/}
     case "$name" in */*|""|.|..) echo "Invalid registered executable: $program" >&2; exit 1 ;; esac

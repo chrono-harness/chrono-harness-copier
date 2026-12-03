@@ -921,6 +921,12 @@
         "location": ".chrono-harness/bin/chrono-host-bootstrap",
         "presence": "present",
         "sha256": "3abc37737e0c3245281666f306367c47e24a62dd7a450311ab505589a4ddd6a9"
+      },
+      {
+        "id": "mise",
+        "location": ".chrono-harness/bin/mise",
+        "presence": "present",
+        "sha256": "2dec7a829fa48b40225012ec750f237e4559fb01f48bf8745282adba1131ea2c"
       }
     ]
   },
@@ -1049,6 +1055,7 @@
         "kind": "installation",
         "inputs": [
           "tool:mise",
+          "input:mise",
           "environment:PATH",
           "environment:HOME",
           "environment:MISE_DATA_DIR",
@@ -1104,6 +1111,7 @@
         "kind": "template-render-and-release-tests",
         "inputs": [
           "tool:mise",
+          "input:mise",
           "tool:git",
           "tool:verus",
           "environment:PATH",
@@ -1221,7 +1229,7 @@
     },
     {
       "id": "mise",
-      "program": "mise",
+      "program": ".chrono-harness/bin/mise",
       "resolution": "PATH-once",
       "version_argv": [
         "--version"
