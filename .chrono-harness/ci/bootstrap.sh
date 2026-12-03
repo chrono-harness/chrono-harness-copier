@@ -16,11 +16,13 @@ esac
 if [ "$asset" = linux-x64 ]; then
     binutils_version=2.42-4ubuntu2.11
     if [ "$(dpkg-query -W -f='${Version}' binutils-x86-64-linux-gnu)" != "$binutils_version" ]; then
-        sources="$stage/ubuntu-snapshot.list"
-        printf '%s\n' 'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://snapshot.ubuntu.com/ubuntu/20261129T000000Z/ noble-updates main' > "$sources"
-        set -- -o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=false
+        sources="$stage/binutils.list"
+        printf '%s\n' \
+            'deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main' \
+            'deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://snapshot.ubuntu.com/ubuntu/20261129T000000Z/ noble-updates main' > "$sources"
+        set -- -o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=false -o Acquire::Retries=2
         sudo apt-get "$@" update
-        sudo apt-get "$@" install --yes --no-install-recommends "binutils=$binutils_version"
+        sudo apt-get "$@" install --yes --no-remove --no-install-recommends "binutils=$binutils_version"
     fi
 fi
 curl --fail --silent --show-error --location "https://github.com/jdx/mise/releases/download/v2026.11.12/mise-v2026.11.12-$asset" --output "$stage/mise"
