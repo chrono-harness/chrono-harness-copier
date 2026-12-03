@@ -105,7 +105,18 @@
     ,{"path": ".chrono-harness/setup-check-retention.sh", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": []}
 {% endif -%}
   ],
-  "project_edges": [],
+  "project_edges": [
+  {
+    "from": "script:installer",
+    "kind": "test-execution",
+    "to": "test:host-installation"
+  },
+  {
+    "from": "script:host-installation",
+    "kind": "test-execution",
+    "to": "test:host-installation"
+  }
+],
   "configuration_edges": {
     "schema": "chrono-filemap-configuration-edges/v1",
     "configurations": [
