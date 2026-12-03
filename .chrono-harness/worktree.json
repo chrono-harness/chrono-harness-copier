@@ -23,6 +23,7 @@
   "output_limit_bytes": 1048576,
   "report_directory": ".chrono-harness/state/worktrees/",
   "check_inputs": {
+    "inputs_program": "chrono-inputs",
     "origin_path": ".chrono-harness/state/origins/current.json",
     "context_path": ".chrono-harness/state/local/context.json",
     "collection_manifest": ".chrono-harness/state/collection/manifest.json",

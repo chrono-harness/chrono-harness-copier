@@ -6,6 +6,7 @@ on:
     branches: [dev, main]
 permissions:
   contents: read
+  actions: read
 jobs:
   files:
     uses: ./.github/workflows/file-checks.yml

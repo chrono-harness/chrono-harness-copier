@@ -28,6 +28,9 @@ def external(name, args):
         print(json.dumps([name, *args]), file=log)
     if name == "git":
         raise AssertionError("install must not read the consumer's Git branch")
+    elif name == "realpath":
+        check.assertEqual(args, [str(state / "mise")])
+        print(state / "mock")
     elif name == "uname":
         print(({"-s": "Darwin", "-m": "arm64"} if os.environ.get("TEST_MAC") else {"-s": "Linux", "-m": "x86_64"})[args[0]])
     elif name == "curl":
@@ -182,7 +185,10 @@ def check_bindings(host, state, data_dir, calls, verified, *, mac=False):
     ambient = []
     for program in programs:
         name = program.name
-        if name in verified:
+        if name == "mise":
+            target = state / "mock"
+            content = target.read_bytes()
+        elif name in verified:
             version = verified[name]
             target = data_dir / "installs" / f"http-{name}" / version / name
             content = (f"{name}@{version}" + ("-mac" if mac else "")).encode()
@@ -199,7 +205,7 @@ def exercise(host, state, *, pinned, self_host=False, registered=False):
     mock = state / "mock"
     mock.write_text("#!" + sys.executable + "\n" + Path(__file__).read_text())
     mock.chmod(0o700)
-    for name in ("git", "uname", "curl", "sha256sum", "mise", "jq", "mv", "rm"):
+    for name in ("git", "uname", "curl", "sha256sum", "mise", "jq", "mv", "rm", "realpath"):
         (state / name).symlink_to(mock.name)
     data_dir = state / "mise data\nwith newline"
     (state / "ambient tools").mkdir()
@@ -226,11 +232,13 @@ def exercise(host, state, *, pinned, self_host=False, registered=False):
         return {"http:" + name: values[0] for name, values in tools.items()}
 
     if self_host:
-        config_path = host / ".chrono-harness/config.json"
-        config = json.loads(config_path.read_text())
+        selector = json.loads((host / ".chrono-harness/config.json").read_text())
         bound = Path(".chrono-harness/bin/chrono-test-git")
-        config["tools"].append({"program": str(bound)})
-        config_path.write_text(json.dumps(config))
+        for path in selector["platforms"].values():
+            config_path = host / path
+            config = json.loads(config_path.read_text())
+            config["tools"].append({"program": str(bound)})
+            config_path.write_text(json.dumps(config))
         source = host / ".config/mise/conf.d/chrono-harness.toml"
         resolved = source.with_name("zz-chrono-harness-resolved.toml")
         commands = [key for key in tomllib.loads(source.read_text())["tools"] if key.startswith("http:chrono-")]
@@ -491,6 +499,7 @@ if __name__ == "__main__":
         for rel in (
             ".chrono-harness/install-tools.sh",
             ".chrono-harness/config.json",
+            *json.loads(Path(".chrono-harness/config.json").read_text())["platforms"].values(),
             ".chrono-harness/install-policy.sh",
             ".chrono-harness/install-target.sh",
             ".config/mise/conf.d/chrono-harness.toml",

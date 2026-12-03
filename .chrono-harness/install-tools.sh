@@ -6,6 +6,24 @@ fail() { echo "$*" >&2; exit 1; }
 . ./.chrono-harness/install-target.sh
 if [ "${CHRONO_TOOL_CHANNEL+x}" = x ]; then validate_override "$CHRONO_TOOL_CHANNEL"; fi
 select_platform "$(uname -s)-$(uname -m)" a993a03da1855439a31a1b61574968953cb5637c3c03ba27a04e51a87c6032a4 b54fe6d0d63ee7b9607866c3d063074a7d1b27f81289992f8a8bae2a6a2bd762
+registry=.chrono-harness/config.json
+[ ! -L .chrono-harness ] && [ ! -L "$registry" ] && [ -f "$registry" ] || fail "Expected a regular host config: $registry"
+config=$(jq -er --arg platform "$asset" '
+    if .schema == "chrono-git-configs/v1" then
+        .platforms[$platform] |
+        if type == "string" and length > 0 and (explode | all(. >= 32 and . != 127))
+        then . else error("Missing or invalid host config for " + $platform) end
+    elif (.schema | type == "string" and startswith("chrono-git-configs/")) then
+        error("Unsupported host config selector: " + .schema)
+    else ".chrono-harness/config.json" end' "$registry")
+case "/$config/" in *//*|*/./*|*/../*) fail "Invalid host config path: $config" ;; esac
+parent=$config
+while :; do
+    [ ! -L "./$parent" ] || fail "Symbolic link in host config path: $parent"
+    case "$parent" in */*) parent=${parent%/*} ;; *) break ;; esac
+done
+[ -f "./$config" ] || fail "Expected a regular host config: $config"
+programs=$(jq -er '.tools[].program | select(startswith(".chrono-harness/bin/"))' "./$config")
 verify() {
     if command -v sha256sum >/dev/null 2>&1; then digest=$(sha256sum < "$1")
     else digest=$(shasum -a 256 < "$1"); fi
@@ -125,7 +143,7 @@ if [ -L "$bin" ]; then
     exit 1
 fi
 mkdir -p "$bin"
-programs=$(jq -er '.tools[].program | select(startswith(".chrono-harness/bin/"))' .chrono-harness/config.json)
+record_verified_executable mise "$(realpath "$(command -v mise)")"
 while IFS= read -r program; do
     name=${program#"$bin"/}
     case "$name" in */*|""|.|..) echo "Invalid registered executable: $program" >&2; exit 1 ;; esac
