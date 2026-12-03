@@ -66,7 +66,7 @@ check.assertIn("target-branch: release", (default_branch / dependabot).read_text
 merge_workflow = (default_branch / auto_merge).read_text()
 check.assertIn("github.event.pull_request.base.ref == github.event.repository.default_branch", merge_workflow)
 check.assertNotIn("branches:", merge_workflow)
-for fragment in ["pull_request_target:", "github.event.pull_request.user.login == 'dependabot[bot]'",
+for fragment in ["pull_request:", "github.event.pull_request.user.login == 'dependabot[bot]'",
                  "github.event.pull_request.head.repo.full_name == github.repository",
                  "!github.event.pull_request.head.repo.fork", "!github.event.pull_request.draft",
                  "contents: write", "pull-requests: write",
