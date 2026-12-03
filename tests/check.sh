@@ -27,19 +27,21 @@ fi
 # its output to the fragment the actual render consumes.
 export COPIER203_OBSERVATION="$stage"
 compiler_arguments=(--compile)
-if [ "$(uname -s)" = Linux ]; then
-  cat > "$stage/trace-cc" <<'LINKER'
+cat > "$stage/trace-cc" <<'LINKER'
 #!/bin/sh
 trace=$(mktemp "$COPIER203_OBSERVATION/link-trace.XXXXXXXX")
 printf '%s\n' "$@" > "$trace.argv"
-/usr/bin/cc -Wl,--trace "$@" > "$trace"
+case "$(uname -s)" in
+  Darwin) flag=-Wl,-t ;;
+  Linux) flag=-Wl,--trace ;;
+esac
+/usr/bin/cc "$flag" "$@" > "$trace" 2>&1
 status=$?
-cat "$trace"
+cat "$trace" >&2
 exit "$status"
 LINKER
-  chmod 700 "$stage/trace-cc"
-  compiler_arguments+=(-C "linker=$stage/trace-cc")
-fi
+chmod 700 "$stage/trace-cc"
+compiler_arguments+=(-C "linker=$stage/trace-cc")
 export RUSTC_LOG=rustc_codegen_ssa::back::link=info
 MISE_EXEC_AUTO_INSTALL=false mise exec -- verus --no-cheating --no-external-by-default "${compiler_arguments[@]}" --edition=2021 \
   -o "$stage/install-target" verification/install_target.rs 2>"$stage/product-link.log" || { code=$?; cat "$stage/product-link.log" >&2; exit "$code"; }
@@ -96,6 +98,24 @@ for log in sys.argv[1:]:
                 system_libraries.add(arg[2:])
             if arg == "-isysroot":
                 sdk = Path(argv[index + 1])
+trace_dir = Path(sys.argv[1]).parent
+argfiles = list(trace_dir.glob("link-trace.*.argv"))
+print(json.dumps({"actual_driver_count":len(argfiles)}))
+for argfile in argfiles:
+    args = argfile.read_text().splitlines()
+    for index, arg in enumerate(args):
+        if arg.startswith(str(sysroot) + "/") and Path(arg).is_file():
+            paths.add(arg)
+        if arg.startswith("-l") and len(arg) > 2:
+            system_libraries.add(arg[2:])
+        if arg == "-l" and index + 1 < len(args):
+            system_libraries.add(args[index+1])
+        if arg == "-isysroot" and index + 1 < len(args):
+            sdk = Path(args[index+1])
+    for raw in argfile.with_suffix("").read_text().splitlines():
+        absolute = Path(raw.strip().split("(", 1)[0])
+        if absolute.is_absolute() and absolute.is_file() and not str(absolute).startswith(str(trace_dir)+"/"):
+            paths.add(str(absolute))
 print(json.dumps({"link_commands": link_commands, "sysroot": str(sysroot),
                   "sdk": str(sdk), "libraries": sorted(system_libraries)}))
 if sdk:
