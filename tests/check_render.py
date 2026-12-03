@@ -155,10 +155,11 @@ for host in (empty, selected, full):
     if host == full:
         check.assertEqual(json.loads((host / ".chrono-harness/rules.json").read_text()), {"mode": "all"})
         check.assertTrue("## job.wait" in guide and "## artifact.cleanup" in guide)
-        check.assertEqual(rule_block((chinese / "CLAUDE.md").read_text()), rule_block(Path("CLAUDE.md").read_text()))
-        feed = json.loads(Path(".chrono-harness/published-rules.en.json").read_text())
-        expected_rules = "".join(f"\n## {r['id']}\n\n{r['text']}\n" for r in feed["rules"])
-        check.assertEqual(rule_block(guide).strip(), (feed["notice"] + "\n" + expected_rules).strip())
+        for rendered, filename in ((chinese, "published-rules.json"), (full, "published-rules.en.json")):
+            feed = json.loads((Path(".chrono-harness") / filename).read_text())
+            expected_rules = "".join(f"\n## {r['id']}\n\n{r['text']}\n" for r in feed["rules"])
+            actual = rule_block((rendered / "CLAUDE.md").read_text()).strip()
+            check.assertEqual(actual, (feed["notice"] + "\n" + expected_rules).strip())
         check.assertFalse((host / ".chrono-harness/published-rules.json").exists())
         check.assertNotIn("published_instruction_feeds", (host / ".chrono-harness/template-answers.yml").read_text())
         check.assertTrue((host / "docs/licenses/trureturing-Apache-2.0.txt").is_file())
