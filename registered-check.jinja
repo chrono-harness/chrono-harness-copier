@@ -492,11 +492,14 @@
   ]
 } -%}
 {%- macro project_edges(platform) -%}
-[
+{%- set graph = namespace(edges=[]) -%}
 {%- for binding in bindings + ([linux_shell] if platform == 'linux-x86_64' else []) -%}
-  {%- for input in binding.inputs %}
-  {"from": {{ input | to_json }}, "kind": "runtime-input", "to": {{ binding.consumer | to_json }}}{% if not loop.last %},{% endif %}
-  {%- endfor %}{% if not loop.last %},{% endif %}
-{%- endfor %}
-]
+  {%- for source in binding.inputs -%}
+    {%- set edge = {'from': source, 'to': binding.consumer, 'kind': 'runtime-input'} -%}
+    {%- if edge not in graph.edges -%}
+      {%- set graph.edges = graph.edges + [edge] -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endfor -%}
+{{ graph.edges | to_json(indent=2) }}
 {%- endmacro -%}
