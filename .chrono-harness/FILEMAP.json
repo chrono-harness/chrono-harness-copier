@@ -616,6 +616,356 @@
             "from": "input:dpkg-query",
             "to": "script:host-installation",
             "kind": "runtime-input"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:mise",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:git",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:verus",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "environment:PATH",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "environment:RUSTUP_HOME",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "environment:RUSTUP_TOOLCHAIN",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "environment:CARGO_HOME",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-backend",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-solver",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-vstd-proof",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-vstd-rlib",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-builtin-rlib",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-builtin-macros",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-state-machine-macros",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rustc-driver",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:proof-verus-launcher",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "environment:TMPDIR",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "environment:HOME",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-bash",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:bash",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-local-bin-node",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:node",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-python3-12",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:python3",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-opt-pipx-venvs-uv-bin-uv",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:uv",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-git",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-diff",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-sed",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-grep",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-cmp",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-shasum",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-cut",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-mktemp",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-jq",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-rustc",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libaddr2line",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libadler2",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-liballoc",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libcfg-if",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libcompiler-builtins",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libcore",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libgimli",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libhashbrown",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-liblibc",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libmemchr",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libminiz-oxide",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libobject",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libpanic-unwind",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-librustc-demangle",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-librustc-std-workspace-alloc",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-librustc-std-workspace-core",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libstd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libstd-detect",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libunwind",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-lib-x86-64-linux-gnu-libc-so-6",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-lib-x86-64-linux-gnu-libm-so-6",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-lib-x86-64-linux-gnu-libmvec-so-1",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-lib-x86-64-linux-gnu-ld-linux-x86-64-so-2",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-x86-64-linux-gnu-as",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-x86-64-linux-gnu-gcc-13",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-x86-64-linux-gnu-ld-bfd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-lib-x86-64-linux-gnu-scrt1-o",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-lib-x86-64-linux-gnu-crti-o",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-lib-x86-64-linux-gnu-crtn-o",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-lib-x86-64-linux-gnu-libgcc-s-so-1",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-lib-gcc-x86-64-linux-gnu-13-crtbegins-o",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-lib-gcc-x86-64-linux-gnu-13-crtends-o",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-libexec-gcc-x86-64-linux-gnu-13-collect2",
+            "to": "project:copier-tests"
           }
         ]
       },
@@ -1011,6 +1361,516 @@
             "from": "input:proof-verus-launcher",
             "to": "script:host-installation",
             "kind": "runtime-input"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:mise",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:git",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:verus",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "environment:PATH",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "environment:RUSTUP_HOME",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "environment:RUSTUP_TOOLCHAIN",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "environment:CARGO_HOME",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-backend",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-solver",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-vstd-proof",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-vstd-rlib",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-builtin-rlib",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-builtin-macros",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:verus-state-machine-macros",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rustc-driver",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:proof-verus-launcher",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "environment:TMPDIR",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "environment:HOME",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-bin-bash",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:bash",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-opt-homebrew-cellar-node-22-22-22-1-3-bin-node",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:node",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-python3",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:python3",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-opt-homebrew-cellar-uv-0-10-12-bin-uv",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:uv",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-git",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-diff",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-sed",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-grep",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-cmp",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-shasum",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-cut",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-mktemp",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-usr-bin-jq",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-libsystem-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-libc-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-libm-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libcache-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libcommoncrypto-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libcompiler-rt-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libcopyfile-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libcorecrypto-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libdispatch-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libdyld-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libkeymgr-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libmacho-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libquarantine-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libremovefile-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-asl-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-blocks-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-c-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-collections-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-configuration-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-containermanager-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-coreservices-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-darwin-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-darwindirectory-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-dnssd-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-eligibility-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-featureflags-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-info-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-kernel-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-m-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-malloc-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-networkextension-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-notify-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-platform-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-pthread-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-sandbox-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-sanitizers-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-secinit-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-symptoms-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-trace-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libsystem-trial-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libunwind-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:sdk-usr-lib-system-libxpc-tbd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-applications-xcode-app-contents-developer-toolchains-xcodedefault-xctoolchain-usr-bin-clang",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:render-applications-xcode-app-contents-developer-toolchains-xcodedefault-xctoolchain-usr-bin-ld",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-rustc",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libaddr2line",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libadler2",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-liballoc",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libcfg-if",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libcompiler-builtins",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libcore",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libgimli",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libhashbrown",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-liblibc",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libmemchr",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libminiz-oxide",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libobject",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libpanic-unwind",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-librustc-demangle",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-librustc-std-workspace-alloc",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-librustc-std-workspace-core",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libstd",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libstd-detect",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:rust-libunwind",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "tool:chrono-host-bootstrap",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "input:chrono-host-bootstrap",
+            "to": "project:copier-tests"
           }
         ]
       }
