@@ -1,38 +1,73 @@
-# chrono-ci: owned github-actions/v1
+# chrono-ci: owned github-job-gating/v1
 name: "Harness check"
 on:
   push:
     branches: [{{ [dev_branch or 'main', 'main'] | unique | map('to_json') | join(',') }}]
   pull_request:
     branches: [{{ [dev_branch or 'main', 'main'] | unique | map('to_json') | join(',') }}]
-  workflow_dispatch:
-    inputs:
-      base:
-        description: Full base commit OID (omit only with initial)
-        required: false
-        type: string
-      candidate:
-        description: Full candidate commit OID
-        required: true
-        type: string
-      initial:
-        description: Explicit parentless initial inventory
-        required: true
-        default: false
-        type: boolean
 permissions:
   contents: read
+  actions: read
+concurrency:
+  group: "chrono-ci:.github/workflows/harness-check.yml:${% raw %}{{ github.event_name }}{% endraw %}:${% raw %}{{ github.event.pull_request.number || github.run_id }}{% endraw %}"
+  cancel-in-progress: ${% raw %}{{ github.event_name == 'pull_request' }}{% endraw %}
 jobs:
-  check:
-    if: ${% raw %}{{ github.event.deleted != true }}{% endraw %}
+  detect:
+    name: Detect registered DELTA
+    runs-on: {{ check_os | to_json }}
+    timeout-minutes: 45
+    outputs:
+      detection: ${% raw %}{{ steps.detect.outputs.detection }}{% endraw %}
+      unit_setup: ${% raw %}{{ steps.detect.outputs.unit_setup }}{% endraw %}
+    steps:
+      - name: Acquire declared detector source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${% raw %}{{ github.sha }}{% endraw %}
+          fetch-depth: 2
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .chrono-harness/
+            .github/workflows/harness-check.yml
+            .config/mise/conf.d/
+          persist-credentials: true
+      - name: Bootstrap registered detector tools
+        shell: bash
+        run: |
+          'sh' '.chrono-harness/ci/bootstrap.sh'
+      - name: Detect required units from fixed Git endpoints
+        id: detect
+        shell: bash
+        env:
+          GH_TOKEN: ${% raw %}{{ github.token }}{% endraw %}
+          CHRONO_WORKFLOW_REVISION: ${% raw %}{{ github.workflow_sha }}{% endraw %}
+        run: |
+          '.chrono-harness/bin/chrono-ci' detect --host-root . --config '.chrono-harness/ci/github.json' --github-output "$GITHUB_OUTPUT"
+      - name: Preserve detector evidence
+        if: ${% raw %}{{ always() }}{% endraw %}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: chrono-detector-evidence-${% raw %}{{ github.run_id }}{% endraw %}-${% raw %}{{ github.run_attempt }}{% endraw %}
+          path: ".chrono-harness/state/detection/"
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
+  unit_setup:
+    outputs:
+      production: ${% raw %}{{ steps.production.outputs.production }}{% endraw %}
+    name: "Host installation"
+    needs: detect
+    if: ${% raw %}{{ needs.detect.outputs.unit_setup == 'true' }}{% endraw %}
     runs-on: {{ check_os | to_json }}
     timeout-minutes: 45
     steps:
       - name: Check out exact candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${% raw %}{{ inputs.candidate || github.sha }}{% endraw %}
+          ref: ${% raw %}{{ github.sha }}{% endraw %}
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: true
       - name: Bootstrap registered tools
         shell: bash
@@ -42,14 +77,57 @@ jobs:
         shell: bash
         env:
           CHRONO_CHECK_SOURCE: ci
+          CHRONO_CI_DETECTION: ${% raw %}{{ needs.detect.outputs.detection }}{% endraw %}
           CHRONO_WORKFLOW_REVISION: ${% raw %}{{ github.workflow_sha }}{% endraw %}
         run: |
-          '.chrono-harness/bin/chrono-harness' 'check'
+          '.chrono-harness/bin/chrono-harness' 'check' '--unit' 'setup'
+      - name: Bind original unit artifact production
+        id: production
+        shell: bash
+        run: |
+          '.chrono-harness/bin/chrono-ci' production --host-root . --config '.chrono-harness/ci/github.json' --unit 'setup' --github-output "$GITHUB_OUTPUT"
       - name: Preserve actual check evidence
         if: ${% raw %}{{ always() }}{% endraw %}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: chrono-check-${% raw %}{{ github.run_id }}{% endraw %}-${% raw %}{{ github.run_attempt }}{% endraw %}
+          name: chrono-unit-setup-${% raw %}{{ github.run_id }}{% endraw %}-${% raw %}{{ github.run_attempt }}{% endraw %}
+          path: ".chrono-harness/state/setup/"
+          if-no-files-found: error
+          retention-days: 1
+          include-hidden-files: true
+  aggregate:
+    name: "Harness check"
+    needs: ["detect","unit_setup"]
+    if: ${% raw %}{{ always() }}{% endraw %}
+    runs-on: {{ check_os | to_json }}
+    timeout-minutes: 45
+    steps:
+      - name: Check out exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${% raw %}{{ github.sha }}{% endraw %}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: true
+      - name: Bootstrap registered tools
+        shell: bash
+        run: |
+          'sh' '.chrono-harness/ci/bootstrap.sh'
+      - name: Canonical harness check
+        shell: bash
+        env:
+          CHRONO_CHECK_SOURCE: ci
+          CHRONO_CI_DETECTION: ${% raw %}{{ needs.detect.outputs.detection }}{% endraw %}
+          CHRONO_CI_NEEDS: ${% raw %}{{ toJSON(needs) }}{% endraw %}
+          CHRONO_WORKFLOW_REVISION: ${% raw %}{{ github.workflow_sha }}{% endraw %}
+          GH_TOKEN: ${% raw %}{{ github.token }}{% endraw %}
+        run: |
+          '.chrono-harness/bin/chrono-harness' 'check' '--collect'
+      - name: Preserve actual check evidence
+        if: ${% raw %}{{ always() }}{% endraw %}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: chrono-collection-${% raw %}{{ github.run_id }}{% endraw %}-${% raw %}{{ github.run_attempt }}{% endraw %}
           path: ".chrono-harness/state/collection/"
           if-no-files-found: error
           include-hidden-files: true
