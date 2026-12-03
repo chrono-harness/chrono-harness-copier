@@ -26,8 +26,8 @@
     {
       "id": "projects",
       "executable": ".chrono-harness/bin/chrono-judge-projects",
-      "version": "0.1.19",
-      "sha256": "fa233bef640332c2e87a346e04fb7e213b91eb3e9cad2b17a87cae28a1b3611c",
+      "version": "0.1.20",
+      "sha256": "6c2164a1daccb6082ad910e23132ae3605186ad849d8ef86e26506d194d85046",
       "argv": ["--protocol", "chrono-judge/v1"],
       "selector": "every-delta",
       "modes": ["evaluate"],
