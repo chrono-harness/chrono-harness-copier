@@ -255,7 +255,7 @@
         "id": "chrono-ci",
         "location": ".chrono-harness/bin/chrono-ci",
         "presence": "present",
-        "sha256": "656d7f965e3188174ad18e15349ae5918955a1e408edd9dd369833903b9d3ba6"
+        "sha256": "9c48d31431be1e9b37ee5cec7c0487713c956c6e8fdc848812a74a426842c260"
       },
       {
         "id": "chrono-worktree",
@@ -267,7 +267,7 @@
         "id": "chrono-inputs",
         "location": ".chrono-harness/bin/chrono-inputs",
         "presence": "present",
-        "sha256": "d5f8274ef622fded3c342368204b5e36641ac6e3a655c1e8d66f04899fb1cd63"
+        "sha256": "511531006bbbbc74ab8e92a9c1654e7a7bb16b0abbbc7c1ccd11de7d1d2124b8"
       },
       {
         "id": "chrono-instructions",
@@ -1342,7 +1342,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-ci 0.1.14"
+      "expected_version": "chrono-ci 0.1.15"
     },
     {
       "id": "chrono-worktree",
@@ -1360,7 +1360,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-inputs 0.1.11"
+      "expected_version": "chrono-inputs 0.1.12"
     },
     {
       "id": "chrono-instructions",
