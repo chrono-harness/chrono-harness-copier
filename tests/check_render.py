@@ -13,6 +13,16 @@ check = TestCase()
 empty, selected, full, diagnostics, bootstrap, release, inputs, routes, cost, worktree, filemap, mixed, projects, judge_ci, workflow, test_git = map(Path, sys.argv[1:])
 manifest = Path(".config/mise/conf.d/chrono-harness.toml")
 chinese = full.parent / "chinese"
+for host, branches, runner, name in (
+    (full, ["dev", "main"], "ubuntu-24.04", "check"),
+    (full.parent / "strict", ["main"], "macos-15", "Host check"),
+):
+    ci = json.loads((host / ".chrono-harness/ci/github.json").read_text())
+    collection = ci["collection"]
+    check.assertEqual((collection["push_branches"], collection["pull_request_branches"]), (branches, branches))
+    check.assertEqual(collection["name"], name)
+    check.assertEqual({collection["runs_on"], ci["units"]["setup"]["runs_on"], ci["job_gating"]["detector"]["runs_on"]}, {runner})
+    check.assertTrue((host / ci["standalone_profile"]).is_file())
 check.assertIn("language: en", (full / ".chrono-harness/template-answers.yml").read_text())
 check.assertIn("language: zh-CN", (chinese / ".chrono-harness/template-answers.yml").read_text())
 check.assertEqual(tomllib.loads((full / manifest).read_text())["env"]["CHRONO_INSTRUCTIONS_LOCALE"], "en")
@@ -145,10 +155,11 @@ for host in (empty, selected, full):
     if host == full:
         check.assertEqual(json.loads((host / ".chrono-harness/rules.json").read_text()), {"mode": "all"})
         check.assertTrue("## job.wait" in guide and "## artifact.cleanup" in guide)
-        check.assertEqual(rule_block((chinese / "CLAUDE.md").read_text()), rule_block(Path("CLAUDE.md").read_text()))
-        feed = json.loads(Path(".chrono-harness/published-rules.en.json").read_text())
-        expected_rules = "".join(f"\n## {r['id']}\n\n{r['text']}\n" for r in feed["rules"])
-        check.assertEqual(rule_block(guide).strip(), (feed["notice"] + "\n" + expected_rules).strip())
+        for rendered, filename in ((chinese, "published-rules.json"), (full, "published-rules.en.json")):
+            feed = json.loads((Path(".chrono-harness") / filename).read_text())
+            expected_rules = "".join(f"\n## {r['id']}\n\n{r['text']}\n" for r in feed["rules"])
+            actual = rule_block((rendered / "CLAUDE.md").read_text()).strip()
+            check.assertEqual(actual, (feed["notice"] + "\n" + expected_rules).strip())
         check.assertFalse((host / ".chrono-harness/published-rules.json").exists())
         check.assertNotIn("published_instruction_feeds", (host / ".chrono-harness/template-answers.yml").read_text())
         check.assertTrue((host / "docs/licenses/trureturing-Apache-2.0.txt").is_file())
@@ -166,7 +177,27 @@ for host in (empty, selected, full):
 expected = ['http:chrono-cache', 'http:chrono-ci', 'http:chrono-diagnostics', 'http:chrono-distribution', 'http:chrono-harness', 'http:chrono-host-bootstrap', 'http:chrono-host-release', 'http:chrono-inputs', 'http:chrono-instructions', 'http:chrono-judge-ci', 'http:chrono-judge-cost', 'http:chrono-judge-filemap', 'http:chrono-judge-mixed', 'http:chrono-judge-projects', 'http:chrono-judge-registration', 'http:chrono-judge-routes', 'http:chrono-judge-workflow', 'http:chrono-pr', 'http:chrono-test-git', 'http:chrono-test-git-profile', 'http:chrono-worktree', 'http:verus']
 # A parentless default host must register every rendered path, including its guide alias.
 entry = json.loads((full / ".chrono-harness/config.json").read_text())
-rendered_registry = json.loads((full / entry["registries"]["filemap"]).read_text())
+check.assertEqual(set(entry["platforms"]), {"linux-x86_64", "macos-aarch64"})
+manifest_tools = tomllib.loads((full / manifest).read_text())["tools"]
+for platform, mise_platform in (("linux-x86_64", "linux-x64"), ("macos-aarch64", "macos-arm64")):
+    path = entry["platforms"][platform]
+    profile = json.loads((full / path).read_text())
+    judges = json.loads((full / profile["registries"]["judges"]).read_text())["judges"]
+    check.assertEqual({row["id"] for row in judges},
+                      {"registration", "filemap", "projects", "routes", "cost", "mixed", "workflow"})
+    inventory = json.loads((full / profile["canonical_check"]["initial_profile"]).read_text())
+    check.assertTrue(inventory["policy"]["units"])
+    check.assertEqual(inventory["policy"]["registration_config"], ".chrono-harness/config.json")
+    check.assertEqual(inventory["policy"]["facts_config"], ".chrono-harness/config.json")
+    for program, digest in [(j["executable"], j["sha256"]) for j in judges] + [(profile["runner"]["path"], profile["runner"]["sha256"])]:
+        checksum = manifest_tools["http:" + Path(program).name]["platforms"][mise_platform]["checksum"]
+        check.assertEqual("sha256:" + digest, checksum)
+    rendered_registry = json.loads((full / profile["registries"]["filemap"]).read_text())
+    platform_edges, = (item["edges"] for item in rendered_registry["configuration_edges"]["configurations"]
+                       if item["config"] == path)
+    required = {(source, binding["consumer"], "runtime-input") for binding in profile["input_closure"]["bindings"]
+                for source in binding["inputs"]}
+    check.assertCountEqual([(edge["from"], edge["to"], edge["kind"]) for edge in platform_edges], required)
 registered = {row["path"]: row for row in rendered_registry["files"]}
 rendered_paths = {p.relative_to(full).as_posix() for p in full.rglob("*") if p.is_file() or p.is_symlink()}
 check.assertEqual(set(registered), rendered_paths)

@@ -115,11 +115,26 @@ def external(name, args):
             digest = hashlib.sha256(payload.encode()).hexdigest()
             print(f'{platform} = {{url="https://github.com/{repo}/releases/download/v{version}/{asset}",checksum="sha256:{digest}"}}')
     elif name == "jq":
-        check.assertEqual(args, ["-er", '.tools[].program | select(startswith(".chrono-harness/bin/"))',
-                                 ".chrono-harness/config.json"])
-        for tool in json.loads(Path(args[-1]).read_text())["tools"]:
-            if tool["program"].startswith(".chrono-harness/bin/"):
-                print(tool["program"])
+        document = json.loads(Path(args[-1]).read_text())
+        if args[:3] == ["-er", "--arg", "platform"]:
+            check.assertEqual(len(args), 6)
+            check.assertEqual(args[3], "macos-aarch64" if os.environ.get("TEST_MAC") else "linux-x86_64")
+            check.assertEqual(args[-1], ".chrono-harness/config.json")
+            if document.get("schema") == "chrono-git-configs/v1":
+                selected = document["platforms"].get(args[3])
+                if not isinstance(selected, str) or not selected or any(ord(c) < 32 or ord(c) == 127 for c in selected):
+                    return 5
+                print(selected)
+            elif str(document.get("schema", "")).startswith("chrono-git-configs/"):
+                return 5
+            else:
+                print(args[-1])
+        else:
+            check.assertEqual(args[:2], ["-er", '.tools[].program | select(startswith(".chrono-harness/bin/"))'])
+            check.assertEqual(len(args), 3)
+            for tool in document["tools"]:
+                if tool["program"].startswith(".chrono-harness/bin/"):
+                    print(tool["program"])
     elif name == "mise":
         if args == ["settings", "get", "disable_tools"]:
             print(os.environ.get("DISABLED", "[]"))
@@ -158,6 +173,9 @@ def external(name, args):
 
 def check_bindings(host, state, data_dir, calls, verified, *, mac=False):
     config = json.loads((host / ".chrono-harness/config.json").read_text())
+    if config.get("schema") == "chrono-git-configs/v1":
+        key = "macos-aarch64" if mac else "linux-x86_64"
+        config = json.loads((host / config["platforms"][key]).read_text())
     programs = [Path(tool["program"]) for tool in config["tools"]
                 if tool["program"].startswith(".chrono-harness/bin/")]
     check.assertTrue(programs)
@@ -319,6 +337,35 @@ def exercise(host, state, *, pinned, self_host=False, registered=False):
             check.assertTrue(not receipt.exists() and not any(call[0] == "curl" for call in calls))
             check_bindings(host, state, data_dir, calls, pinned_versions)
 
+            registry = host / ".chrono-harness/config.json"
+            original = registry.read_bytes()
+            paths = {"linux-x86_64": ".chrono-harness/selected-linux.json",
+                     "macos-aarch64": ".chrono-harness/selected-mac.json"}
+            selector = {"schema": "chrono-git-configs/v1", "platforms": paths}
+            for key, name in (("linux-x86_64", "linux-only"), ("macos-aarch64", "mac-only")):
+                (host / paths[key]).write_text(json.dumps({"tools": [{"program": ".chrono-harness/bin/" + name}]}))
+            registry.write_text(json.dumps(selector))
+            calls = run()
+            check_bindings(host, state, data_dir, calls, {})
+            check.assertFalse((host / ".chrono-harness/bin/mac-only").exists())
+            calls = run(CHRONO_TOOL_CHANNEL="preview", TEST_MAC="1", SEED_DIGEST=seed[2])
+            check_bindings(host, state, data_dir, calls, {}, mac=True)
+
+            old_selection = receipt.read_bytes()
+            for selected, status in ((None, 5), ("../outside.json", 1), ("/outside.json", 1),
+                                     (".chrono-harness/unknown.json", 1)):
+                paths["linux-x86_64"] = selected
+                registry.write_text(json.dumps(selector))
+                calls = run(status)
+                check.assertFalse(any(row[0] == "mise" for row in calls))
+                check.assertEqual(receipt.read_bytes(), old_selection)
+            link = host / ".chrono-harness/selector-link"
+            link.symlink_to(state, target_is_directory=True)
+            paths["linux-x86_64"] = ".chrono-harness/selector-link/foreign.json"
+            registry.write_text(json.dumps(selector))
+            run(1, diagnostic="Symbolic link in host config path: .chrono-harness/selector-link")
+            link.unlink()
+            registry.write_bytes(original)
             fallback = "chrono-judge-ci"
             check.assertIn(fallback, pinned_versions)
             calls = run(DISABLED=json.dumps([f"http:{fallback}"]))

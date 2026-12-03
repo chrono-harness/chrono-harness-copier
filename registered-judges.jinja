@@ -1,0 +1,24 @@
+{%- import 'tool-catalog.jinja' as tools with context -%}
+{%- import 'registered-check.jinja' as check -%}
+{%- import 'render-selection.jinja' as policy -%}
+{%- set digest = policy.digest_column[platform] -%}
+{
+  "schema_version": 1,
+  "status": "active",
+  "migration_validator": "registration",
+  "judges": [
+    {% for id, after in check.judge_after.items() -%}
+    {% set name = 'chrono-judge-' ~ id -%}
+    {
+      "id": {{ id | to_json }},
+      "executable": ".chrono-harness/bin/{{ name }}",
+      "version": {{ tools.catalog[name][1].split('-')[0] | to_json }},
+      "sha256": {{ tools.catalog[name][digest] | to_json }},
+      "argv": ["--protocol", "chrono-judge/v1"],
+      "selector": "every-delta",
+      "modes": ["evaluate"],
+      "after": {{ after | to_json }}
+    }{% if not loop.last %},{% endif %}
+    {% endfor -%}
+  ]
+}

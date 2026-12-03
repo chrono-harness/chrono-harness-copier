@@ -1,3 +1,4 @@
+{%- import 'registered-check.jinja' as check -%}
 {%- import 'render-tools.jinja' as render with context -%}
 {
   "schema_version": 2,
@@ -12,7 +13,10 @@
     ,{"path": ".chrono-harness/ci/github.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}}
     ,{"path": ".chrono-harness/config.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}}
     ,{"path": ".chrono-harness/ci/check.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}}
-    ,{"path": ".chrono-harness/judges.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}}
+    ,{"path": ".chrono-harness/config-linux-x86_64.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}}
+    ,{"path": ".chrono-harness/judges-linux-x86_64.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}}
+    ,{"path": ".chrono-harness/config-macos-aarch64.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}}
+    ,{"path": ".chrono-harness/judges-macos-aarch64.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}}
     ,{"path": ".chrono-harness/projects.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}}
     ,{"path": ".chrono-harness/workflow.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}}
     ,{"path": ".chrono-harness/worktree.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}}
@@ -101,7 +105,26 @@
     ,{"path": ".chrono-harness/setup-check-retention.sh", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": []}
 {% endif -%}
   ],
-  "project_edges": [],
+  "project_edges": [
+  {
+    "from": "script:installer",
+    "kind": "test-execution",
+    "to": "test:host-installation"
+  },
+  {
+    "from": "script:host-installation",
+    "kind": "test-execution",
+    "to": "test:host-installation"
+  }
+],
+  "configuration_edges": {
+    "schema": "chrono-filemap-configuration-edges/v1",
+    "configurations": [
+      {% for platform in ['linux-x86_64', 'macos-aarch64'] -%}
+      {"config": ".chrono-harness/config-{{ platform }}.json", "edges": {{ check.project_edges(platform) }}}{% if not loop.last %},{% endif %}
+      {% endfor -%}
+    ]
+  },
   "execution_plans": {
     "test:host-installation": {
       "operations": [

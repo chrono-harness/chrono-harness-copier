@@ -175,7 +175,7 @@ test ! -e "$stage/copier/.config/mise/conf.d/chrono-harness.toml"
 test ! -e "$stage/empty/.chrono-harness/install-tools.sh"
 test -f "$stage/default/.chrono-harness/ci/host_adapters.rs"
 copier copy --defaults --vcs-ref HEAD \
-  -d repository=sample/strict-example \
+  -d repository=sample/strict-example -d dev_branch= -d check_os=macos-15 -d required_check="Host check" \
   -d 'strict_host_adapters={"binary":"chrono-example","verus_macro_crate":"chrono_example","ci_tools":["chrono-harness","verus"]}' \
   . "$stage/strict"
 for program in .github/roadmap.cjs .chrono-harness/install-tools.sh; do

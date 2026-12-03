@@ -1,0 +1,174 @@
+{%- import 'tool-catalog.jinja' as tools with context -%}
+{%- import 'registered-check.jinja' as check -%}
+{%- import 'render-selection.jinja' as policy -%}
+{%- set digest = policy.digest_column[platform] -%}
+{
+  "schema_version": 4,
+  "status": "active",
+  "enforcement": "enabled",
+  "runner": {
+    "path": ".chrono-harness/bin/chrono-harness",
+    "version": {{ tools.catalog['chrono-harness'][1].split('-')[0] | to_json }},
+    "sha256": {{ tools.catalog['chrono-harness'][digest] | to_json }}
+  },
+  "registries": {
+    "judges": ".chrono-harness/judges-{{ platform }}.json",
+    "projects": ".chrono-harness/projects.json",
+    "filemap": ".chrono-harness/FILEMAP.json",
+    "workflow": ".chrono-harness/workflow.json"
+  },
+  "canonical_check": {
+  "operation": "validate.delta",
+  "argv": [
+    ".chrono-harness/bin/chrono-harness",
+    "check"
+  ],
+  "profile": ".chrono-harness/config.json",
+  "initial_profile": ".chrono-harness/ci/check.json",
+  "inputs": {
+    "local": {
+      "operation": "prepare.check.local",
+      "tool": "chrono-worktree",
+      "argv": [
+        "check-inputs",
+        "--config",
+        ".chrono-harness/worktree.json"
+      ]
+    },
+    "ci": {
+      "operation": "prepare.check.ci",
+      "tool": "chrono-ci",
+      "argv": [
+        "check-inputs",
+        "--config",
+        ".chrono-harness/ci/github.json",
+        "--event-env",
+        "GITHUB_EVENT_NAME",
+        "--payload-env",
+        "GITHUB_EVENT_PATH",
+        "--revision-env",
+        "CHRONO_WORKFLOW_REVISION",
+        "--repository-env",
+        "GITHUB_REPOSITORY"
+      ]
+    }
+  }
+},
+  "protocol": {
+  "id": "chrono-judge/v1",
+  "timeout_seconds": 2400,
+  "stdout_limit_bytes": 67108864,
+  "encoding": "UTF-8"
+},
+  "execution_units": {
+  "units": {
+    "setup": {
+      "tests": [
+        "test:host-installation"
+      ],
+      "report_path": ".chrono-harness/state/setup/check.json"
+    }
+  },
+  "shared_operations": {},
+  "report_path": ".chrono-harness/state/collection/check.json",
+  "collection_limits": {
+    "manifest_bytes": 8388608,
+    "report_bytes": 8388608
+  }
+},
+  "facts_git": {"tool": "git"},
+  "environment": {
+    "inherit": [
+  "CARGO_HOME",
+  "CHRONO_CHECK_SOURCE",
+  "CHRONO_CI_DETECTION",
+  "CHRONO_CI_NEEDS",
+  "CHRONO_WORKFLOW_REVISION",
+  "GH_TOKEN",
+  "GITHUB_EVENT_NAME",
+  "GITHUB_EVENT_PATH",
+  "GITHUB_JOB",
+  "GITHUB_REPOSITORY",
+  "GITHUB_RUN_ATTEMPT",
+  "GITHUB_RUN_ID",
+  "HOME",
+  "MISE_CACHE_DIR",
+  "MISE_DATA_DIR",
+  "MISE_STATE_DIR",
+  "MISE_TRUSTED_CONFIG_PATHS",
+  "PATH",
+  "RUSTUP_HOME",
+  "RUSTUP_TOOLCHAIN",
+  "TMPDIR"
+],
+    "values": {},
+    "credential_environment": ["GH_TOKEN"],
+    "inputs": [
+      {% for input in check.file_inputs[platform] -%}
+      {{ input | to_json }},
+      {% endfor -%}
+      {% for name in check.commands -%}
+      {"id": "{{ name }}", "location": ".chrono-harness/bin/{{ name }}", "presence": "present", "sha256": {{ tools.catalog[name][digest] | to_json }}}{% if not loop.last %},{% endif %}
+      {% endfor -%}
+    ]
+  },
+  "input_closure": {
+    "status": "declared-complete",
+    "unresolved": [],
+    "bindings": {{ (check.bindings + ([check.linux_shell] if platform == 'linux-x86_64' else [])) | to_json(indent=2) }}
+  },
+  "tools": [
+    {% for tool in check.system_tools[platform] -%}
+    {{ tool | to_json }},
+    {% endfor -%}
+    {% for name in check.commands -%}
+    {"id": "{{ name }}", "program": ".chrono-harness/bin/{{ name }}", "resolution": "PATH-once",
+     "version_argv": ["--version"], "expected_version": "{{ name }} {{ tools.catalog[name][1].split('-')[0] }}"}{% if not loop.last %},{% endif %}
+    {% endfor -%}
+  ],
+  "semantic_fields": [],
+  "artifacts": [
+    {
+      "path": ".chrono-harness/state/",
+      "owner": "host",
+      "kind": "evidence",
+      "tracked": false
+    },
+    {
+      "path": ".chrono-harness/state/preparation/",
+      "owner": "host",
+      "kind": "check-result",
+      "tracked": false
+    },
+    {
+      "path": ".chrono-harness/bin/",
+      "owner": "host",
+      "kind": "installed-tools",
+      "tracked": false
+    },
+    {
+      "path": ".chrono-harness/pr-reminders.sqlite3",
+      "owner": "host",
+      "kind": "pr-reminder-state",
+      "tracked": false
+    },
+    {
+      "path": ".chrono-harness/pr-reminders.sqlite3-journal",
+      "owner": "host",
+      "kind": "pr-reminder-state",
+      "tracked": false
+    },
+    {
+      "path": ".chrono-harness/pr-reminders.sqlite3-wal",
+      "owner": "host",
+      "kind": "pr-reminder-state",
+      "tracked": false
+    },
+    {
+      "path": ".chrono-harness/pr-reminders.sqlite3-shm",
+      "owner": "host",
+      "kind": "pr-reminder-state",
+      "tracked": false
+    }
+  ]
+}
