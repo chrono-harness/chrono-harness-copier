@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "status": "active",
-  "migration_validator": "registration",
+  "migration_validator": "workflow",
   "judges": [
     {
       "id": "registration",
