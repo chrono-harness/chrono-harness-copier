@@ -182,7 +182,11 @@ manifest_tools = tomllib.loads((full / manifest).read_text())["tools"]
 for platform, mise_platform in (("linux-x86_64", "linux-x64"), ("macos-aarch64", "macos-arm64")):
     path = entry["platforms"][platform]
     profile = json.loads((full / path).read_text())
-    judges = json.loads((full / profile["registries"]["judges"]).read_text())["judges"]
+    registry = json.loads((full / profile["registries"]["judges"]).read_text())
+    judges = registry["judges"]
+    check.assertEqual(registry["migration_validator"], "workflow")
+    validator = next(row for row in judges if row["id"] == registry["migration_validator"])
+    check.assertTrue({"routes", "projects"} <= set(validator["after"]))
     check.assertEqual({row["id"] for row in judges},
                       {"registration", "filemap", "projects", "routes", "cost", "mixed", "workflow"})
     inventory = json.loads((full / profile["canonical_check"]["initial_profile"]).read_text())

@@ -5,7 +5,7 @@
 {
   "schema_version": 1,
   "status": "active",
-  "migration_validator": "registration",
+  "migration_validator": "workflow",
   "judges": [
     {% for id, after in check.judge_after.items() -%}
     {% set name = 'chrono-judge-' ~ id -%}
