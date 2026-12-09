@@ -159,9 +159,13 @@ for host, enabled in ((full, False), (rust_host, True)):
         command = "chrono-judge-registration"
         pin = tomllib.loads((host / manifest).read_text())["tools"]["http:" + command]
         check.assertRegex(pin["version"], r"^[0-9]+\.[0-9]+\.[0-9]+$")
+        runner = tomllib.loads((host / manifest).read_text())["tools"]["http:chrono-harness"]
+        check.assertGreaterEqual(tuple(map(int, runner["version"].split("."))), (0, 1, 35))
         entry = json.loads((host / config_path).read_bytes())
         for platform, mise_platform in (("linux-x86_64", "linux-x64"), ("macos-aarch64", "macos-arm64")):
             profile = json.loads((host / entry["platforms"][platform]).read_bytes())
+            check.assertEqual(profile["runner"]["version"], runner["version"])
+            check.assertEqual("sha256:" + profile["runner"]["sha256"], runner["platforms"][mise_platform]["checksum"])
             registry = json.loads((host / profile["registries"]["judges"]).read_bytes())
             judge = next(row for row in registry["judges"] if row["id"] == "registration")
             artifact = next(row for row in profile["environment"]["inputs"] if row["id"] == command)
