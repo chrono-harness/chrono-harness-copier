@@ -156,8 +156,8 @@ for host, enabled in ((full, False), (rust_host, True)):
             "operation": operation, "tool": "chrono-judge-registration",
             "argv": ["rust-contracts", config_path],
         })
-        for config in json.loads((host / config_path).read_bytes())["platforms"].values():
-            profile = json.loads((host / config).read_bytes())
+        for profile_path in json.loads((host / config_path).read_bytes())["platforms"].values():
+            profile = json.loads((host / profile_path).read_bytes())
             binding = next(b for b in profile["input_closure"]["bindings"] if b["id"] == "verify-host-installation")
             check.assertIn("input:chrono-judge-registration", binding["inputs"])
         adapter = next(f for f in inventory["files"] if f["path"] == ".chrono-harness/ci/host_adapters.rs")
