@@ -57,9 +57,9 @@ grep -Fq "'.chrono-harness/ci/bootstrap.sh'" "$stage/default/.github/workflows/h
 rust_host="$stage/rust-contracts"
 mkdir -p "$rust_host/.chrono-harness"
 sed '/^rust_contracts: /d' "$stage/default/.chrono-harness/template-answers.yml" > "$rust_host/.chrono-harness/template-answers.yml"
-copier copy --defaults --overwrite --vcs-ref HEAD . "$rust_host"
+copier copy --defaults --overwrite --vcs-ref HEAD --answers-file .chrono-harness/template-answers.yml . "$rust_host"
 cmp "$stage/default/.chrono-harness/projects.json" "$rust_host/.chrono-harness/projects.json"
-copier copy --defaults --overwrite --vcs-ref HEAD -d rust_contracts=true . "$rust_host"
+copier copy --defaults --overwrite --vcs-ref HEAD --answers-file .chrono-harness/template-answers.yml -d rust_contracts=true . "$rust_host"
 copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d rust_contracts=true -d generate_check=false \
   -d language=zh-CN . "$stage/custom-rust-contracts"
 
