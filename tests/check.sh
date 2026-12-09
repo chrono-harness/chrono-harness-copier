@@ -60,8 +60,14 @@ sed '/^rust_contracts: /d' "$stage/default/.chrono-harness/template-answers.yml"
 copier copy --defaults --overwrite --vcs-ref HEAD --answers-file .chrono-harness/template-answers.yml . "$rust_host"
 cmp "$stage/default/.chrono-harness/projects.json" "$rust_host/.chrono-harness/projects.json"
 copier copy --defaults --overwrite --vcs-ref HEAD --answers-file .chrono-harness/template-answers.yml -d rust_contracts=true . "$rust_host"
-copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d rust_contracts=true -d generate_check=false \
-  -d language=zh-CN . "$stage/custom-rust-contracts"
+custom_host="$stage/custom-rust-contracts"
+mkdir -p "$custom_host/.chrono-harness"
+cp "$stage/default/.chrono-harness/projects.json" "$custom_host/.chrono-harness/projects.json"
+cp "$stage/default/.chrono-harness/FILEMAP.json" "$custom_host/.chrono-harness/FILEMAP.json"
+copier copy --defaults --overwrite --vcs-ref HEAD -d 'features=[]' -d rust_contracts=true -d generate_check=false \
+  -d language=zh-CN . "$custom_host"
+cmp "$stage/default/.chrono-harness/projects.json" "$custom_host/.chrono-harness/projects.json"
+cmp "$stage/default/.chrono-harness/FILEMAP.json" "$custom_host/.chrono-harness/FILEMAP.json"
 
 # Replay the saved answers from an actual default host, changing only its features.
 answers=.chrono-harness/template-answers.yml

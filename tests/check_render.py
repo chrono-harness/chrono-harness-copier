@@ -167,7 +167,7 @@ for host, enabled in ((full, False), (rust_host, True)):
 
 custom_tools = tomllib.loads((custom_host / manifest).read_text())["tools"]
 check.assertTrue({"http:chrono-judge-registration", "http:verus"}.issubset(custom_tools))
-check.assertFalse((custom_host / ".chrono-harness/projects.json").exists())
+check.assertFalse((custom_host / ".github/workflows/harness-check.yml").exists())
 check.assertIn('["rust-contracts", ".chrono-harness/config.json", "UNIT"]', (custom_host / ".chrono-harness/USAGE.md").read_text())
 
 
