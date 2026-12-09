@@ -156,8 +156,18 @@ for host, enabled in ((full, False), (rust_host, True)):
             "operation": operation, "tool": "chrono-judge-registration",
             "argv": ["rust-contracts", config_path],
         })
-        for profile_path in json.loads((host / config_path).read_bytes())["platforms"].values():
-            profile = json.loads((host / profile_path).read_bytes())
+        command = "chrono-judge-registration"
+        pin = tomllib.loads((host / manifest).read_text())["tools"]["http:" + command]
+        check.assertRegex(pin["version"], r"^[0-9]+\.[0-9]+\.[0-9]+$")
+        entry = json.loads((host / config_path).read_bytes())
+        for platform, mise_platform in (("linux-x86_64", "linux-x64"), ("macos-aarch64", "macos-arm64")):
+            profile = json.loads((host / entry["platforms"][platform]).read_bytes())
+            registry = json.loads((host / profile["registries"]["judges"]).read_bytes())
+            judge = next(row for row in registry["judges"] if row["id"] == "registration")
+            artifact = next(row for row in profile["environment"]["inputs"] if row["id"] == command)
+            check.assertEqual(judge["version"], pin["version"])
+            check.assertEqual(judge["sha256"], artifact["sha256"])
+            check.assertEqual("sha256:" + judge["sha256"], pin["platforms"][mise_platform]["checksum"])
             binding = next(b for b in profile["input_closure"]["bindings"] if b["id"] == "verify-host-installation")
             check.assertIn("input:chrono-judge-registration", binding["inputs"])
         adapter = next(f for f in inventory["files"] if f["path"] == ".chrono-harness/ci/host_adapters.rs")

@@ -1,5 +1,9 @@
 {%- import 'render-tools.jinja' as render with context -%}
 {%- set selected_tools = render.selected_tools | unique | list -%}
+{%- set registration_release = (
+    ('0.1.43', '09f5c99a7ab0bf5d9e9e3c8e4c774ff16959a72cbf7090ed5a7d6375a4d6145e', '617f574ebb62804aa26b8b9357b0d0f48fe89d20bf4dc49543aa59a84fa81a02') if rust_contracts else
+    ('0.1.23-alpha.6', '915d7a6013ddfb4c5dbab7abe72e8c672c0f590d252263173cb9afdc9b264bfd', '557874f67b2421714e3a874a7ec9359b6a77f2b62a50268f62d2b17d0c60cde6')
+) -%}
 {%- set catalog = {
     'chrono-cache': ('chrono-harness/chrono-harness-cache', '0.1.11', '02ec8f4d0eeb304d66caa7edb7b73c3ca3a518a9c808a954f33c81be0d33951a', '051dc2d99c0517761dc4278420881baac72e823f2fe98133379e01f5c6873e7c'),
     'chrono-ci': ('chrono-harness/chrono-harness-ci', '0.1.15', '5dff6fa1576902c20296a1f14b448ab2036f28964bfbfd3816b4096f7a2ddf66', '9c48d31431be1e9b37ee5cec7c0487713c956c6e8fdc848812a74a426842c260'),
@@ -15,7 +19,7 @@
     'chrono-judge-filemap': ('chrono-harness/chrono-harness-judge-filemap', '0.1.15-alpha.1', 'f4136fdcd1aa0de971f33806fbc4321ceeb70cdb9edbdb2cd84658f5b964a1cb', '660d60b14c5108c35ea308dc6ee84e20a4b544f7fd77b7c2946b12cfad4e1245'),
     'chrono-judge-mixed': ('chrono-harness/chrono-harness-judge-mixed', '0.1.11', '024f2a9256f9254da94972457d8004bb0fe140eb5276e1eaf8b3323ab872795f', 'e633be8b6aa15f7750ddaa99d12499617cb887729a6012cfb61fe2c44cb986e9'),
     'chrono-judge-projects': ('chrono-harness/chrono-harness-judge-projects', '0.1.20', '62f5dcbec24b0ba4a35b4dffdf47ba78445bcba53aa54b81df8acad27fdc2264', '4bb07bba13499917ac822a11795b17595c4ccd9d6aee30980e2a38da015d597c'),
-    'chrono-judge-registration': ('chrono-harness/chrono-harness-judge-registration', '0.1.23-alpha.6', '915d7a6013ddfb4c5dbab7abe72e8c672c0f590d252263173cb9afdc9b264bfd', '557874f67b2421714e3a874a7ec9359b6a77f2b62a50268f62d2b17d0c60cde6'),
+    'chrono-judge-registration': ('chrono-harness/chrono-harness-judge-registration',) + registration_release,
     'chrono-judge-routes': ('chrono-harness/chrono-harness-judge-routes', '0.1.14-alpha.2', 'f3eca226e436bcff3ae2db6ae71f8fa118c982f86ba6389488ce48713d43fd3a', '65a42fbef293ca1b600a5a07e036826bb465efa72b6d051ce33a3bda8d498be6'),
     'chrono-judge-workflow': ('chrono-harness/chrono-harness-judge-workflow', '0.1.12-alpha.1', '47ea720332c75e215f1853850b391f83b63bb507de2b627b88b84df97416848b', 'fe70031fc55d156e019575c331807ef1620f74546e248178e44ec0ef4387bfc8'),
     'chrono-pr': ('chrono-harness/chrono-harness-pr', '0.1.25', '6dee304657e0e6b79fd1da9c9c6aa60df0d11820d5730d69626558c3bb531aaa', '97b3ea97509dc3e222dc2c0a3a8e65272504c2de1625662701cd455f266cf602'),
