@@ -1,5 +1,6 @@
 en:
   features: "Install all tools by default. Press Space to deselect tools and Enter to confirm. Component guide: https://github.com/chrono-harness/chrono-harness-main"
+  rust_contracts: "Require Verus contracts on executable production Rust functions? This selects Verus and the registration judge. Projects with custom checks register the operation in their own plans."
   project_guide: "Describe this project's purpose, source directories and check command (optional). You can also edit the root guide."
   strict_host_adapters: "Set verus_macro_crate for strict template deployment checks. Set both binary and ci_tools to verify CI and tag releases."
   local_check_retention: "Does the runner register and maintain original local check reports? Hosts with an existing maintenance command can keep it."
@@ -41,6 +42,7 @@ en:
   report_errors: {"报告路径必须是数组": "Report paths must be an array.", "每项报告路径都必须是字符串": "Each report path must be a string.", "报告路径必须唯一": "Report paths must be unique."}
 zh-CN:
   features: "默认安装全部工具。按空格取消本仓不需要的工具，回车确认。组件介绍见 https://github.com/chrono-harness/chrono-harness-main"
+  rust_contracts: "要求 Rust 生产函数提供 Verus 契约吗？启用后安装 Verus 和登记判官。使用自定义检查的仓库在自己的计划中登记操作。"
   project_guide: "本仓职责、源码位置和验证入口（可选，可直接在根指南追加）。"
   strict_host_adapters: "选装严格模板部署检查时填写 verus_macro_crate。另填 binary 和 ci_tools 可验证对应的 CI 启动器与标签发布工作流。"
   local_check_retention: "本地检查会向 runner 登记原件，并需要使用 runner 维护它们吗？已有专属维护入口的宿主可以继续沿用。"

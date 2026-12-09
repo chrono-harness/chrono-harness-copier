@@ -14,6 +14,9 @@ esac
 # Both active Ubuntu images run this check. Install the binutils release whose
 # assembler and linker are declared in the Linux business configuration.
 if [ "$asset" = linux-x64 ]; then
+    uv_version=$(jq -er '.tools[] | select(.id == "uv") | .expected_version | split(" ")[1]' .chrono-harness/config-linux-x86_64.json)
+    pipx install --force "uv==$uv_version"
+    pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"
     binutils_version=2.42-4ubuntu2.11
     if [ "$(dpkg-query -W -f='${Version}' binutils-x86-64-linux-gnu)" != "$binutils_version" ]; then
         sources="$stage/binutils.list"

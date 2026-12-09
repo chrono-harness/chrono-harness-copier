@@ -80,6 +80,10 @@ features:
   help: "{{ messages.features }}"
   default: "{{ tool_dependencies | list }}"
   choices: "{{ tool_dependencies | list }}"
+rust_contracts:
+  type: bool
+  default: false
+  help: "{{ messages.rust_contracts }}"
 project_guide:
   type: str
   multiline: true

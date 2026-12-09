@@ -34,7 +34,7 @@ jobs:
       - name: Bootstrap registered detector tools
         shell: bash
         run: |
-          'sh' '-ec' 'sh .chrono-harness/ci/bootstrap.sh && { command -v uv >/dev/null || pipx install uv; } && pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"'
+          'sh' '-ec' 'sh .chrono-harness/ci/bootstrap.sh'
       - name: Detect required units from fixed Git endpoints
         id: detect
         shell: bash
@@ -71,7 +71,7 @@ jobs:
       - name: Bootstrap registered tools
         shell: bash
         run: |
-          'sh' '-ec' 'sh .chrono-harness/ci/bootstrap.sh && { command -v uv >/dev/null || pipx install uv; } && pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"'
+          'sh' '-ec' 'sh .chrono-harness/ci/bootstrap.sh'
       - name: Canonical harness check
         shell: bash
         env:
@@ -113,7 +113,7 @@ jobs:
       - name: Bootstrap registered tools
         shell: bash
         run: |
-          'sh' '-ec' 'sh .chrono-harness/ci/bootstrap.sh && { command -v uv >/dev/null || pipx install uv; } && pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"'
+          'sh' '-ec' 'sh .chrono-harness/ci/bootstrap.sh'
       - name: Canonical harness check
         shell: bash
         env:
@@ -153,7 +153,7 @@ jobs:
       - name: Bootstrap registered tools
         shell: bash
         run: |
-          'sh' '-ec' 'sh .chrono-harness/ci/bootstrap.sh && { command -v uv >/dev/null || pipx install uv; } && pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"'
+          'sh' '-ec' 'sh .chrono-harness/ci/bootstrap.sh'
       - name: Canonical harness check
         shell: bash
         env:
@@ -186,7 +186,7 @@ jobs:
       - name: Bootstrap registered tools
         shell: bash
         run: |
-          'sh' '-ec' 'sh .chrono-harness/ci/bootstrap.sh && { command -v uv >/dev/null || pipx install uv; } && pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"'
+          'sh' '-ec' 'sh .chrono-harness/ci/bootstrap.sh'
       - name: Canonical harness check
         shell: bash
         env:

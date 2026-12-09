@@ -4,10 +4,11 @@
 {%- set registered_check = policy.check_kind[not not generate_check, full, native_command] == 'registered' -%}
 {%- set reports = not not local_check_retention -%}
 {%- set native = not not native_check_keep_seconds -%}
-{%- set install = policy.setup[not not features, not not generate_check, reports, native] -%}
+{%- set install_features = features + (['verus', 'registration'] if rust_contracts else []) -%}
+{%- set install = policy.setup[not not install_features, not not generate_check, reports, native] -%}
 {%- set maintenance = policy.maintenance[reports, native] -%}
 {%- set feature_tools = namespace(commands=[]) -%}
-{%- for feature in features -%}
+{%- for feature in install_features | unique -%}
     {%- set feature_tools.commands = feature_tools.commands + tool_dependencies[feature] -%}
 {%- endfor -%}
 {%- set selected = namespace(commands=[]) -%}

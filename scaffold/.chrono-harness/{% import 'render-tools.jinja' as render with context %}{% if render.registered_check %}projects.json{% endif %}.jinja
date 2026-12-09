@@ -37,6 +37,13 @@
             ".chrono-harness/check-installation.sh"
           ]
         },
+{% if rust_contracts -%}
+        "rust-contracts": {
+          "operation": "validate.rust-contracts",
+          "tool": "chrono-judge-registration",
+          "argv": ["rust-contracts", ".chrono-harness/config.json"]
+        },
+{% endif -%}
         "verify-adapters": {
           "operation": "verify.host-adapters",
           "tool": "verus",

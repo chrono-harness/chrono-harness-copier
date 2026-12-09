@@ -139,6 +139,48 @@ check.assertIn('chrono-ci:\n        patterns:\n        - chrono-harness/chrono-h
 check.assertIn('chrono-instructions:\n        patterns:\n        - chrono-harness/chrono-harness-instructions', component_updates)
 check.assertNotIn('chrono-pr:', component_updates)
 
+# The native checker is an operation in the selected plan, using the same pinned
+# judge as the generated registration profile. A custom host owns its own plan.
+rust_host = full.parent / "rust-contracts"
+custom_host = full.parent / "custom-rust-contracts"
+operation = "validate.rust-contracts"
+config_path = ".chrono-harness/config.json"
+for host, enabled in ((full, False), (rust_host, True)):
+    actions = json.loads((host / ".chrono-harness/projects.json").read_bytes())["scripts"][1]["actions"]
+    inventory = json.loads((host / ".chrono-harness/FILEMAP.json").read_bytes())
+    plan = inventory["execution_plans"]["test:host-installation"]["operations"]
+    check.assertEqual(operation in plan, enabled)
+    check.assertEqual("rust-contracts" in actions, enabled)
+    if enabled:
+        check.assertEqual(actions["rust-contracts"], {
+            "operation": operation, "tool": "chrono-judge-registration",
+            "argv": ["rust-contracts", config_path],
+        })
+        command = "chrono-judge-registration"
+        pin = tomllib.loads((host / manifest).read_text())["tools"]["http:" + command]
+        check.assertRegex(pin["version"], r"^[0-9]+\.[0-9]+\.[0-9]+$")
+        entry = json.loads((host / config_path).read_bytes())
+        for platform, mise_platform in (("linux-x86_64", "linux-x64"), ("macos-aarch64", "macos-arm64")):
+            profile = json.loads((host / entry["platforms"][platform]).read_bytes())
+            registry = json.loads((host / profile["registries"]["judges"]).read_bytes())
+            judge = next(row for row in registry["judges"] if row["id"] == "registration")
+            artifact = next(row for row in profile["environment"]["inputs"] if row["id"] == command)
+            check.assertEqual(judge["version"], pin["version"])
+            check.assertEqual(judge["sha256"], artifact["sha256"])
+            check.assertEqual("sha256:" + judge["sha256"], pin["platforms"][mise_platform]["checksum"])
+            binding = next(b for b in profile["input_closure"]["bindings"] if b["id"] == "verify-host-installation")
+            check.assertIn("input:chrono-judge-registration", binding["inputs"])
+        adapter = next(f for f in inventory["files"] if f["path"] == ".chrono-harness/ci/host_adapters.rs")
+        check.assertEqual((adapter["owner"], adapter["surface"]), ("host-installation", "test"))
+        check.assertEqual(adapter["verification"]["roots"][0]["operation"], "verify.host-adapters")
+    check.assertEqual("#rust-contracts" in (host / "AGENTS.md").read_text(), enabled)
+
+custom_tools = tomllib.loads((custom_host / manifest).read_text())["tools"]
+check.assertTrue({"http:chrono-judge-registration", "http:verus"}.issubset(custom_tools))
+check.assertFalse((custom_host / ".github/workflows/harness-check.yml").exists())
+check.assertIn('["rust-contracts", ".chrono-harness/config.json", "UNIT"]', (custom_host / ".chrono-harness/USAGE.md").read_text())
+
+
 def rule_block(text):
     _, begin, remaining = text.partition("<!-- chrono-instructions:begin -->")
     block, end, _ = remaining.partition("<!-- chrono-instructions:end -->")

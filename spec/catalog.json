@@ -43,6 +43,22 @@
       ]
     },
     {
+      "id": "copier/rust-contracts",
+      "title": "为 Rust 生产决策选装逐函数契约检查",
+      "behavior": "安装维护者通过 rust_contracts 单独选择逐函数契约政策。选择后安装登记判官和 Verus。生成的登记式检查调度全仓契约核查。自有项目计划的维护者按所选语言的接入指南将生产单元与作用域操作绑定。",
+      "acceptance": [
+        "安装 Verus 的既有宿主升级后须显式选择才启用契约检查。",
+        "选择政策后生成的登记计划调度使用固定登记工具的操作，输入为配置入口，工具与已安装资产的输入边一致。",
+        "使用自有计划的宿主可安装同一工具和指南，在自己的业务测试计划中登记对应生产单元。"
+      ],
+      "requires": [
+        "copier/default-host-check"
+      ],
+      "evidence": [
+        "https://github.com/chrono-harness/chrono-harness-copier/issues/225"
+      ]
+    },
+    {
       "id": "copier/project-language",
       "title": "选择项目语言",
       "behavior": "新接入的项目默认使用英文，也可以选择简体中文。",
