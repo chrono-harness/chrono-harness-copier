@@ -53,6 +53,16 @@ grep -Fxq 'repository: sample/.github' "$stage/default/.chrono-harness/template-
 grep -Fxq 'run = ".chrono-harness/bin/chrono-harness check"' "$stage/default/.config/mise/conf.d/chrono-harness.toml"
 grep -Fq "'.chrono-harness/ci/bootstrap.sh'" "$stage/default/.github/workflows/harness-check.yml"
 
+# Replay a host that had selected Verus before the per-function policy existed.
+rust_host="$stage/rust-contracts"
+mkdir -p "$rust_host/.chrono-harness"
+sed '/^rust_contracts: /d' "$stage/default/.chrono-harness/template-answers.yml" > "$rust_host/.chrono-harness/template-answers.yml"
+copier copy --defaults --overwrite --vcs-ref HEAD . "$rust_host"
+cmp "$stage/default/.chrono-harness/projects.json" "$rust_host/.chrono-harness/projects.json"
+copier copy --defaults --overwrite --vcs-ref HEAD -d rust_contracts=true . "$rust_host"
+copier copy --defaults --vcs-ref HEAD -d 'features=[]' -d rust_contracts=true -d generate_check=false \
+  -d language=zh-CN . "$stage/custom-rust-contracts"
+
 # Replay the saved answers from an actual default host, changing only its features.
 answers=.chrono-harness/template-answers.yml
 saved_host="$stage/saved-native-check"

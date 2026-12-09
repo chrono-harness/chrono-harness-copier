@@ -12,7 +12,11 @@ See the [usage guide](.chrono-harness/USAGE.md) for branches, installation and t
 本仓分支、安装命令和工具入口见 [USAGE.md](.chrono-harness/USAGE.md)。
 {% endif %}
 
-{% if project_guide %}
+{% if rust_contracts %}{% if language == 'en' %}Write a Verus postcondition on each production Rust decision and register its strict proof in the owning test plan. [Rust contract checks](.chrono-harness/USAGE.md#rust-contracts)
+{% else %}在实际执行判断的 Rust 生产函数上写 Verus 后置条件，在所属测试计划登记严格证明。[Rust 生产函数契约](.chrono-harness/USAGE.md#rust-contracts)
+{% endif %}
+
+{% endif %}{% if project_guide %}
 {{ project_guide }}
 
 {% endif %}

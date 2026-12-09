@@ -457,7 +457,7 @@
       "environment:PATH",
       "environment:HOME",
       "environment:TMPDIR"
-    ]
+    ] + (["tool:chrono-judge-registration", "input:chrono-judge-registration"] if rust_contracts else [])
   },
   {
     "id": "compile-host-adapters",

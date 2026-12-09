@@ -199,7 +199,7 @@ fn check_executable_binding() {
     assert!(cases.contains("exercise(host, area, pinned=False, self_host=True)"));
 
     let render_tools = include_str!("../render-tools.jinja");
-    assert!(render_tools.contains("set install = policy.setup[not not features, not not generate_check, reports, native]"));
+    assert!(render_tools.contains("set install = policy.setup[not not install_features, not not generate_check, reports, native]"));
     assert!(render_tools.contains("{%- if install -%}install-tools.sh{%- endif -%}"));
     let adapter_directory = include_str!("../render-adapter-directory.jinja");
     assert!(adapter_directory.contains("if strict_host_adapters or render.registered_check"));

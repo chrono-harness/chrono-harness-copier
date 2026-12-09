@@ -1,5 +1,5 @@
 {%- import 'tool-catalog.jinja' as tools with context -%}
-{%- import 'registered-check.jinja' as check -%}
+{%- import 'registered-check.jinja' as check with context -%}
 {%- import 'render-selection.jinja' as policy -%}
 {%- set digest = policy.digest_column[platform] -%}
 {
