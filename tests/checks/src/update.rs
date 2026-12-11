@@ -7,6 +7,28 @@ const NOTE: &str = "保留这条宿主指令。\n";
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub fn check(stage: &Path) -> Result<()> {
+    // The rendered Linux and macOS runners execute the same release bytes as Copier.
+    for asset in [
+        "chrono-host-bootstrap-linux-x86_64",
+        "chrono-host-bootstrap-macos-aarch64",
+    ] {
+        let path = Path::new(".chrono-harness/ci/seeds").join(asset);
+        let installed = stage.join("default").join(&path);
+        if fs::read(&installed)? != fs::read(&path)? {
+            return Err(format!(
+                "{} differs from the host bootstrap release",
+                installed.display()
+            )
+            .into());
+        }
+        use std::os::unix::fs::PermissionsExt;
+        if fs::metadata(&installed)?.permissions().mode() & 0o111 == 0 {
+            return Err(format!("{} is not executable", installed.display()).into());
+        }
+        if stage.join("empty").join(&path).exists() {
+            return Err(format!("empty selection rendered {}", path.display()).into());
+        }
+    }
     let mut previous = fs::read_to_string(stage.join("default/CLAUDE.md"))?;
     let mut host = format!("{previous}{NOTE}");
     for selection in ["test-git", "empty", "instructions"] {
