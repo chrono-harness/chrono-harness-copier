@@ -51,7 +51,9 @@
 | `tests/fixtures/landed-dependency.json` | Copier。固定 #108 的 GitHub CodeQL、关联 PR 与合并原记录投影 | `tests/test_landed_dependency.py` 与 `tests/test_release.py` 模拟 API 边界 | 一个小型 JSON fixture |
 
 | `copier.yml` 和 `scaffold/.chrono-harness/` 中按 render-tools.jinja 的 registered_check 决定生成的 JSON | Copier。输入为宿主的工具选择、检查命令、平台和分支 | runner 读取 config、检查配置和工作树配置。registration、FILEMAP、projects、CI 和 workflow 登记共同向本地与 PR 提供实际检查 | 每次新项目渲染一次，运行按变更选择 |
-| `scaffold/.chrono-harness/` 下生成的 check-installation.sh、ci/bootstrap.sh、ci/host_adapters.rs 及生成的 harness-check.yml | Copier 与已固定的 chrono-ci。输入是工具安装、当前宿主和登记的输入事件 | CI 启动器安装并绑定命令，校验脚本检查规则、PR 配置及原生工作流，Verus 操作使用宿主的编译输入 | 每次选中安装检查时发生，耗时随平台变化 |
+| `scaffold/.chrono-harness/` 下生成的 check-installation.sh、ci/bootstrap.sh、ci/host_adapters.rs 及生成的 harness-check.yml | Copier 与已固定的 chrono-ci。输入是工具安装、当前宿主和登记的输入事件 | 原 sh 入口调用随检出提供的 chrono-host-bootstrap。ubuntu-packages.json 声明 Ubuntu 包与源，installation-checks.json 声明链接、命令与输出去向。Rust 按顺序安装、绑定并检查宿主，Verus 验证执行顺序和首次失败停止 | 每次选中安装检查时发生，耗时随平台变化 |
+
+清洁检出在安装任何工具之前即可运行两个 sh 入口。种子取自固定版本 [chrono-host-bootstrap v0.1.20-alpha.2](https://github.com/chrono-harness/chrono-harness-host-bootstrap/releases/tag/v0.1.20-alpha.2)，对应提交 `473a4f25e5652ae6bafcbc19fab55b88861a6b48`。Linux x86_64 文件为 4893184 字节，macOS arm64 为 4173856 字节。本仓与生成宿主使用相同字节。
 
 外部观察由 POSIX `test -L/-e/-f`、GitHub JSON、正则匹配、POSIX 路径和文件元数据提供。
 Runner 保留的原件由 `retained-artifacts-v1` 校验并返回，发行标签、版本、验收和完整发布状态由固定的
