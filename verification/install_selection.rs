@@ -57,6 +57,16 @@ fn check_install_requests() {
     assert!(directory.contains("tools.selected_tools | select('in', tools.catalog) | list"));
     let start = launcher.strip_prefix("#!/bin/sh\n").unwrap();
     assert!(template.lines().any(|line| line == start.trim_end()));
+    let workflow = include_str!("../.github/workflows/base-tools.yml");
+    let paths: Vec<_> = workflow.lines().filter_map(|line| line.trim().strip_prefix("paths: [")).collect();
+    assert_eq!(paths.len(), 2);
+    for selection in paths {
+        assert!(selection.split(", ").any(|path| path == ".chrono-harness/installer/**"));
+    }
+    assert!(workflow.contains("os: [ubuntu-24.04, macos-15]"));
+    assert!(workflow.contains("- run: mise run harness-setup"));
+    let updated = include_str!("../tests/check_update.py");
+    assert!(updated.contains(r#"json.loads((rendered / ".chrono-harness/installer/request.json").read_bytes())"#));
     let recipe = include_str!("../scaffold/.chrono-harness/{%include'render-installer-directory.jinja'%}/mise.toml.jinja");
     assert_eq!(recipe.trim(), r#"{% include ".chrono-harness/installer/mise.toml" -%}"#);
     let request = include_str!("../scaffold/.chrono-harness/{%include'render-installer-directory.jinja'%}/request.json.jinja");
