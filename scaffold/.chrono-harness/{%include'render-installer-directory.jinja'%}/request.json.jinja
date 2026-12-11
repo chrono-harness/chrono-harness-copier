@@ -1,0 +1,12 @@
+{%- import 'render-tools.jinja' as render with context -%}
+{%- import 'tool-catalog.jinja' as tools with context -%}
+{
+  "tools": [
+{% for command in tools.selected_tools | select('in', tools.catalog) | sort -%}
+    {"command": {{ command | to_json }}, "repository": {{ tools.catalog[command][0] | to_json }}, "selector": {{ render.channel_for(command, tool_versions, tool_install_channels) | to_json }}}{{ "," if not loop.last else "" }}
+{% endfor -%}
+  ],
+  "selection": "receipt",
+  "bind_registered": {{ render.registered_check | to_json }},
+  "resolver": {{ install_resolver_artifact | to_json }}
+}
