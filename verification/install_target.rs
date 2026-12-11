@@ -1,5 +1,6 @@
 mod delivery;
 mod install_selection;
+mod roadmap_lock;
 mod render_selection;
 mod template_admission;
 use vstd::prelude::*;

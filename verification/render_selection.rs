@@ -192,6 +192,8 @@ fn check_installed_release_action() {
 
 #[verifier::external]
 fn check_roadmap_locale() {
+    let adapter = include_str!("../scaffold/.chrono-harness/{%include'render-adapter-directory.jinja'%}/host_adapters.rs.jinja");
+    assert_eq!(adapter.matches("{% include 'verification/roadmap_lock.rs' %}").count(), 1);
     let workflow = include_str!("../scaffold/.github/workflows/{%if(manage_roadmap)%}issue-roadmap.yml{%endif%}.jinja");
     assert!(workflow.contains("{% if language == 'en' -%}\nenv:\n  CHRONO_ROADMAP_LANGUAGE: en\n{% endif -%}"));
 }
