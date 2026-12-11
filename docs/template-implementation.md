@@ -19,7 +19,7 @@
 | `tool-catalog.jinja` | Copier。读选中工具与各工具固定配方 | 实际渲染的 mise 配方、安装器和严格宿主适配器 | 未知 |
 | `scaffold/.github/workflows/…harness-check.yml…jinja` | Copier。读取业务检查配置及已登记的 Action 安装工具 | 生成检查的宿主执行工作流。所选命令使用各自固定 Action 的校验配方，业务检查从 PATH 调用 | 每个所选组件下载当前平台的一份资产 |
 | `tests/check.sh` 的渲染检查 | Copier。以固定候选运行原正常入口，核对编译生成字节、选择、首错、更新与宿主指令 | 本地、Copier CI、发行来源检查 | 未知 |
-| `tests/check_render.py` | Copier。读取已生成的空、默认和显式选装宿主 | `tests/check.sh` 核对配置、文件和任务结果，Python 开启优化时执行同一组断言 | 未知 |
+| `tests/checks/src/render.rs` | Copier。读取已生成的空、默认和显式选装宿主 | `tests/check.sh` 核对配置、文件和任务结果，Python 开启优化时执行同一组断言 | 未知 |
 | `tests/checks/src/update.rs`、`tests/checks/src/policy.rs` | Copier。固定的 Copier 渲染器提供切换前后的文件，diffy 合并这三份实际指南文本，Verus 校验合并后逐字节保留宿主追加文字 | `tests/check.sh` 核对宿主追加文字、选装变化与冲突。真实 Copier 更新走 README 的宿主更新入口 | 未知 |
 
 本地与 Copier CI 使用 `./tests/check.sh`。证明在该入口运行

@@ -67,6 +67,8 @@ fn check_install_requests() {
     assert!(workflow.contains("- run: mise run harness-setup"));
     let cli = include_str!("../tests/checks/src/main.rs");
     assert!(cli.contains("update::check("));
+    let rendered = include_str!("../tests/checks/src/render.rs");
+    assert!(rendered.contains("crate::policy::command_list_matches("));
     let updated = include_str!("../tests/checks/src/update.rs");
     assert!(updated.contains(r#"rendered.join(".chrono-harness/installer/request.json")"#));
     let recipe = include_str!("../scaffold/.chrono-harness/{%include'render-installer-directory.jinja'%}/mise.toml.jinja");
