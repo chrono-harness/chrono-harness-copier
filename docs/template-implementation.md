@@ -12,6 +12,7 @@
 | `.chrono-harness/install-tools.sh` | 本仓安装入口。读取共享判据、mise 固定配方及外部程序的原始结果 | `mise run harness-setup` 和两平台 Install base tools 工作流。动态选择在成功后发布为完整 mise 覆盖 | 未知 |
 | `install-target.jinja` | 上述整 crate 编译结果生成的数据。输入是全部角色与布尔观察组合 | `tests/check.sh` 比对字节。Copier 渲染时直接嵌入选装组织工具的安装器 | 每次验证生成一次，首次安装无额外可执行文件 |
 | `scaffold/.chrono-harness/…install-tools.sh…jinja` | Copier。只在目标路径准入范围使用上述证明根，读取选装配置、固定片段与实际路径 | 实际宿主通过 `mise run harness-setup` 调用渲染安装器 | 文件观察成本未知 |
+| `scaffold/.chrono-harness/…default-retention.json…jinja` | Copier 按 `local_check_retention` 生成。默认策略保留 24 小时 | 生成宿主的 `harness-setup` 使用模板固定的 runner 原子创建缺失策略，普通配置文件由宿主继续管理；日常检查使用宿主选定的 runner | 首次设置写入一个策略文件，指定其他 runner 时需另有固定二进制 |
 | `verification/render_selection.rs` | Copier。 `program`，证明根 `verification/install_target.rs`。输入是工具在显式组件依赖中的成员关系、保留开关、检查入口选择、仓库名及版本观察 | 同次 `tests/check.sh` 验证整根、独立边界预期并编译生成 `render-selection.jinja` | 每次检查生成一次 |
 | `verification/template_admission.rs` | Copier。 `program`，证明根 `verification/install_target.rs`，操作 `./tests/check.sh`。输入为保留秒数、报告数组与路径、严格适配器和 PR 观察 | 同次整根检查验证独立预期，生成供 Copier 渲染与 GitHub Actions 准入读取的表和表达式 | 每次检查生成一次 |
 | `render-selection.jinja` | 同一证明编译程序以 `--render-selection` 枚举布尔输入，按原结果生成数据 | `copier.yml`、`render-tools.jinja` 实际读取。检查逐字对照，源码发行包含该文件 | 渲染无需额外可执行文件 |

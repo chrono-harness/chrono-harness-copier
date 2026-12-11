@@ -14,7 +14,7 @@ On first checkout, run `mise trust` and `mise run harness-setup`. The default in
 Refresh the root guide with `mise run harness-setup`. In `.chrono-harness/rules.json`, select `all` with optional `exclude`, `only` with `include`, or `off` to disable inheritance.
 {% endif %}
 {% if local_check_retention %}
-The runner registers local check artifacts for reports and troubleshooting. Run `mise run harness-setup` to initialize `.chrono-harness/retention.json` and commit it. The initial retention window is 24 hours. The host owns this policy even if its template options change. Copy long-lived evidence to durable storage before expiry. Maintenance reclaims expired artifacts once readers release them. Earlier unregistered files remain with their original producer.
+The runner registers local check artifacts for reports and troubleshooting. Run `mise run harness-setup` to initialize `.chrono-harness/retention.json` and commit it. Setup uses the runner version pinned in the template to install the default. Checks and maintenance use the host’s selected runner. The initial retention window is 24 hours. The host owns this policy even if its template options change. Copy long-lived evidence to durable storage before expiry. Maintenance reclaims expired artifacts once readers release them. Earlier unregistered files remain with their original producer.
 {% if expire_local_check_slots %}
 The runner can also release these successful local reports when their window expires and readers and handoffs finish:
 

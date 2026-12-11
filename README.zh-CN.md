@@ -61,7 +61,7 @@ CI 使用 `sh .chrono-harness/install-tools.sh` 进行同样的安装。固定�
 
 查阅[上游规则及稳定 ID](https://raw.githubusercontent.com/chrono-harness/chrono-harness-instructions/published-rules/rules.json)。本地说明可写在 `CLAUDE.md` 末尾的“本仓追加指令”一节。重新选择工具时，Copier 会保留这些说明。启用继承需要网络和 curl；读取失败时命令报告失败。关闭继承可以离线工作。
 
-本地 scoped 检查会登记供单元报告和汇总读取的原件。采用 runner 维护的宿主可选 `local_check_retention: true`，使用 `mise run harness-setup` 安装 runner 并初始化缺失的 24 小时策略，维护入口为 `mise run harness-maintain-checks`。将初始化的策略提交到宿主仓库。已有 `.chrono-harness/retention.json` 的宿主保留自己的窗口和生产者。使用 worktree 或其他专属维护入口的宿主继续使用原入口。生成的 `.chrono-harness/USAGE.md` 说明一次维护的入口、报告引用、窗口内转存和实际回收时机。只下载工具或只输出 stdout 的检查可以关闭这个选项。
+本地 scoped 检查会登记供单元报告和汇总读取的原件。采用 runner 维护的宿主可选 `local_check_retention: true`，使用 `mise run harness-setup` 安装 runner 并初始化缺失的 24 小时策略，维护入口为 `mise run harness-maintain-checks`。将初始化的策略提交到宿主仓库。初始化步骤从模板固定的 runner 读取默认策略。宿主选定的 runner 版本继续负责日常检查和维护。已有 `.chrono-harness/retention.json` 的宿主保留自己的窗口和生产者。使用 worktree 或其他专属维护入口的宿主继续使用原入口。生成的 `.chrono-harness/USAGE.md` 说明一次维护的入口、报告引用、窗口内转存和实际回收时机。只下载工具或只输出 stdout 的检查可以关闭这个选项。
 
 若本仓的原生检查使用 `chrono-host-bootstrap native-scratch run`，在模板答案里设置 `native_check_keep_seconds: 86400`，将该编译目录的时限设为一天。模板会安装负责目录的工具，通过同一个 `mise run harness-maintain-checks` 入口回收已到期且租约已释放的目录。只需原生目录维护的宿主也可单独启用。默认值 0 表示关闭。
 
