@@ -1,4 +1,5 @@
 """Check a host edit against successive rendered guides, with an in-memory Git merge fixture."""
+import json
 from pathlib import Path
 import sys
 from unittest import TestCase
@@ -36,8 +37,10 @@ def check_updates(stage):
         if selection == "test-git":
             config = (rendered / ".config/mise/conf.d/chrono-harness.toml").read_text()
             check.assertIn("http:chrono-test-git-profile", config)
-            check.assertIn("chrono-test-git-profile chrono-harness/chrono-harness-test-git pinned",
-                           (rendered / ".chrono-harness/install-tools.sh").read_text())
+            request = json.loads((rendered / ".chrono-harness/installer/request.json").read_bytes())
+            check.assertIn({"command": "chrono-test-git-profile",
+                            "repository": "chrono-harness/chrono-harness-test-git",
+                            "selector": "pinned"}, request["tools"])
             check.assertFalse((rendered / ".chrono-harness/pr.json").exists())
         elif selection == "empty":
             check.assertFalse((rendered / ".chrono-harness/install-tools.sh").exists())
