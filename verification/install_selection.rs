@@ -102,12 +102,23 @@ pub(crate) fn emit_digest_columns() {
 /// as the installer. The normal Copier render checks the complete set of tool records.
 #[verifier::external]
 fn check_deployed_recipes() {
-    let host_bootstrap = include_str!("../.chrono-harness/ci/bootstrap.sh");
-    // The shared bootstrap binds each selected program before publishing the host PATH.
-    let (_, installed) = host_bootstrap.split_once("mise install \"$@\"\n").unwrap();
-    let (_, exported) = installed.split_once(r#"ln -sfn "$installed" "$program""#).unwrap();
-    assert!(exported.contains(r#"printf '%s\n' "$stage" >> "$GITHUB_PATH""#));
-    assert!(exported.contains(r#"mise bin-paths >> "$GITHUB_PATH""#));
+    let bootstrap = include_str!("../.chrono-harness/ci/bootstrap.sh");
+    let check = include_str!("../.chrono-harness/check-installation.sh");
+    let launcher = include_str!("../.chrono-harness/ci/launch-hosted.sh");
+    for (entry, operation, recipe) in [
+        (bootstrap, "ci-hosted-setup-v1", "ubuntu-packages.json"),
+        (check, "check-installation-v1", "installation-checks.json"),
+    ] {
+        let expected = format!(
+            "CHRONO_PUBLIC_SH_ENTRY=$0 exec /bin/sh .chrono-harness/ci/launch-hosted.sh {operation} .chrono-harness/ci/{recipe}"
+        );
+        assert_eq!(entry.lines().last(), Some(expected.as_str()));
+    }
+    for (platform, host) in [(Platform::Linux, "Linux x86_64"), (Platform::Mac, "Darwin arm64")] {
+        let asset = platform_fields(platform).asset;
+        assert!(launcher.contains(&format!("'{host}') platform={asset}")));
+    }
+    assert!(launcher.contains(r#"exec ".chrono-harness/ci/seeds/chrono-host-bootstrap-$platform" "$@""#));
 
     let config = include_str!("../registered-config.jinja");
     let judges = include_str!("../registered-judges.jinja");
