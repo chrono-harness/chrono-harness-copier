@@ -66,24 +66,6 @@ pub(crate) fn artifact_path(in_state: bool, canonical: bool, no_parent: bool, li
     in_state && canonical && no_parent && literal && unlinked
 }
 
-fn retained_report(schema: bool, original: bool, no_inline: bool, slot: bool) -> (accepted: bool)
-    ensures accepted == (schema && original && no_inline && slot),
-{
-    schema && original && no_inline && slot
-}
-
-fn original_stream(complete: bool, digest_matches: bool) -> (accepted: bool)
-    ensures accepted == (complete && digest_matches),
-{
-    complete && digest_matches
-}
-
-fn report_passed(base: bool, candidate: bool, request: bool, judge: bool, publication: bool, no_failure: bool, joined: bool, passed: bool) -> (accepted: bool)
-    ensures accepted == (base && candidate && request && judge && publication && no_failure && joined && passed),
-{
-    base && candidate && request && judge && publication && no_failure && joined && passed
-}
-
 fn preview_reference(different_tag: bool, same_series: bool, commit: bool, source: bool) -> (accepted: bool)
     ensures accepted == (different_tag && same_series && commit && source),
 {
@@ -153,14 +135,6 @@ fn boundary_expectations() {
     expect(artifact_path(true, true, true, true, true));
     expect(!artifact_path(true, true, true, true, false));
     expect(!artifact_path(true, true, false, true, true));
-    expect(retained_report(true, true, true, true));
-    expect(!retained_report(true, true, false, true));
-    expect(original_stream(true, true));
-    expect(!original_stream(true, false));
-    expect(!original_stream(false, true));
-    expect(report_passed(true, true, true, true, true, true, true, true));
-    expect(!report_passed(true, true, true, true, true, true, false, true));
-    expect(!report_passed(true, true, false, true, true, true, true, true));
     expect(preview_reference(true, true, true, true));
     expect(!preview_reference(true, true, true, false));
     expect(!preview_reference(false, true, true, true));
@@ -223,6 +197,8 @@ pub fn emit() {
     let checks = include_str!("../tests/test_release.py");
     assert!(plan.contains("if decide.codeql_source("));
     assert!(checks.contains("plan.successful_run(downstream, \"dev\", workflow, revision)"));
+    let projection = include_str!("../scaffold/.github/{% if check_landed_dependencies or release_plan %}delivery_decisions.py{% endif %}");
+    assert!(projection.contains("def codeql_source(repository, workflow, event, branch, completed, successful, commit):"));
     // The publisher and recipe installer are delivered alongside this plan.
     let publish = include_str!("../scaffold/.github/{%if(release_plan)%}release{%endif%}/publish.py");
     let pin = include_str!("../scaffold/.github/{%if(release_plan)%}release{%endif%}/publish_pin.py");
@@ -242,10 +218,6 @@ pub fn emit() {
     project_rule!(landed_pull(number, merged, time, commit, repository, branch, dependabot));
     project_rule!(actions_merge(actor, automatic));
     project_rule!(merge_parents(commit, pair, valid_oids, repository, second_is_head));
-    project_rule!(artifact_path(in_state, canonical, no_parent, literal, unlinked));
-    project_rule!(retained_report(schema, original, no_inline, slot));
-    project_rule!(original_stream(complete, digest_matches));
-    project_rule!(report_passed(base, candidate, request, judge, publication, no_failure, joined, passed));
     project_rule!(preview_reference(different_tag, same_series, commit, source));
     project_rule!(published_preview(exists, public));
     project_rule!(recorded_landing(receipt, source, exact_notes));

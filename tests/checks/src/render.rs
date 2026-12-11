@@ -269,6 +269,8 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
         fs::read(manual.join(DEPENDABOT))? == fs::read(selected.join(DEPENDABOT))?
             && !manual.join(AUTO_MERGE).exists()
     );
+    ensure!(fs::read_to_string(selected.join(".github/landed_report.py"))?
+        .contains(r#""landed-report-python-trace", "copier", __file__"#));
     for p in [LANDING, ".github/landed_report.py"] {
         ensure!(selected.join(p).is_file() && !full.join(p).exists());
     }
