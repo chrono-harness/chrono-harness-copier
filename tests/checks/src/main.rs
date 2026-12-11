@@ -19,6 +19,10 @@ fn main() -> ExitCode {
         };
         return checkout::check(std::path::Path::new(&script), arguments.next().as_deref());
     }
+    if first.as_deref() == Some(std::ffi::OsStr::new("release-cases")) {
+        print!("{}", release_tests::CASES);
+        return ExitCode::SUCCESS;
+    }
     if first.as_deref() == Some(std::ffi::OsStr::new("release-case")) {
         let name = arguments
             .next()

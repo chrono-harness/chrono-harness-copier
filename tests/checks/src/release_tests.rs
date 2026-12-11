@@ -1,4 +1,5 @@
 //! Release contract cases run by the original Python unittest command.
+mod binaries;
 mod landings;
 use chrono_host_release::publication::{Commands, Reply};
 use chrono_host_release::verified_recipe::template_publish::host::{Env, Github, publish_script};
@@ -641,12 +642,33 @@ enum Adoption {
     OtherMain,
 }
 
-fn promote(case: Adoption) -> Result<Value, String> {
+fn promote(case: Adoption, rolling: bool) -> Result<Value, String> {
     use base64::{Engine, engine::general_purpose::STANDARD};
     let run = adopted_run();
     let downstream = run["repository"]["full_name"].as_str().unwrap();
     let commit = run["head_sha"].as_str().unwrap();
     let mut calls = consumer_lookup(&run, json!([run]));
+    let mut cfg = consumer_config(downstream, "template-adoption.yml");
+    if rolling {
+        cfg["version_policy"] = json!("next_patch");
+        calls[0] = fixed_config(REPOSITORY, SHA, &cfg);
+        calls.splice(
+            1..1,
+            [
+                raw_get(
+                    REPOSITORY,
+                    "releases?per_page=100&page=1",
+                    json!([release("v0.1.0")]),
+                ),
+                raw_get(REPOSITORY, "git/ref/tags/v0.1.0", reference(PREVIOUS)),
+                raw_get(
+                    REPOSITORY,
+                    &format!("compare/{PREVIOUS}...main"),
+                    json!({"status":"ahead"}),
+                ),
+            ],
+        );
+    }
     let step = if case == Adoption::Skipped {
         "skipped"
     } else {
@@ -656,10 +678,11 @@ fn promote(case: Adoption) -> Result<Value, String> {
         &run,
         json!([{"jobs":[exercise_job("copier",commit,"render",step)]}]),
     ));
-    let tag = if case == Adoption::WrongTag {
-        "v0.1.0-alpha.14"
-    } else {
-        TAG
+    let tag = match (rolling, case == Adoption::WrongTag) {
+        (false, false) => TAG,
+        (false, true) => "v0.1.0-alpha.14",
+        (true, false) => "v0.1.1-alpha.15",
+        (true, true) => "v0.1.1-alpha.14",
     };
     let mut event = dispatch_event();
     let mut kind = "workflow_dispatch";
@@ -688,8 +711,14 @@ fn promote(case: Adoption) -> Result<Value, String> {
             &format!("git/ref/tags/{tag}"),
             reference(selected),
         ));
+        if rolling {
+            calls.push(raw_get(
+                REPOSITORY,
+                &format!("compare/{PREVIOUS}...{selected}"),
+                json!({"status":"ahead"}),
+            ));
+        }
         if case != Adoption::OtherMain {
-            let mut cfg = consumer_config(downstream, "template-adoption.yml");
             if case == Adoption::ChangedConfig {
                 cfg["version"] = json!("9.9.9");
             }
@@ -717,23 +746,23 @@ fn promote(case: Adoption) -> Result<Value, String> {
     observe_plan(calls, event, kind, SHA)
 }
 
-fn accepted_source() -> Result<(), String> {
-    let outcome = promote(Adoption::Accepted)?;
+fn accepted_source(rolling: bool) -> Result<(), String> {
+    let outcome = promote(Adoption::Accepted, rolling)?;
     let run = adopted_run();
-    let expected = json!({"mode":"stable","tag":"v0.1.0","sha":SHA,"preview":TAG,"consumer":run["repository"]["full_name"],"adopted":run["head_sha"],"proof":run["html_url"]});
+    let expected = json!({"mode":"stable","tag":if rolling{"v0.1.1"}else{"v0.1.0"},"sha":SHA,"preview":if rolling{"v0.1.1-alpha.15"}else{TAG},"consumer":run["repository"]["full_name"],"adopted":run["head_sha"],"proof":run["html_url"]});
     if outcome != expected {
         return Err(format!("expected {expected}; got {outcome}"));
     }
     Ok(())
 }
 
-fn incorrect_adoption() -> Result<(), String> {
+fn incorrect_adoption(rolling: bool) -> Result<(), String> {
     for (case, diagnostic) in [
         (Adoption::Skipped, "missing exercised"),
         (Adoption::WrongTemplate, "another template"),
         (Adoption::WrongTag, "verified dev run"),
     ] {
-        expect_error(promote(case), diagnostic)?;
+        expect_error(promote(case, rolling), diagnostic)?;
     }
     Ok(())
 }
@@ -742,8 +771,13 @@ fn http_ok(tail: &str, data: Value) -> Call {
     api(tail, 200, "OK", data)
 }
 
-fn binary_origins(linux_attempt: u64, wrong_workflow: bool) -> Result<Value, String> {
-    use chrono_host_release::verified_recipe::template_publish::host::origins;
+type Digests = std::collections::BTreeMap<String, String>;
+fn origin_inputs(
+    linux_attempt: u64,
+    wrong_workflow: bool,
+    temp: &std::path::Path,
+    changed: Option<&str>,
+) -> Result<(Vec<Call>, Env, Digests), String> {
     use sha2::{Digest, Sha256};
     let sha256 = |data: &[u8]| {
         Sha256::digest(data)
@@ -764,7 +798,12 @@ fn binary_origins(linux_attempt: u64, wrong_workflow: bool) -> Result<Value, Str
         ("linux", "linux-x86_64", linux_attempt, 31),
     ] {
         let name = format!("chrono-pr-{platform}");
-        let file = sha256(name.as_bytes());
+        let submitted = if changed == Some(name.as_str()) {
+            format!("{name}!")
+        } else {
+            name.clone()
+        };
+        let file = sha256(submitted.as_bytes());
         let archive = sha256(format!("{name}.zip").as_bytes());
         receipts[key]=json!(json!({"id":id.to_string(),"run":"20","attempt":attempt.to_string(),"file":file,"archive":archive}).to_string());
         digests.insert(name, file);
@@ -801,8 +840,7 @@ fn binary_origins(linux_attempt: u64, wrong_workflow: bool) -> Result<Value, Str
         calls.push(http_ok(&format!("actions/artifacts/{id}"), json!({"id":id,"name":format!("{platform}-{SHA}-{attempt}"),
             "expired":false,"size_in_bytes":128,"digest":format!("sha256:{archive}"),"workflow_run":{"id":20,"head_sha":PREVIOUS}})));
     }
-    let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
-    let event = temp.path().join("event.json");
+    let event = temp.join("event.json");
     std::fs::write(&event, br#"{"workflow_run":{"id":5,"run_attempt":2}}"#)
         .map_err(|e| e.to_string())?;
     let env = Env(BTreeMap::from([
@@ -812,6 +850,13 @@ fn binary_origins(linux_attempt: u64, wrong_workflow: bool) -> Result<Value, Str
         ("GITHUB_SHA".into(), PREVIOUS.into()),
         ("BUILD_RECEIPTS".into(), receipts.to_string()),
     ]));
+    Ok((calls, env, digests))
+}
+
+fn binary_origins(linux_attempt: u64, wrong_workflow: bool) -> Result<Value, String> {
+    use chrono_host_release::verified_recipe::template_publish::host::origins;
+    let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let (calls, env, digests) = origin_inputs(linux_attempt, wrong_workflow, temp.path(), None)?;
     let mut mock = GitHub {
         expected: calls.into(),
     };
@@ -870,6 +915,7 @@ fn publisher_env(temp: &std::path::Path, mode: &str, tag: &str) -> Env {
 struct Publisher {
     expected: VecDeque<Call>,
     bodies: VecDeque<Value>,
+    download: Option<std::path::PathBuf>,
 }
 impl Commands for Publisher {
     fn execute(&mut self, command: &str, args: &[String]) -> Result<Reply, String> {
@@ -877,6 +923,25 @@ impl Commands for Publisher {
             .expected
             .pop_front()
             .ok_or_else(|| format!("unexpected {command} {args:?}"))?;
+        if call.args == ["release", "download"] {
+            if command != "gh"
+                || args.len() != 7
+                || args[..4] != ["release", "download", TAG, "--dir"]
+                || args[5..] != ["--repo", REPOSITORY]
+            {
+                return Err(format!("unexpected download {args:?}"));
+            }
+            let dir = self.download.as_ref().ok_or("undeclared download")?;
+            for name in [
+                "chrono-pr-macos-aarch64",
+                "chrono-pr-linux-x86_64",
+                "SHA256SUMS",
+            ] {
+                std::fs::copy(dir.join(name), std::path::Path::new(&args[4]).join(name))
+                    .map_err(|e| e.to_string())?;
+            }
+            return Ok(call.reply);
+        }
         if command != "gh" || call.args != args {
             return Err(format!(
                 "expected gh {:?}; received {command} {args:?}",
@@ -901,9 +966,18 @@ fn run_publisher(
     bodies: Vec<Value>,
     env: &Env,
 ) -> Result<Option<String>, String> {
+    run_with_download(calls, bodies, env, None)
+}
+fn run_with_download(
+    calls: Vec<Call>,
+    bodies: Vec<Value>,
+    env: &Env,
+    download: Option<std::path::PathBuf>,
+) -> Result<Option<String>, String> {
     let mut publisher = Publisher {
         expected: calls.into(),
         bodies: bodies.into(),
+        download,
     };
     let result = publish_script(
         &mut Github {
@@ -1078,7 +1152,16 @@ fn reject_event_before_configuration() -> Result<(), String> {
     Ok(())
 }
 
-pub fn run(name: &str) -> Result<(), String> {
+pub const CASES: &str = include_str!("../../fixtures/release-cases.txt");
+
+pub fn run(id: &str) -> Result<(), String> {
+    let (class, name) = id
+        .split_once('.')
+        .ok_or_else(|| format!("missing release case class in {id}"))?;
+    if !CASES.lines().any(|registered| registered == id) {
+        return Err(format!("unknown release case {id}"));
+    }
+    let rolling = class == "NextSourceCycle";
     match name {
         "test_forwards_observed_metadata_and_downloaded_bytes" => provenance(),
         "test_propagates_owner_rejection" => expect_error(
@@ -1110,20 +1193,26 @@ pub fn run(name: &str) -> Result<(), String> {
         "test_stable_promotion_revalidates_the_published_attempt_and_both_parents" => {
             landings::promote_codeql()
         }
+        "test_retry_compares_each_submitted_binary_with_the_published_bytes" => binaries::replay(),
+        "test_resumes_only_missing_assets_and_verifies_before_writing" => binaries::resume(),
+        "test_draft_notes_are_checked_on_both_complete_responses_before_publication" => {
+            binaries::notes()
+        }
         "test_dispatch_requires_landed_consumer" => missing_adoption(),
         "test_skipped_or_wrong_platform_does_not_prove_adoption" => both_platform_jobs(),
         "test_validates_both_downloads" => binary_downloads(),
-        "test_promotes_the_accepted_source" => accepted_source(),
-        "test_rejects_dispatch_with_a_different_source_release_config" => {
-            expect_error(promote(Adoption::ChangedConfig), "different release config")
-        }
-        "test_rejects_different_source_tag_or_skipped_adoption" => incorrect_adoption(),
+        "test_promotes_the_accepted_source" => accepted_source(rolling),
+        "test_rejects_dispatch_with_a_different_source_release_config" => expect_error(
+            promote(Adoption::ChangedConfig, rolling),
+            "different release config",
+        ),
+        "test_rejects_different_source_tag_or_skipped_adoption" => incorrect_adoption(rolling),
         "test_forwards_source_release_and_propagates_the_verifier_exit" => expect_error(
-            promote(Adoption::Draft),
+            promote(Adoption::Draft, rolling),
             "unexpected release tag, draft or prerelease status",
         ),
         "test_successful_other_candidate_cannot_release_main" => {
-            expect_error(promote(Adoption::OtherMain), "main differs")
+            expect_error(promote(Adoption::OtherMain, false), "main differs")
         }
         "test_request_preserves_github_error_details_and_optional_404" => publication_errors(),
         "test_rejected_event_stops_before_reading_release_config" => {

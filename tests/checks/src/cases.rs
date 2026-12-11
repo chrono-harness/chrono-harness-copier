@@ -54,18 +54,9 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
             "python",
             "tests/test_publish_pin.py",
         ]))?;
-    run(Command::new("uv")
-        .env("PYTHONDONTWRITEBYTECODE", "1")
-        .args([
-            "run",
-            "--no-project",
-            "--python",
-            ">=3.11",
-            "--with-requirements",
-            ".github/requirements.txt",
-            "python",
-            "tests/test_release.py",
-        ]))?;
+    run(Command::new("python3")
+        .arg("-B")
+        .arg("tests/test_release.py"))?;
     run(copier(root)
         .args([
             "copy",
