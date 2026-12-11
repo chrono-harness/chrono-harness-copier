@@ -47,6 +47,7 @@
 | `tests/test_publish_pin.py` | Copier。模拟 GitHub 命令及解析器 | 登记检查验证初次创建、更新、重放、平台保留与同版本摘要保护 | 按用例执行 |
 | `scaffold/.github/workflows/…release.yml…jinja` | Copier。读取 dependabot_pin 配置 | 选装的二进制发布作业在正式发行后提交已验证安装配方 | 一次进程调用 |
 | `scaffold/.github/…/setup-component.yml` | Copier。模板固定组件名，发行分支提供平台配方 | 下游读取固定配方并校验后使用二进制。可要求将已验证的命令加入后续步骤的 PATH | 每个已登记工具一次平台资产下载 |
+| `tests/test_release.py`、`tests/checks/src/release_tests.rs`、`tests/checks/src/release_tests/` | unittest 按 `tests/fixtures/release-cases.txt` 保留原类名与方法。Rust 使用固定的 host-release 库和模拟 GitHub 请求执行发布断言 | 原单测命令及 `./tests/check.sh` 执行 45 个具名用例，覆盖工作流筛选、落地提交、采用、草稿和已发布资产 | 测试程序随三平台检查器分发 |
 | `tests/fixtures/adoption-run.json` | Copier。摘录 [#204 的示例采用运行，第 1 次尝试](https://github.com/chrono-harness/chrono-harness-example/actions/runs/46937333003/attempts/1) | `tests/test_release.py` 重放工作流列表漏项时的固定提交查询 | 一个小型 JSON fixture |
 | `tests/fixtures/landed-dependency.json` | Copier。固定 #108 的 GitHub CodeQL、关联 PR 与合并原记录投影 | `tests/test_landed_dependency.py` 与 `tests/test_release.py` 模拟 API 边界 | 一个小型 JSON fixture |
 
@@ -55,5 +56,4 @@
 
 外部观察由 POSIX `test -L/-e/-f`、GitHub JSON、正则匹配、POSIX 路径和文件元数据提供。
 Runner 保留的原件由 `retained-artifacts-v1` 校验并返回，发行标签、版本、验收和完整发布状态由固定的
-`chrono-host-release` 命令判定。Python 将这些观察按原访问顺序交给投影，继续负责 GitHub 及
-Runner I/O。发布脚本的序列化和原错误均由原生产入口消费。
+`chrono-host-release` 命令判定。两个发行入口的 GitHub 请求、输出序列化和异常末行由 Rust 处理。落地记录读取器继续按登记读取 Runner 原件。
