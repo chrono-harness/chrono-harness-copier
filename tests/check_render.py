@@ -79,7 +79,7 @@ policy = Path(".chrono-harness/retention.json")
 default_policy = Path(".chrono-harness/default-retention.json")
 request = Path(".chrono-harness/maintain-checks.json")
 for host in (empty, full, selected):
-    for optional_file in (policy, default_policy, request):
+    for optional_file in (policy, default_policy, request, Path(".chrono-harness/retention-setup/mise.toml")):
         check.assertFalse((host / optional_file).exists())
 retention_config = tomllib.loads((retention_host / manifest).read_text())
 check.assertEqual(set(retention_config["tools"]), {"http:chrono-harness"})
@@ -119,12 +119,13 @@ check.assertFalse((retention_host / policy).exists())
 template_policy = json.loads((retention_host / default_policy).read_bytes())
 check.assertEqual(template_policy["max_lifetime_seconds"], 86400)
 check.assertEqual(template_policy["producers"]["check-original"], [".chrono-harness/state/"])
-runner_version = retention_config["tools"]["http:chrono-harness"]["version"]
+setup_recipe = tomllib.loads((retention_host / ".chrono-harness/retention-setup/mise.toml").read_text())
+check.assertEqual(set(setup_recipe["tools"]), {"http:chrono-harness"})
+check.assertEqual(set(setup_recipe["tools"]["http:chrono-harness"]["platforms"]), {"linux-x64", "macos-arm64"})
 check.assertEqual(retention_config["tasks"]["harness-setup"]["run"], [
     "sh .chrono-harness/install-tools.sh",
-    "MISE_IGNORED_CONFIG_PATHS=${MISE_IGNORED_CONFIG_PATHS:+$MISE_IGNORED_CONFIG_PATHS:}"
-    f"$PWD/.config/mise/conf.d/selected-chrono-harness.toml mise exec http:chrono-harness@{runner_version}"
-    f" -- chrono-harness retention --host-root . --install-default {default_policy}",
+    "mise -C .chrono-harness/retention-setup exec http:chrono-harness -- "
+    f"chrono-harness retention --host-root ../.. --install-default {default_policy}",
 ])
 retained = full.parent / "retained-release"
 rendered = {path.relative_to(retained).as_posix() for path in retained.rglob("*") if path.is_file() or path.is_symlink()}
