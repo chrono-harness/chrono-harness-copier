@@ -135,14 +135,16 @@ pub fn installer_digest_matches(digest: &String) -> (accepted: bool)
 {% endif %}{% if verify_ci %}pub fn installer() -> (s: &'static str) { include_str!("install.sh") }
 pub fn workflow() -> (s: &'static str) { include_str!("../../.github/workflows/release.yml") }
 {% endif %}{% if manage_roadmap -%}
+{% set script %}{% include 'scaffold/.github/{%if(manage_roadmap)%}roadmap.cjs{%endif%}' %}{% endset -%}
+{% set script_hash = script | hash('sha256') -%}
 {% set workflow %}{% include 'scaffold/.github/workflows/{%if(manage_roadmap)%}issue-roadmap.yml{%endif%}.jinja' %}{% endset -%}
 {% if locked_roadmap -%}
 {% set workflow = workflow | regex_replace('(?m)^(      - uses: actions/(?:checkout|github-script)@)[0-9a-f]{40}$', '\\g<1>LOCKED') -%}
 {% endif -%}
 {% set workflow = workflow | regex_replace('(?m)^(        uses: chrono-harness/chrono-harness-host-release@)[0-9a-f]{40}$', '\\g<1>PINNED') -%}
 {% set workflow_hash = workflow | hash('sha256') -%}
-pub fn deployed_roadmap() -> &'static str {
-    include_str!("../../.github/workflows/issue-roadmap.yml")
+pub fn deployed_roadmap() -> (&'static str, &'static str) {
+    (include_str!("../../.github/roadmap.cjs"), include_str!("../../.github/workflows/issue-roadmap.yml"))
 }
 
 {% if locked_roadmap %}pub fn deployed_roadmap_lock() -> &'static str {
@@ -151,10 +153,10 @@ pub fn deployed_roadmap() -> &'static str {
 
 {% endif -%}
 /// The native caller hashes the actual UTF-8 bytes embedded above.
-pub fn roadmap_matches(workflow: &String) -> (accepted: bool)
-    ensures accepted == (workflow@ == "{{ workflow_hash }}"@),
+pub fn roadmap_matches(script: &String, workflow: &String) -> (accepted: bool)
+    ensures accepted == (script@ == "{{ script_hash }}"@ && workflow@ == "{{ workflow_hash }}"@),
 {
-    *workflow == "{{ workflow_hash }}".to_string()
+    *script == "{{ script_hash }}".to_string() && *workflow == "{{ workflow_hash }}".to_string()
 }
 {% endif -%}
 
@@ -309,7 +311,7 @@ mod native {
 
     #[test]
     fn release_verifier_requires_one_pinned_revision() {
-        let workflow = deployed_roadmap();
+        let (_, workflow) = deployed_roadmap();
         let prefix = "        uses: chrono-harness/chrono-harness-host-release@";
         let original = workflow.lines().find_map(|line| line.strip_prefix(prefix)).unwrap();
         let alternative = if original.starts_with('a') { "b".repeat(40) } else { "a".repeat(40) };
@@ -401,11 +403,12 @@ mod native {
 
     #[test]
     fn locked_roadmap_rejects_changes_to_its_deployment_contract() {
-        let workflow = deployed_roadmap();
+        let (script, workflow) = deployed_roadmap();
+        let script_hash = roadmap_digest(script);
         let lock = deployed_roadmap_lock();
         let accepted = |candidate: &str, lock: &str| {
             roadmap_structure(candidate, lock)
-                .is_some_and(|structure| roadmap_matches(&roadmap_digest(&structure)))
+                .is_some_and(|structure| roadmap_matches(&script_hash, &roadmap_digest(&structure)))
         };
         for (expected, changed) in [
             ("actions/checkout@", "other/checkout@"),
@@ -432,7 +435,8 @@ mod native {
 
 {% endif %}    #[test]
     fn deployed_roadmap_matches_the_selected_template() {
-        let workflow = deployed_roadmap();
+        let (script, workflow) = deployed_roadmap();
+        let script_hash = roadmap_digest(script);
 {% if locked_roadmap %}        let structure = roadmap_structure(workflow, deployed_roadmap_lock())
             .expect("the roadmap action references must belong to their GitHub workflow lock");
         let workflow_hash = roadmap_digest(&structure);
@@ -440,10 +444,11 @@ mod native {
             .expect("expected one fixed chrono-host-release revision throughout the roadmap");
         let workflow_hash = roadmap_digest(&pinned);
 {% endif %}        assert!(
-            roadmap_matches(&workflow_hash),
-            "issue-roadmap.yml differs from the selected template"
+            roadmap_matches(&script_hash, &workflow_hash),
+            "roadmap.cjs or issue-roadmap.yml differs from the selected template"
         );
-        assert!(!roadmap_matches(&String::new()));
+        assert!(!roadmap_matches(&String::new(), &workflow_hash));
+        assert!(!roadmap_matches(&script_hash, &String::new()));
     }
 {% endif %}{% if verify_ci %}
     fn text<'a>(node: tree_sitter::Node<'_>, source: &'a str) -> &'a str {
