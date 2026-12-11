@@ -1,0 +1,10 @@
+[package]
+name = "chrono-copier-checks"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+diffy = "0.4"
+serde_json = "1"
+verus_builtin_macros = "=0.0.0-2026-04-20-1748"

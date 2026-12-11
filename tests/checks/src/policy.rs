@@ -1,0 +1,39 @@
+//! Shared acceptance decision for the actual merged guide.
+#![allow(unexpected_cfgs)]
+#[cfg(not(verus_keep_ghost))]
+use verus_builtin_macros::verus;
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
+verus! {
+pub fn preserves_append(merged: &[u8], incoming: &[u8], note: &[u8]) -> (accepted: bool)
+    ensures accepted == (merged@ == incoming@ + note@),
+{
+    if incoming.len() > merged.len() || merged.len() - incoming.len() != note.len() {
+        return false;
+    }
+    let mut i=0usize;
+    while i<merged.len()
+        invariant i <= merged.len(), incoming.len() <= merged.len(), merged.len() - incoming.len() == note.len(),
+            forall|j:int| 0 <= j < i ==> #[trigger] merged@[j] == (incoming@ + note@)[j],
+        decreases merged.len() - i,
+    {
+        let expected=if i < incoming.len() { incoming[i] } else {note[i - incoming.len()]};
+        if merged[i] != expected {
+            assert(merged@[i as int] != (incoming@ + note@)[i as int]);
+            return false;
+        }
+        i += 1;
+    }
+    proof { assert(merged@ =~= incoming@ + note@); }
+    true
+}
+/// For a conflicting edit the merge must refuse; clean cases must preserve all bytes.
+pub fn accepts_merge(expect_conflict: bool, observed_conflict: bool, preserved: bool) -> (accepted: bool)
+    ensures accepted == ((expect_conflict && observed_conflict)
+                      || (!expect_conflict && !observed_conflict && preserved)),
+{
+    if expect_conflict { observed_conflict } else { !observed_conflict && preserved }
+}
+
+}

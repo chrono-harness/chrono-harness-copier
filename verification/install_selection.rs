@@ -65,8 +65,10 @@ fn check_install_requests() {
     }
     assert!(workflow.contains("os: [ubuntu-24.04, macos-15]"));
     assert!(workflow.contains("- run: mise run harness-setup"));
-    let updated = include_str!("../tests/check_update.py");
-    assert!(updated.contains(r#"json.loads((rendered / ".chrono-harness/installer/request.json").read_bytes())"#));
+    let cli = include_str!("../tests/checks/src/main.rs");
+    assert!(cli.contains("update::check("));
+    let updated = include_str!("../tests/checks/src/update.rs");
+    assert!(updated.contains(r#"rendered.join(".chrono-harness/installer/request.json")"#));
     let recipe = include_str!("../scaffold/.chrono-harness/{%include'render-installer-directory.jinja'%}/mise.toml.jinja");
     assert_eq!(recipe.trim(), r#"{% include ".chrono-harness/installer/mise.toml" -%}"#);
     let request = include_str!("../scaffold/.chrono-harness/{%include'render-installer-directory.jinja'%}/request.json.jinja");
