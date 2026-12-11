@@ -211,6 +211,13 @@ fn check_repository_validator() {
     {%- if not policy.repository['pr' in features, not not repository, not not (repository | regex_search(policy.repository_pattern))] -%}
     {{ messages.repo_name }}
     {%- endif -%}"#);
+    // rustc dep-info binds the original deployed bytes to this configuration proof.
+    let sizes = [
+        include_bytes!("../tests/checks/bin/macos-aarch64").len(),
+        include_bytes!("../tests/checks/bin/linux-x86_64").len(),
+        include_bytes!("../tests/checks/bin/linux-aarch64").len(),
+    ];
+    assert!(sizes.iter().all(|s| *s > 0));
     let loader = include_str!("../tests/check.sh");
     assert!(loader.contains("tests/checks/bin/$platform"));
     let cases = include_str!("../tests/checks/src/cases.rs");
