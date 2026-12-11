@@ -37,7 +37,6 @@ diff -u render-selection.jinja "$stage/render-selection.jinja"
 diff -u .chrono-harness/install-target.sh "$stage/install-target.sh"
 "$stage/install-target" --delivery > "$stage/delivery_decisions.py"
 diff -u .github/delivery_decisions.py "$stage/delivery_decisions.py"
-node --test tests/roadmap.test.cjs
 PYTHONDONTWRITEBYTECODE=1 python3 tests/test_landed_dependency.py
 PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" python tests/test_publish_pin.py
 PYTHONDONTWRITEBYTECODE=1 uv run --no-project --python ">=3.11" --with-requirements .github/requirements.txt python tests/test_release.py
@@ -194,10 +193,8 @@ copier copy --defaults --vcs-ref HEAD \
   -d repository=sample/strict-example -d dev_branch= -d check_os=macos-15 -d required_check="Host check" \
   -d 'strict_host_adapters={"binary":"chrono-example","verus_macro_crate":"chrono_example","ci_tools":["chrono-harness","verus"]}' \
   . "$stage/strict"
-for program in .github/roadmap.cjs .chrono-harness/install-tools.sh; do
-  digest=$(shasum -a 256 "$stage/strict/$program" | cut -d ' ' -f 1)
-  grep -Fq "$digest" "$stage/strict/.chrono-harness/ci/host_adapters.rs"
-done
+digest=$(shasum -a 256 "$stage/strict/.chrono-harness/install-tools.sh" | cut -d ' ' -f 1)
+grep -Fq "$digest" "$stage/strict/.chrono-harness/ci/host_adapters.rs"
 printf 'defaults:\n  install_tools: false\n  registered_check: false\n' > "$stage/copier-settings.yml"
 COPIER_SETTINGS_PATH="$stage/copier-settings.yml" copier copy --defaults --vcs-ref HEAD \
   -d repository=sample/.github "$PWD" "$stage/settings-override"
@@ -240,7 +237,6 @@ if grep -Eq 'fn (installer|workflow|deployed_roadmap)\(' "$root"; then
   echo "Installation-only adapter references CI, release or roadmap files" >&2
   exit 1
 fi
-cmp .github/roadmap.cjs "$stage/chinese/.github/roadmap.cjs"
 cmp .github/workflows/issue-roadmap.yml "$stage/chinese/.github/workflows/issue-roadmap.yml"
 cmp .github/workflows/release.yml "$stage/copier/.github/workflows/release.yml"
 grep -q '^  build:' "$stage/binary/.github/workflows/release.yml"
