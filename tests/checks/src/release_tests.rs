@@ -838,6 +838,197 @@ fn provenance() -> Result<(), String> {
     }
     Ok(())
 }
+fn named_ref(name: &str, commit: &str) -> Value {
+    json!({"ref":format!("refs/{name}"),"object":{"type":"commit","sha":commit}})
+}
+
+fn publisher_env(temp: &std::path::Path, mode: &str, tag: &str) -> Env {
+    Env([
+        ("MODE", mode),
+        ("TAG", tag),
+        ("SOURCE_SHA", SHA),
+        ("DIST", temp.to_str().unwrap()),
+        ("PREVIEW", TAG),
+        ("PROOF", "checked"),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.into(), v.into()))
+    .collect())
+}
+
+struct Publisher {
+    expected: VecDeque<Call>,
+    bodies: VecDeque<Value>,
+}
+impl Commands for Publisher {
+    fn execute(&mut self, command: &str, args: &[String]) -> Result<Reply, String> {
+        let call = self
+            .expected
+            .pop_front()
+            .ok_or_else(|| format!("unexpected {command} {args:?}"))?;
+        if command != "gh" || call.args != args {
+            return Err(format!(
+                "expected gh {:?}; received {command} {args:?}",
+                call.args
+            ));
+        }
+        Ok(call.reply)
+    }
+    fn body(&mut self, value: &Value) -> Result<String, String> {
+        let expected = self
+            .bodies
+            .pop_front()
+            .ok_or_else(|| format!("unexpected write {value}"))?;
+        if &expected != value {
+            return Err(format!("expected {expected}; received {value}"));
+        }
+        Ok("request.json".into())
+    }
+}
+fn run_publisher(
+    calls: Vec<Call>,
+    bodies: Vec<Value>,
+    env: &Env,
+) -> Result<Option<String>, String> {
+    let mut publisher = Publisher {
+        expected: calls.into(),
+        bodies: bodies.into(),
+    };
+    let result = publish_script(
+        &mut Github {
+            repo: REPOSITORY,
+            commands: &mut publisher,
+        },
+        env,
+        true,
+    );
+    if !publisher.expected.is_empty() || !publisher.bodies.is_empty() {
+        return Err(format!(
+            "{} requests and {} writes skipped: {result:?}",
+            publisher.expected.len(),
+            publisher.bodies.len()
+        ));
+    }
+    result.map_err(|e| e.to_string())
+}
+fn patch(tail: &str, value: Value) -> Call {
+    let mut call = http_ok(tail, value);
+    call.args[2] = "PATCH".into();
+    call.args.extend(["--input".into(), "request.json".into()]);
+    call
+}
+
+fn repeated_landing() -> Result<(), String> {
+    let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let mut env = publisher_env(temp.path(), "preview", "v1.2.3-alpha.20");
+    env.0
+        .insert("LANDING".into(), json!({"sha":SHA}).to_string());
+    let old = "v1.2.3-alpha.17";
+    for (commit, public) in [(SHA, true), (SHA, false), (PREVIOUS, true)] {
+        let mut calls = vec![
+            fixed_config(REPOSITORY, SHA, &json!({"kind":"copier"})),
+            http_ok(
+                "git/matching-refs/tags/v1.2.3-alpha.",
+                json!([named_ref(&format!("tags/{old}"), commit)]),
+            ),
+        ];
+        if commit == SHA {
+            calls.push(if public {
+                http_ok(
+                    &format!("releases/tags/{old}"),
+                    json!({"tag_name":old,"draft":false,"prerelease":true,"assets":[]}),
+                )
+            } else {
+                api(
+                    &format!("releases/tags/{old}"),
+                    404,
+                    "Not Found",
+                    Value::Null,
+                )
+            });
+        } else {
+            calls.push(api(
+                "releases/tags/v1.2.3-alpha.20",
+                422,
+                "Unprocessable Entity",
+                json!({"message":"new release requested"}),
+            ));
+        }
+        let result = run_publisher(calls, vec![], &env);
+        if commit != SHA {
+            expect_error(result, "new release requested")?
+        } else if !public {
+            expect_error(result, "unfinished preview")?
+        } else if result?
+            != Some(format!(
+                "Dependency landing {SHA} already has preview {old}"
+            ))
+        {
+            return Err("the public sibling was not recovered".into());
+        }
+    }
+    Ok(())
+}
+
+fn checked_main(next: &str, before: &str, returned: &str, paginated: bool) -> Result<(), String> {
+    let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let stable = "v0.1.0";
+    let env = publisher_env(temp.path(), "stable", stable);
+    let draft = json!({"id":455959087,"tag_name":stable,"target_commitish":SHA,"draft":true,"prerelease":false,"assets":[]});
+    let old_release = json!({"id":11,"tag_name":TAG,"draft":false,"prerelease":true,"assets":[]});
+    let tag_ref = || http_ok("git/ref/tags/v0.1.0", named_ref("tags/v0.1.0", SHA));
+    let draft_response = || http_ok("releases/455959087", draft.clone());
+    let mut calls = vec![fixed_config(REPOSITORY, SHA, &json!({"kind":"copier"}))];
+    let mut bodies = vec![];
+    if paginated {
+        calls.push(api("releases/tags/v0.1.0", 404, "Not Found", Value::Null));
+        calls.push(http_ok(
+            "releases?per_page=100&page=1",
+            json!(vec![json!({"tag_name":"other"}); 100]),
+        ));
+        calls.push(http_ok("releases?per_page=100&page=2", json!([draft])));
+    } else {
+        calls.push(http_ok("releases/tags/v0.1.0", draft.clone()));
+    }
+    calls.extend([
+        http_ok(
+            &format!("git/ref/tags/{TAG}"),
+            named_ref(&format!("tags/{TAG}"), SHA),
+        ),
+        http_ok(&format!("releases/tags/{TAG}"), old_release),
+        tag_ref(),
+        tag_ref(),
+        draft_response(),
+        tag_ref(),
+        draft_response(),
+        tag_ref(),
+        http_ok("git/ref/heads/main", named_ref("heads/main", before)),
+    ]);
+    if before != SHA {
+        calls.push(patch("git/refs/heads/main", named_ref(returned, next)));
+        bodies.push(json!({"sha":SHA,"force":false}));
+    }
+    let passes = before == SHA || (returned == "heads/main" && next == SHA);
+    if passes {
+        let mut published = draft;
+        published["draft"] = json!(false);
+        calls.push(patch("releases/455959087", published));
+        bodies.push(json!({"draft":false}));
+    }
+    let result = run_publisher(calls, bodies, &env);
+    if passes {
+        result.map(|_| ())
+    } else {
+        expect_error(result, "ref")
+    }
+}
+
+fn main_writes() -> Result<(), String> {
+    checked_main(SHA, PREVIOUS, "heads/unrelated", false)?;
+    checked_main(SHA, PREVIOUS, "heads/main", false)?;
+    checked_main(SHA, SHA, "heads/main", false)
+}
+
 fn reject_event_before_configuration() -> Result<(), String> {
     use chrono_host_release::verified_recipe::template_plan::host::Github as Planner;
     let cases = [
@@ -883,6 +1074,15 @@ pub fn run(name: &str) -> Result<(), String> {
             binary_origins(1, true),
             "different release workflow or producing attempt",
         ),
+        "test_same_commit_reuses_the_published_preview_and_another_commit_does_not" => {
+            repeated_landing()
+        }
+        "test_main_update_uses_its_response_and_rejects_a_different_ref_before_publication" => {
+            main_writes()
+        }
+        "test_real_draft_api_shape_uses_the_release_id" => {
+            checked_main(SHA, SHA, "heads/main", true)
+        }
         "test_dispatch_requires_landed_consumer" => missing_adoption(),
         "test_skipped_or_wrong_platform_does_not_prove_adoption" => both_platform_jobs(),
         "test_validates_both_downloads" => binary_downloads(),
