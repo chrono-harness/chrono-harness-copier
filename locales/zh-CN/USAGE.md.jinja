@@ -43,7 +43,7 @@
 
 首次设置后提交同步的指南和宿主文件。在没有父提交的首个提交上运行 `mise run harness-check`，按宿主登记盘点实际跟踪的文件。后续使用 `chrono-worktree start` 创建工作树，在其中提交变更并运行同一检查。报告包含 registration、filemap、projects、routes、cost、mixed 和 workflow。安装脚本、选版配置和对应证明的变更会选择 `test:host-installation`。结果和操作回执在 `.chrono-harness/state/`。
 
-创建 PR 前，在已运行检查的工作树中执行 `mise exec -- chrono-ci worktree-origin --context .chrono-harness/state/local/context.json`，将输出置于 PR 正文首行。CI 据此核对工作分支及其起始提交。
+生成的 `.chrono-harness/ci/github.json` 默认使用本地工作树记录。本地检查通过后，运行 `mise exec -- chrono-ci worktree-origin --context .chrono-harness/state/local/context.json`，将输出置于 PR 正文首行。宿主若将 `full_contexts.worktree_origin.source` 设为 `github-branch-publication`，请在 PR 正文写明改动与验证结果。检测器从 GitHub 分支活动核对来源，此模式下正文含本地工作树记录会使检测失败。
 
 添加项目文件时，在 `.chrono-harness/FILEMAP.json` 登记文件、负责方和测试依赖，在 `.chrono-harness/projects.json` 声明实际命令。未登记的新文件会让检查失败，并在结果中给出路径。
 {% endif %}
