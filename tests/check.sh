@@ -27,14 +27,8 @@ fi
 # its output to the fragment the actual render consumes.
 MISE_EXEC_AUTO_INSTALL=false mise exec -- verus --no-cheating --no-external-by-default --compile --edition=2021 \
   -o "$stage/install-target" verification/install_target.rs
-"$stage/install-target" --selection > "$stage/install-policy.sh"
-diff -u .chrono-harness/install-policy.sh "$stage/install-policy.sh"
-"$stage/install-target" > "$stage/install-target.jinja"
-diff -u install-target.jinja "$stage/install-target.jinja"
 "$stage/install-target" --render-selection > "$stage/render-selection.jinja"
 diff -u render-selection.jinja "$stage/render-selection.jinja"
-"$stage/install-target" --self-install-target > "$stage/install-target.sh"
-diff -u .chrono-harness/install-target.sh "$stage/install-target.sh"
 "$stage/install-target" --delivery > "$stage/delivery_decisions.py"
 diff -u .github/delivery_decisions.py "$stage/delivery_decisions.py"
 PYTHONDONTWRITEBYTECODE=1 python3 tests/test_landed_dependency.py
@@ -229,15 +223,13 @@ for tool in instructions cache registration diagnostics host-bootstrap host-rele
 done
 copier copy --defaults --vcs-ref HEAD \
   -d 'features=["judge-ci","verus"]' . "$stage/judge-ci-verus"
+copier copy --defaults --vcs-ref HEAD \
+  -d 'features=["test-git"]' -d tool_install_channels=stable \
+  -d 'tool_versions={"chrono-test-git":"v1.2.3","chrono-test-git-profile":"preview"}' . "$stage/install-channels"
 uv run --no-project --python ">=3.11" python tests/check_render.py "$stage/empty" "$stage/selected" "$stage/default" "$stage/diagnostics" "$stage/host-bootstrap" "$stage/host-release" "$stage/inputs" "$stage/judge-routes" "$stage/judge-cost" "$stage/worktree" "$stage/judge-filemap" "$stage/judge-mixed" "$stage/judge-projects" "$stage/judge-ci" "$stage/judge-workflow" "$stage/test-git"
 
 uv run --no-project --python ">=3.11" --with-requirements "$copier_requirements" python tests/check_update.py "$stage"
 
-# Install and update a rendered tool pair entirely through mocked command boundaries.
-copier copy --defaults --vcs-ref HEAD \
-  -d 'features=["test-git"]' -d tool_install_channels=stable \
-  -d 'tool_versions={"chrono-test-git":"v1.2.3","chrono-test-git-profile":"preview"}' . "$stage/install-channels"
-uv run --no-project --python ">=3.11" python tests/test_install.py "$stage/install-channels" "$stage/test-git" "$stage/default"
 
 # Exercise the Copier validation path and retain the first reported error.
 reject_render() {

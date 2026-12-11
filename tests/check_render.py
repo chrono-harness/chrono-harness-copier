@@ -12,6 +12,36 @@ check = TestCase()
 
 empty, selected, full, diagnostics, bootstrap, release, inputs, routes, cost, worktree, filemap, mixed, projects, judge_ci, workflow, test_git = map(Path, sys.argv[1:])
 manifest = Path(".config/mise/conf.d/chrono-harness.toml")
+installer_dir = Path(".chrono-harness/installer")
+self_request = json.loads((installer_dir / "request.json").read_text())
+self_pins = tomllib.loads(manifest.read_text())["tools"]
+seed = (installer_dir / "mise.toml").read_bytes()
+check.assertEqual(self_request["selection"], "mise-overlay")
+check.assertIs(self_request["bind_registered"], True)
+check.assertEqual([r["command"] for r in self_request["tools"]],
+                  sorted(key[5:] for key in self_pins if key.startswith("http:chrono-")))
+for host in (full, selected, diagnostics, bootstrap, release, inputs, routes, cost, worktree,
+             filemap, mixed, projects, judge_ci, workflow, test_git, full.parent / "install-channels"):
+    pins = tomllib.loads((host / manifest).read_text())["tools"]
+    request = json.loads((host / installer_dir / "request.json").read_text())
+    check.assertEqual((host / installer_dir / "mise.toml").read_bytes(), seed)
+    check.assertEqual(request["selection"], "receipt")
+    check.assertEqual(request["bind_registered"], (host / ".chrono-harness/config.json").is_file())
+    check.assertEqual(request["resolver"], self_request["resolver"])
+    check.assertEqual([r["command"] for r in request["tools"]],
+                      sorted(key[5:] for key in pins if key.startswith("http:chrono-")))
+    for tool in request["tools"]:
+        name = tool["command"]
+        url = pins[f"http:{name}"]["platforms"]["linux-x64"]["url"]
+        check.assertEqual(tool["repository"], url.split("github.com/")[1].split("/releases/")[0])
+        expected = {"chrono-test-git": "v1.2.3", "chrono-test-git-profile": "preview"} if host.name == "install-channels" else {}
+        check.assertEqual(tool["selector"], expected.get(name, "pinned"))
+    check.assertEqual((host / ".chrono-harness/install-tools.sh").read_bytes(),
+                      Path(".chrono-harness/install-tools.sh").read_bytes())
+check.assertFalse((empty / installer_dir).exists())
+no_tools = full.parent / "empty-custom-check"
+check.assertFalse((no_tools / installer_dir).exists())
+check.assertEqual((no_tools / ".chrono-harness/install-tools.sh").read_text(), "#!/bin/sh\nexec mise install\n")
 chinese = full.parent / "chinese"
 for host, branches, runner, name in (
     (full, ["dev", "main"], "ubuntu-24.04", "check"),
