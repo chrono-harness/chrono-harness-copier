@@ -1,4 +1,5 @@
 //! Release contract cases run by the original Python unittest command.
+mod landings;
 use chrono_host_release::publication::{Commands, Reply};
 use chrono_host_release::verified_recipe::template_publish::host::{Env, Github, publish_script};
 use serde_json::{Value, json};
@@ -151,6 +152,16 @@ fn observe_plan(
     kind: &str,
     workflow_revision: &str,
 ) -> Result<Value, String> {
+    observe_repo(REPOSITORY, calls, event, kind, workflow_revision)
+}
+
+fn observe_repo(
+    repo: &str,
+    calls: Vec<Call>,
+    event: Value,
+    kind: &str,
+    workflow_revision: &str,
+) -> Result<Value, String> {
     use chrono_host_release::verified_recipe::template_plan::host::Github as Planner;
     let mut commands = GitHub {
         expected: calls.into(),
@@ -158,7 +169,7 @@ fn observe_plan(
     let result = Planner {
         commands: &mut commands,
     }
-    .plan_script(REPOSITORY, &event, kind, workflow_revision);
+    .plan_script(repo, &event, kind, workflow_revision);
     if !commands.expected.is_empty() {
         return Err(format!(
             "{} expected requests were skipped; error {:?}",
@@ -1082,6 +1093,22 @@ pub fn run(name: &str) -> Result<(), String> {
         }
         "test_real_draft_api_shape_uses_the_release_id" => {
             checked_main(SHA, SHA, "heads/main", true)
+        }
+        "test_recovery_and_native_event_preserve_selected_commit_and_real_attempt" => {
+            landings::both_events()
+        }
+        "test_config_and_preview_are_selected_at_the_tested_commit" => {
+            landings::tested_configuration()
+        }
+        "test_ordinary_codeql_completion_skips_and_attempt_mismatch_fails" => {
+            landings::ordinary_and_mismatch()
+        }
+        "test_attempt_configuration_and_ineligible_pull_cannot_publish" => landings::invalid_pull(),
+        "test_source_and_promotion_revalidate_the_same_pull_and_workflow_attempts" => {
+            landings::promote_pull()
+        }
+        "test_stable_promotion_revalidates_the_published_attempt_and_both_parents" => {
+            landings::promote_codeql()
         }
         "test_dispatch_requires_landed_consumer" => missing_adoption(),
         "test_skipped_or_wrong_platform_does_not_prove_adoption" => both_platform_jobs(),
