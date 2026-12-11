@@ -57,7 +57,7 @@ run = [
 {% if 'instructions' in features %}
     "mise exec -- chrono-instructions sync-rules --host-root .",
 {% endif %}
-    "sh .chrono-harness/setup-check-retention.sh",
+    {{ tools.retention_setup_command | to_json }},
 ]
 {% elif 'instructions' in features %}
 run = [{{ install | to_json }}, "mise exec -- chrono-instructions sync-rules --host-root ."]
