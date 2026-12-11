@@ -36,4 +36,12 @@ pub fn accepts_merge(expect_conflict: bool, observed_conflict: bool, preserved: 
     if expect_conflict { observed_conflict } else { !observed_conflict && preserved }
 }
 
+pub fn continue_after(code:u8)->(result:Result<(),u8>)
+    ensures result == if code==0 {Ok(())} else {Err(code)},
+{if code==0 {Ok(())} else {Err(code)}}
+
+pub fn acquire_lease(managed:bool,actions:bool,checkout:bool,physical:bool)->(lease:bool)
+    ensures lease == (!managed && !actions && checkout && physical),
+{!managed && !actions && checkout && physical}
+
 }

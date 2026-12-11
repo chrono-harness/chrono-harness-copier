@@ -1,3 +1,5 @@
+mod cases;
+mod checkout;
 mod policy;
 mod update;
 
@@ -5,7 +7,11 @@ use std::{env, path::PathBuf, process::ExitCode};
 
 fn main() -> ExitCode {
     let mut arguments = env::args_os().skip(1);
-    match (arguments.next(), arguments.next(), arguments.next()) {
+    let first = arguments.next();
+    if first.as_deref() == Some(std::ffi::OsStr::new("check")) {
+        return checkout::check(arguments.next().as_deref());
+    }
+    match (first, arguments.next(), arguments.next()) {
         (Some(command), Some(stage), None) if command == "update" => {
             match update::check(&PathBuf::from(stage)) {
                 Ok(()) => ExitCode::SUCCESS,
