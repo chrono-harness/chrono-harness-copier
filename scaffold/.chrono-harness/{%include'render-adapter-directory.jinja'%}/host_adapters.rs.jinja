@@ -99,6 +99,7 @@ pub fn installed_config() -> (s: &'static str) {
 }
 
 {% endif %}{% if render.install -%}
+{% set script %}{% include "scaffold/.chrono-harness/{%include'render-tools.jinja'%}.jinja" %}{% endset -%}
 {% set install_hash = script | hash('sha256') -%}
 {% if render.registered_check %}pub fn registered_ci_workflow() -> (source: &'static str) {
     include_str!("../../.github/workflows/harness-check.yml")
