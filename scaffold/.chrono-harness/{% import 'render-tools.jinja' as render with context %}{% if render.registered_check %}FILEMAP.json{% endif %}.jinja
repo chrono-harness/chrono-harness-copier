@@ -101,7 +101,8 @@
     ,{"path": ".chrono-harness/maintain-checks.json", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [], "verification": {"role": "data", "roots": []}}
 {% endif -%}
 {% if local_check_retention -%}
-    ,{"path": ".chrono-harness/setup-check-retention.sh", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": []}
+    ,{"path": ".chrono-harness/default-retention.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [], "verification": {"role": "data", "roots": []}}
+    ,{"path": ".chrono-harness/retention-setup/mise.toml", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [], "verification": {"role": "data", "roots": []}}
 {% endif -%}
   ],
   "project_edges": [

@@ -76,9 +76,11 @@ check.assertTrue("uses:" not in merge_workflow and merge_workflow.count("run:") 
 
 retention_host = full.parent / "local-check-retention"
 policy = Path(".chrono-harness/retention.json")
+default_policy = Path(".chrono-harness/default-retention.json")
 request = Path(".chrono-harness/maintain-checks.json")
 for host in (empty, full, selected):
-    check.assertTrue(not (host / policy).exists() and not (host / request).exists())
+    for optional_file in (policy, default_policy, request, Path(".chrono-harness/retention-setup/mise.toml")):
+        check.assertFalse((host / optional_file).exists())
 retention_config = tomllib.loads((retention_host / manifest).read_text())
 check.assertEqual(set(retention_config["tools"]), {"http:chrono-harness"})
 check.assertEqual(retention_config["tasks"]["harness-maintain-checks"]["run"], f"chrono-harness retention --host-root . --request {request}")
@@ -114,9 +116,23 @@ with tempfile.TemporaryDirectory() as mock_directory:
             expected, "chrono-harness\n", "chrono-host-bootstrap\n"
         ))
 check.assertFalse((retention_host / policy).exists())
+template_policy = json.loads((retention_host / default_policy).read_bytes())
+check.assertEqual(template_policy["max_lifetime_seconds"], 86400)
+check.assertEqual(template_policy["producers"]["check-original"], [".chrono-harness/state/"])
+setup_recipe = tomllib.loads((retention_host / ".chrono-harness/retention-setup/mise.toml").read_text())
+check.assertEqual(set(setup_recipe["tools"]), {"http:chrono-retention-setup"})
+check.assertEqual(set(setup_recipe["tools"]["http:chrono-retention-setup"]["platforms"]), {"linux-x64", "macos-arm64"})
 check.assertEqual(retention_config["tasks"]["harness-setup"]["run"], [
-    "sh .chrono-harness/install-tools.sh", "sh .chrono-harness/setup-check-retention.sh"
+    "sh .chrono-harness/install-tools.sh",
+    "mise -C .chrono-harness/retention-setup exec http:chrono-retention-setup -- "
+    f"chrono-retention-setup retention --host-root ../.. --install-default {default_policy}",
 ])
+retained = full.parent / "retained-release"
+rendered = {path.relative_to(retained).as_posix() for path in retained.rglob("*") if path.is_file() or path.is_symlink()}
+registered = {row["path"] for row in json.loads((retained / ".chrono-harness/FILEMAP.json").read_text())["files"]}
+# The runner creates the host-owned file during setup, after Copier renders these inputs.
+check.assertEqual(rendered | {policy.as_posix()}, registered)
+check.assertFalse((retained / policy).exists())
 check.assertFalse((empty / manifest).exists())
 config = tomllib.loads((selected / manifest).read_text())
 check.assertEqual(set(config["tools"]), {"http:chrono-pr"})

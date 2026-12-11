@@ -145,18 +145,6 @@ if copier copy --defaults --vcs-ref HEAD \
   exit 1
 fi
 grep -Fq 'Enter a fixed file path under .chrono-harness/state/' "$stage/invalid-checks.log"
-(
-  cp -R "$stage/local-check-retention" "$stage/retention-update"
-  cd "$stage/retention-update"
-  sh .chrono-harness/setup-check-retention.sh
-  python3 -c 'import json, unittest; p=json.load(open(".chrono-harness/retention.json")); unittest.TestCase().assertEqual((p["max_lifetime_seconds"], p["producers"]["check-original"]), (86400, [".chrono-harness/state/"]))'
-  echo '{"custom":"host-owned"}' >.chrono-harness/retention.json
-  sh .chrono-harness/setup-check-retention.sh
-  grep -Fxq '{"custom":"host-owned"}' .chrono-harness/retention.json
-  for path in retention.json maintain-checks.json setup-check-retention.sh; do
-    test ! -e "$stage/empty/.chrono-harness/$path"
-  done
-)
 # Render the self-hosted publisher and both choices of the host release contract.
 source_plan=$(cat .chrono-harness/release.json)
 binary_plan=$(python3 -c 'import json,sys; p=json.load(sys.stdin); p.update(kind="binary",version_policy="explicit",binary="demo",build="tools/build.sh"); print(json.dumps(p))' < .chrono-harness/release.json)
@@ -172,19 +160,6 @@ done
 # The setup-owned retention policy is part of the combined host's first commit.
 copier copy --defaults --vcs-ref HEAD -d repository=sample/retained-release \
   -d local_check_retention=true -d "release_plan=$source_plan" . "$stage/retained-release"
-(
-  cd "$stage/retained-release"
-  sh .chrono-harness/setup-check-retention.sh
-  python3 - <<'CHECK_REGISTRY'
-import json
-from pathlib import Path
-
-paths = {path.as_posix() for path in Path(".").rglob("*") if path.is_file() or path.is_symlink()}
-registered = {row["path"] for row in json.loads(Path(".chrono-harness/FILEMAP.json").read_text())["files"]}
-if paths != registered:
-    raise SystemExit(f"Unregistered: {sorted(paths - registered)}; absent: {sorted(registered - paths)}")
-CHECK_REGISTRY
-)
 # A host can keep roadmap automation while opting out of every locally installed tool.
 test ! -e "$stage/copier/.config/mise/conf.d/chrono-harness.toml"
 test ! -e "$stage/empty/.chrono-harness/install-tools.sh"
