@@ -16,42 +16,22 @@ pub(crate) fn selection(disabled: bool, has_override: bool) -> (action: Selectio
 }
 
 #[derive(Clone, Copy)]
-enum Platform { Linux, Mac, Unsupported }
-
-fn platform(linux: bool, mac: bool) -> (p: Platform)
-    requires !(linux && mac),
-    ensures (p is Linux) == linux, (p is Mac) == mac, (p is Unsupported) == (!linux && !mac),
-{
-    if linux { Platform::Linux } else if mac { Platform::Mac } else { Platform::Unsupported }
-}
+enum Platform { Linux, Mac }
 
 struct PlatformFields {
     key: &'static str,
-    other: &'static str,
     asset: &'static str,
     seed: u8,
-    linux: u8,
-    macos: u8,
 }
 
-// Arguments 2 and 3 are Linux/macOS seed digests at startup, and current/other
-// checksums when serializing the host-independent selection.
-fn platform_fields(p: Platform) -> (f: Option<PlatformFields>)
+fn platform_fields(p: Platform) -> (f: PlatformFields)
     ensures
-        f.is_some() == !(p is Unsupported),
-        p is Linux ==> f.unwrap().key@ == "linux-x64"@ && f.unwrap().other@ == "macos-arm64"@
-            && f.unwrap().asset@ == "linux-x86_64"@ && f.unwrap().seed == 2
-            && f.unwrap().linux == 2 && f.unwrap().macos == 3,
-        p is Mac ==> f.unwrap().key@ == "macos-arm64"@ && f.unwrap().other@ == "linux-x64"@
-            && f.unwrap().asset@ == "macos-aarch64"@ && f.unwrap().seed == 3
-            && f.unwrap().linux == 3 && f.unwrap().macos == 2,
+        p is Linux ==> f.key@ == "linux-x64"@ && f.asset@ == "linux-x86_64"@ && f.seed == 2,
+        p is Mac ==> f.key@ == "macos-arm64"@ && f.asset@ == "macos-aarch64"@ && f.seed == 3,
 {
     match p {
-        Platform::Linux => Some(PlatformFields { key: "linux-x64", other: "macos-arm64",
-            asset: "linux-x86_64", seed: 2, linux: 2, macos: 3 }),
-        Platform::Mac => Some(PlatformFields { key: "macos-arm64", other: "linux-x64",
-            asset: "macos-aarch64", seed: 3, linux: 3, macos: 2 }),
-        Platform::Unsupported => None,
+        Platform::Linux => PlatformFields { key: "linux-x64", asset: "linux-x86_64", seed: 2 },
+        Platform::Mac => PlatformFields { key: "macos-arm64", asset: "macos-aarch64", seed: 3 },
     }
 }
 
@@ -98,7 +78,7 @@ pub(crate) fn emit_digest_columns() {
     check_install_requests();
     println!("{{%- set digest_column = {{");
     for platform in [Platform::Linux, Platform::Mac] {
-        let fields = platform_fields(platform).unwrap();
+        let fields = platform_fields(platform);
         println!("    '{}': {},", fields.asset, fields.seed);
     }
     println!("}} -%}}");
@@ -132,7 +112,7 @@ mise bin-paths >> "$GITHUB_PATH"
     let actual: Vec<_> = pins.lines().filter(|line| line.contains("checksum =")).collect();
     let mut expected = Vec::new();
     for platform in [Platform::Linux, Platform::Mac] {
-        let fields = platform_fields(platform).unwrap();
+        let fields = platform_fields(platform);
         expected.push(format!(
             r#"{} = {{ url = "https://github.com/{{{{ record[0] }}}}/releases/download/v{{{{ record[1] }}}}/{{{{ command }}}}-{}", checksum = "sha256:{{{{ record[{}] }}}}" }}"#,
             fields.key, fields.asset, fields.seed
@@ -153,4 +133,3 @@ chrono-instructions publish-rules --locale en > "$snapshot/published-rules.en.js
 mv "$snapshot"/*.json .chrono-harness/
 """"#);
 }
-
