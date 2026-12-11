@@ -241,6 +241,145 @@ fn wrong_preview() -> Result<(), String> {
     Ok(())
 }
 
+const PREVIOUS: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+fn reference(commit: &str) -> Value {
+    json!({"object":{"type":"commit","sha":commit}})
+}
+
+fn release(tag: &str) -> Value {
+    json!({"tag_name":tag,"draft":false,"prerelease":false,"published_at":"2026-12-01T00:00:00Z"})
+}
+
+fn explicit_complete() -> Result<(), String> {
+    let tag = "v0.1.0";
+    let result = observe_plan(
+        vec![
+            fixed_config(REPOSITORY, SHA, &release_config("0.1.0")),
+            raw_get(
+                REPOSITORY,
+                &format!("compare/{SHA}...dev"),
+                json!({"status":"ahead"}),
+            ),
+            raw_get(
+                REPOSITORY,
+                &format!("git/matching-refs/tags/{tag}"),
+                json!([{"ref":format!("refs/tags/{tag}")}]),
+            ),
+            raw_get(REPOSITORY, &format!("releases/tags/{tag}"), release(tag)),
+            raw_get(REPOSITORY, &format!("git/ref/tags/{tag}"), reference(SHA)),
+            raw_get(
+                REPOSITORY,
+                &format!("compare/{SHA}...main"),
+                json!({"status":"identical"}),
+            ),
+        ],
+        push_event(),
+        "workflow_run",
+        SHA,
+    )?;
+    if result != json!({"mode":"complete","tag":tag,"sha":SHA}) {
+        return Err(result.to_string());
+    }
+    Ok(())
+}
+
+fn rolling(floor: &str, relation: &str, pages: bool) -> Result<Value, String> {
+    let config = json!({"kind":"copier","version":floor,"version_policy":"next_patch","check":{"file":"check.yml"}});
+    let tag = "v0.1.0";
+    let mut calls = vec![fixed_config(REPOSITORY, SHA, &config)];
+    if pages {
+        let history: Vec<_> = (0..100).map(|n| release(&format!("v0.0.{n}"))).collect();
+        calls.push(raw_get(
+            REPOSITORY,
+            "releases?per_page=100&page=1",
+            json!(history),
+        ));
+        calls.push(raw_get(
+            REPOSITORY,
+            "releases?per_page=100&page=2",
+            json!([release(tag)]),
+        ));
+    } else {
+        calls.push(raw_get(
+            REPOSITORY,
+            "releases?per_page=100&page=1",
+            json!([release(tag)]),
+        ));
+    }
+    calls.extend([
+        raw_get(
+            REPOSITORY,
+            &format!("git/ref/tags/{tag}"),
+            reference(PREVIOUS),
+        ),
+        raw_get(
+            REPOSITORY,
+            &format!("compare/{PREVIOUS}...main"),
+            json!({"status":"ahead"}),
+        ),
+        raw_get(
+            REPOSITORY,
+            &format!("compare/{PREVIOUS}...{SHA}"),
+            json!({"status":relation}),
+        ),
+    ]);
+    if relation == "ahead" {
+        let version = if floor == "2.0.0" { "2.0.0" } else { "0.1.1" };
+        calls.push(raw_get(
+            REPOSITORY,
+            &format!("compare/{SHA}...dev"),
+            json!({"status":"ahead"}),
+        ));
+        calls.push(raw_get(
+            REPOSITORY,
+            &format!("git/matching-refs/tags/v{version}"),
+            json!([]),
+        ));
+    }
+    observe_plan(calls, push_event(), "workflow_run", SHA)
+}
+
+fn rolling_version(pages: bool) -> Result<(), String> {
+    for (floor, wanted) in [("0.1.0", "v0.1.1-alpha.15"), ("2.0.0", "v2.0.0-alpha.15")] {
+        let result = rolling(floor, "ahead", pages)?;
+        if result != json!({"mode":"preview","sha":SHA,"tag":wanted}) {
+            return Err(result.to_string());
+        }
+    }
+    Ok(())
+}
+
+fn released_candidate() -> Result<(), String> {
+    for relation in ["identical", "behind"] {
+        let result = rolling("0.1.0", relation, false)?;
+        if result != json!({"mode":"complete","tag":"v0.1.0","sha":PREVIOUS}) {
+            return Err(result.to_string());
+        }
+    }
+    let error = rolling("0.1.0", "diverged", false).unwrap_err();
+    if !error.contains("diverges") {
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn reject_rolling_binary() -> Result<(), String> {
+    let mut config = release_config("0.1.0");
+    config["version_policy"] = json!("next_patch");
+    let error = observe_plan(
+        vec![fixed_config(REPOSITORY, SHA, &config)],
+        push_event(),
+        "workflow_run",
+        SHA,
+    )
+    .unwrap_err();
+    if !error.contains("Copier") {
+        return Err(error);
+    }
+    Ok(())
+}
+
 fn reject_event_before_configuration() -> Result<(), String> {
     use chrono_host_release::verified_recipe::template_plan::host::Github as Planner;
     let cases = [
@@ -287,6 +426,11 @@ pub fn run(name: &str) -> Result<(), String> {
         }
         "test_late_check_uses_the_version_from_its_checked_source" => late_check(),
         "test_preview_rejects_wrong_events" => wrong_preview(),
+        "test_published_stable_finishes_the_plan" => explicit_complete(),
+        "test_stable_semver_increments_and_host_can_plan_a_major" => rolling_version(false),
+        "test_all_release_pages_reach_the_selector" => rolling_version(true),
+        "test_previously_released_source_is_terminal" => released_candidate(),
+        "test_source_plan_never_relabels_a_binary" => reject_rolling_binary(),
         _ => Err(format!("unknown release test {name}")),
     }
 }
