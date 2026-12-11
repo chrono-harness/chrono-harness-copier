@@ -5,7 +5,7 @@ fail() { echo "$*" >&2; exit 1; }
 . ./.chrono-harness/install-policy.sh
 . ./.chrono-harness/install-target.sh
 if [ "${CHRONO_TOOL_CHANNEL+x}" = x ]; then validate_override "$CHRONO_TOOL_CHANNEL"; fi
-select_platform "$(uname -s)-$(uname -m)" a993a03da1855439a31a1b61574968953cb5637c3c03ba27a04e51a87c6032a4 b54fe6d0d63ee7b9607866c3d063074a7d1b27f81289992f8a8bae2a6a2bd762
+select_platform "$(uname -s)-$(uname -m)" 2b45bf955ca252da1d16459410d1a3844719beeddfd310b5e5179e3c1e5a5ffe c9f82ac42e28ab1a8f785b5502baa8c52e31b8d17ac84bbcadc143b0f25f92ad
 registry=.chrono-harness/config.json
 [ ! -L .chrono-harness ] && [ ! -L "$registry" ] && [ -f "$registry" ] || fail "Expected a regular host config: $registry"
 config=$(jq -er --arg platform "$asset" '
@@ -52,7 +52,7 @@ resolve_dynamic() {
         downloads=$(mktemp -d "$temp_parent/chrono-install.XXXXXXXX")
         seed=$downloads/chrono-host-release
         curl --disable --proto '=https' --proto-redir '=https' --fail --silent --show-error --location \
-            "https://github.com/chrono-harness/chrono-harness-host-release/releases/download/v0.1.16-alpha.4/chrono-host-release-$asset?request=${downloads##*/}" -o "$seed"
+            "https://github.com/chrono-harness/chrono-harness-host-release/releases/download/v0.1.16-alpha.11/chrono-host-release-$asset?request=${downloads##*/}" -o "$seed"
         verify "$seed" "$seed_sha"
         chmod 700 "$seed"
     fi
