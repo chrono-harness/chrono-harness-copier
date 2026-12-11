@@ -13,7 +13,10 @@ fn main() -> ExitCode {
     let mut arguments = env::args_os().skip(1);
     let first = arguments.next();
     if first.as_deref() == Some(std::ffi::OsStr::new("check")) {
-        return checkout::check(arguments.next().as_deref());
+        let Some(script) = arguments.next() else {
+            return ExitCode::from(2);
+        };
+        return checkout::check(std::path::Path::new(&script), arguments.next().as_deref());
     }
     match (first, arguments.next(), arguments.next()) {
         (Some(command), Some(stage), None) if command == "render" => {
