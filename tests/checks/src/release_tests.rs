@@ -380,6 +380,120 @@ fn reject_rolling_binary() -> Result<(), String> {
     Ok(())
 }
 
+fn read_pages(repository: &str, tail: &str, rows: Value) -> Call {
+    let mut call = raw_get(repository, tail, rows);
+    call.args
+        .splice(1..1, ["--paginate".into(), "--slurp".into()]);
+    call
+}
+
+fn consumer_config(downstream: &str, workflow: &str) -> Value {
+    json!({"kind":"copier","version":"0.1.0","check":{"file":"check.yml"},"consumer":{
+        "repository":downstream,"branch":"dev","workflow":workflow,"pin":".chrono-harness/template-answers.yml","jobs":["copier"],"step":"render"
+    }})
+}
+
+fn adopted_run() -> Value {
+    serde_json::from_str(include_str!("../../fixtures/adoption-run.json"))
+        .expect("registered GitHub adoption fixture")
+}
+
+fn dispatch_event() -> Value {
+    json!({"repository":{"full_name":REPOSITORY},"ref":"refs/heads/dev"})
+}
+
+fn consumer_lookup(run: &Value, filtered: Value) -> Vec<Call> {
+    let downstream = run["repository"]["full_name"].as_str().unwrap();
+    let commit = run["head_sha"].as_str().unwrap();
+    let workflow = "template-adoption.yml";
+    vec![
+        fixed_config(REPOSITORY, SHA, &consumer_config(downstream, workflow)),
+        raw_get(downstream, "git/ref/heads/dev", reference(commit)),
+        raw_get(
+            downstream,
+            &format!(
+                "actions/workflows/{workflow}/runs?event=push&branch=dev&head_sha={commit}&status=success&per_page=1"
+            ),
+            json!({"workflow_runs":filtered}),
+        ),
+    ]
+}
+
+fn jobs(run: &Value, data: Value) -> Call {
+    let downstream = run["repository"]["full_name"].as_str().unwrap();
+    read_pages(
+        downstream,
+        &format!(
+            "actions/runs/{}/attempts/{}/jobs?per_page=100",
+            run["id"], run["run_attempt"]
+        ),
+        data,
+    )
+}
+
+fn stopped_after_selected(mut calls: Vec<Call>, selected: &Value) -> Result<(), String> {
+    let mut stop = jobs(selected, json!([]));
+    stop.reply.exit = 73;
+    calls.push(stop);
+    let error = observe_plan(calls, dispatch_event(), "workflow_dispatch", SHA).unwrap_err();
+    if !error.contains("73") {
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn filtered_success() -> Result<(), String> {
+    let first = adopted_run();
+    let mut older = first.clone();
+    older["id"] = json!(23);
+    older["run_attempt"] = json!(2);
+    let calls = consumer_lookup(&first, json!([first, older]));
+    stopped_after_selected(calls, &first)
+}
+
+fn fallback_success() -> Result<(), String> {
+    let row = adopted_run();
+    let downstream = row["repository"]["full_name"].as_str().unwrap();
+    let commit = row["head_sha"].as_str().unwrap();
+    let wrong: Vec<_> = [
+        ("path", json!(".github/workflows/pr-adoption.yml")),
+        ("event", json!("workflow_dispatch")),
+        ("head_branch", json!("main")),
+        ("head_sha", json!(PREVIOUS)),
+        ("status", json!("in_progress")),
+        ("conclusion", json!("failure")),
+        ("repository", json!({"full_name":"other/repo"})),
+        ("head_repository", json!({"full_name":"other/repo"})),
+        ("head_repository", Value::Null),
+    ]
+    .into_iter()
+    .map(|(key, value)| {
+        let mut r = row.clone();
+        r[key] = value;
+        r
+    })
+    .collect();
+    for matched in [false, true] {
+        let mut calls = consumer_lookup(&row, json!([]));
+        let last = if matched { json!([row]) } else { json!([]) };
+        calls.push(read_pages(
+            downstream,
+            &format!("actions/runs?head_sha={commit}&per_page=100"),
+            json!([{"workflow_runs":wrong},{"workflow_runs":last}]),
+        ));
+        if matched {
+            stopped_after_selected(calls, &row)?;
+        } else {
+            let error =
+                observe_plan(calls, dispatch_event(), "workflow_dispatch", SHA).unwrap_err();
+            if !error.contains("no successful template-adoption.yml push") {
+                return Err(error);
+            }
+        }
+    }
+    Ok(())
+}
+
 fn reject_event_before_configuration() -> Result<(), String> {
     use chrono_host_release::verified_recipe::template_plan::host::Github as Planner;
     let cases = [
@@ -431,6 +545,8 @@ pub fn run(name: &str) -> Result<(), String> {
         "test_all_release_pages_reach_the_selector" => rolling_version(true),
         "test_previously_released_source_is_terminal" => released_candidate(),
         "test_source_plan_never_relabels_a_binary" => reject_rolling_binary(),
+        "test_selects_first_success_from_the_filtered_fixed_workflow" => filtered_success(),
+        "test_missing_workflow_result_uses_the_matching_repository_run" => fallback_success(),
         _ => Err(format!("unknown release test {name}")),
     }
 }
