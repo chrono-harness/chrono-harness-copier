@@ -104,7 +104,8 @@
       "PATH",
       "RUSTUP_HOME",
       "RUSTUP_TOOLCHAIN",
-      "TMPDIR"
+      "TMPDIR",
+      "UV_CACHE_DIR"
     ],
     "values": {},
     "credential_environment": [
@@ -1138,6 +1139,7 @@
           "tool:python3",
           "input:render-opt-homebrew-cellar-uv-0-10-12-bin-uv",
           "tool:uv",
+          "environment:UV_CACHE_DIR",
           "input:render-usr-bin-git",
           "input:render-usr-bin-diff",
           "input:render-usr-bin-sed",

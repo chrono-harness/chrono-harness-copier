@@ -234,12 +234,13 @@ fn check_repository_validator() {
 #[verifier::external]
 fn check_landing_reader() {
     let workflow = include_str!("../scaffold/.github/workflows/{% if check_landed_dependencies %}check-landed-dependency.yml{% endif %}");
-    let (_, choice) = workflow.split_once("id: report-reader\n        uses: chrono-harness/chrono-harness-ci@")
+    let (checkout, choice) = workflow.split_once("id: report-reader\n        uses: chrono-harness/chrono-harness-ci@")
         .expect("missing pinned landing reader");
     let (revision, steps) = choice.split_once('\n').expect("missing landing check steps");
     assert!(fixed_action_oid(revision.as_bytes()), "landing reader needs a fixed action revision");
+    assert!(checkout.contains("ref: ${{ github.workflow_sha }}\n          path: workflow\n          sparse-checkout: .github/landed_report.py\n          sparse-checkout-cone-mode: false"));
     let (_, reader) = steps.split_once("id: check\n").expect("missing landed check");
-    let (_, output) = reader.split_once(r#"run: '"$REPORT_READER" landed-report "$BASE" "$CANDIDATE" --runner .chrono-harness/bin/chrono-harness --upload-prefix host'"#)
+    let (_, output) = reader.split_once(r#"run: python3 ../workflow/.github/landed_report.py "$BASE" "$CANDIDATE""#)
         .expect("landing reader must use the selected host and its runner");
     assert!(reader.contains("REPORT_READER: ${{ steps.report-reader.outputs.executable }}"));
     assert!(output.contains("if: always()"));

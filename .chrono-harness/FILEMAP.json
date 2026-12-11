@@ -765,6 +765,11 @@
           },
           {
             "kind": "runtime-input",
+            "from": "environment:UV_CACHE_DIR",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
             "from": "input:render-usr-bin-git",
             "to": "project:copier-tests"
           },
@@ -1516,6 +1521,11 @@
           {
             "kind": "runtime-input",
             "from": "tool:uv",
+            "to": "project:copier-tests"
+          },
+          {
+            "kind": "runtime-input",
+            "from": "environment:UV_CACHE_DIR",
             "to": "project:copier-tests"
           },
           {
