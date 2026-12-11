@@ -1,5 +1,7 @@
 use vstd::prelude::verus;
 
+#[path = "../tests/checks/src/policy.rs"]
+mod update_policy;
 mod delivery;
 mod install_selection;
 mod roadmap_lock;

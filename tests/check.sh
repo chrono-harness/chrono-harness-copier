@@ -228,7 +228,7 @@ copier copy --defaults --vcs-ref HEAD \
   -d 'tool_versions={"chrono-test-git":"v1.2.3","chrono-test-git-profile":"preview"}' . "$stage/install-channels"
 uv run --no-project --python ">=3.11" python tests/check_render.py "$stage/empty" "$stage/selected" "$stage/default" "$stage/diagnostics" "$stage/host-bootstrap" "$stage/host-release" "$stage/inputs" "$stage/judge-routes" "$stage/judge-cost" "$stage/worktree" "$stage/judge-filemap" "$stage/judge-mixed" "$stage/judge-projects" "$stage/judge-ci" "$stage/judge-workflow" "$stage/test-git"
 
-uv run --no-project --python ">=3.11" --with-requirements "$copier_requirements" python tests/check_update.py "$stage"
+CARGO_TARGET_DIR="$stage/check-build" cargo run --quiet --locked --manifest-path tests/checks/Cargo.toml -- update "$stage"
 
 
 # Exercise the Copier validation path and retain the first reported error.
