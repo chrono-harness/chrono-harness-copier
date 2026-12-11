@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: '583888fa8e5f1a8e0c2c87f24563e2ee0cae7648'
+          ref: '9ec2b1954fe2946b4b9cd8a873d9c119bb5790be'
           fetch-depth: 0
           persist-credentials: false
       - run: sh .chrono-harness/ci/bootstrap.sh
@@ -23,9 +23,9 @@ jobs:
           task_root="$RUNNER_TEMP/copier-242"
           chrono-worktree start --host-root . --config .chrono-harness/worktree.json --kind integration --name 242-project-language --path "$task_root"
           cd "$task_root"
-          test "$(git rev-parse HEAD)" = 583888fa8e5f1a8e0c2c87f24563e2ee0cae7648
-          git merge --ff-only ee7be455429bc414580c477473d76e1ce3a9b612
-          test "$(git rev-parse HEAD)" = ee7be455429bc414580c477473d76e1ce3a9b612
+          test "$(git rev-parse HEAD)" = 9ec2b1954fe2946b4b9cd8a873d9c119bb5790be
+          git merge --ff-only ec71913b70902d7bd426e8188cdb34ac62e61088
+          test "$(git rev-parse HEAD)" = ec71913b70902d7bd426e8188cdb34ac62e61088
           mise trust
           sh .chrono-harness/install-tools.sh
           mise exec -- .chrono-harness/bin/chrono-harness check
