@@ -41,6 +41,7 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
             .stdout(File::create(&output)?))?;
         run(Command::new("diff").arg("-u").arg(original).arg(output))?;
     }
+    run(Command::new("node").args(["--test", "tests/roadmap.test.cjs"]))?;
     run(Command::new("python3")
         .env("PYTHONDONTWRITEBYTECODE", "1")
         .arg("tests/test_landed_dependency.py"))?;

@@ -1,8 +1,8 @@
-const { spawn } = require('node:child_process')
+const childProcess = require('node:child_process')
 const { createInterface } = require('node:readline')
 
 async function run(github, request) {
-  const child = spawn('chrono-host-release', ['roadmap-client-v1'], {
+  const child = childProcess.spawn('chrono-host-release', ['roadmap-client-v1'], {
     stdio: ['pipe', 'pipe', 'inherit'],
   })
   let failure
@@ -16,12 +16,13 @@ async function run(github, request) {
   })
   let terminal
   let rejected
+  let milestones
   try {
     await send(request)
     for await (const line of lines) {
       const message = JSON.parse(line)
       if (terminal) throw new Error('Unexpected message after roadmap result')
-      if (message.done || message.rejected) {
+      if (message.done || message.rejected || message.failed_command) {
         terminal = message
         child.stdin.end()
         continue
@@ -33,11 +34,15 @@ async function run(github, request) {
         const data = message.paginate
           ? await github.paginate(method, message.params)
           : (await method.call(group, message.params))?.data
+        // The caller can retain both objects returned by its Octokit client.
+        if (message.namespace === 'issues' && message.method === 'listMilestones') milestones = data
+        if (message.namespace === 'issues' && message.method === 'createMilestone') milestones.push(data)
         reply = { data: data ?? null }
         rejected = undefined
       } catch (error) {
         rejected = { error }
-        reply = { error: { status: error?.status ?? null } }
+        const status = error?.status
+        reply = { error: { status: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null } }
       }
       await send(reply)
     }
@@ -45,6 +50,11 @@ async function run(github, request) {
     const status = await closed
     if (failure) throw failure
     if (terminal?.rejected && rejected && status === 2) throw rejected.error
+    if (terminal?.failed_command && status === 2) {
+      throw Object.assign(new Error('Command failed: chrono-host-release ' + terminal.failed_command), {
+        status, signal: child.signalCode, output: [null, '', null], pid: child.pid, stdout: '', stderr: null,
+      })
+    }
     if (!terminal?.done || status !== 0) throw new Error('Roadmap process ended before successful completion')
   } finally {
     messages.close()
