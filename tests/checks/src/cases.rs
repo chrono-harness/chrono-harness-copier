@@ -718,31 +718,7 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         ])
         .arg(stage.join("judge-ci-verus")))?;
     run(copier(root).args(["copy", "--defaults", "--vcs-ref", "HEAD", "-d", "features=[\"test-git\"]", "-d", "tool_install_channels=stable", "-d", "tool_versions={\"chrono-test-git\":\"v1.2.3\",\"chrono-test-git-profile\":\"preview\"}", "."]).arg(stage.join("install-channels")))?;
-    run(Command::new("uv")
-        .args([
-            "run",
-            "--no-project",
-            "--python",
-            ">=3.11",
-            "python",
-            "tests/check_render.py",
-        ])
-        .arg(stage.join("empty"))
-        .arg(stage.join("selected"))
-        .arg(stage.join("default"))
-        .arg(stage.join("diagnostics"))
-        .arg(stage.join("host-bootstrap"))
-        .arg(stage.join("host-release"))
-        .arg(stage.join("inputs"))
-        .arg(stage.join("judge-routes"))
-        .arg(stage.join("judge-cost"))
-        .arg(stage.join("worktree"))
-        .arg(stage.join("judge-filemap"))
-        .arg(stage.join("judge-mixed"))
-        .arg(stage.join("judge-projects"))
-        .arg(stage.join("judge-ci"))
-        .arg(stage.join("judge-workflow"))
-        .arg(stage.join("test-git")))?;
+    crate::render::check(stage).map_err(Failure::Native)?;
     crate::update::check(stage).map_err(Failure::Native)?;
     // Validate the expected first diagnostic for each invalid selection.
     let invalid_pin_plan = {

@@ -1,0 +1,936 @@
+//! Validate the files produced by the installed Copier renderer.
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    env,
+    ffi::OsStr,
+    fs,
+    os::unix::fs::symlink,
+    path::{Path, PathBuf},
+    process::{Command, ExitCode},
+};
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+const MANIFEST: &str = ".config/mise/conf.d/chrono-harness.toml";
+const INSTALLER: &str = ".chrono-harness/installer";
+const ANSWERS: &str = ".chrono-harness/template-answers.yml";
+const USAGE: &str = ".chrono-harness/USAGE.md";
+const ROADMAP: &str = ".github/workflows/issue-roadmap.yml";
+const AUTO_MERGE: &str = ".github/workflows/dependabot-auto-merge.yml";
+const DEPENDABOT: &str = ".github/dependabot.yml";
+const LANDING: &str = ".github/workflows/check-landed-dependency.yml";
+const REQUEST: &str = ".chrono-harness/maintain-checks.json";
+const DEFAULT_POLICY: &str = ".chrono-harness/default-retention.json";
+const POLICY: &str = ".chrono-harness/retention.json";
+const LICENSE: &str = "docs/licenses/trureturing-Apache-2.0.txt";
+const FILEMAP: &str = ".chrono-harness/FILEMAP.json";
+const CONFIG: &str = ".chrono-harness/config.json";
+const PLATFORMS: [(&str, &str); 2] = [
+    ("linux-x86_64", "linux-x64"),
+    ("macos-aarch64", "macos-arm64"),
+];
+
+macro_rules! ensure {
+    ($condition:expr) => {
+        if !($condition) {
+            return Err(format!(
+                "render assertion failed at line {}: {}",
+                line!(),
+                stringify!($condition)
+            )
+            .into());
+        }
+    };
+}
+fn text(root: &Path, p: &str) -> Result<String> {
+    Ok(fs::read_to_string(root.join(p))?)
+}
+fn read(root: &Path, p: &str) -> Result<Value> {
+    Ok(serde_json::from_slice(&fs::read(root.join(p))?)?)
+}
+fn toml(root: &Path, p: &str) -> Result<Value> {
+    let t: toml::Value = toml::from_str(&text(root, p)?)?;
+    Ok(serde_json::to_value(t)?)
+}
+fn string(v: &Value) -> Result<&str> {
+    v.as_str().ok_or_else(|| "expected a string".into())
+}
+fn rows(v: &Value) -> Result<&Vec<Value>> {
+    v.as_array().ok_or_else(|| "expected an array".into())
+}
+fn keys(v: &Value) -> Result<BTreeSet<String>> {
+    Ok(v.as_object()
+        .ok_or("expected an object")?
+        .keys()
+        .cloned()
+        .collect())
+}
+fn set(items: &[&str]) -> BTreeSet<String> {
+    items.iter().map(|s| s.to_string()).collect()
+}
+fn item<'a>(v: &'a Value, field: &str, s: &str) -> Result<&'a Value> {
+    rows(v)?
+        .iter()
+        .find(|r| r[field] == s)
+        .ok_or_else(|| format!("missing {field} {s}").into())
+}
+fn contains(text: &str, fragments: &[&str]) -> Result<()> {
+    for s in fragments {
+        if !text.contains(s) {
+            return Err(format!("missing {s}").into());
+        }
+    }
+    Ok(())
+}
+fn files(root: &Path) -> Result<BTreeSet<String>> {
+    fn visit(root: &Path, dir: &Path, out: &mut BTreeSet<String>) -> Result<()> {
+        for e in fs::read_dir(dir)? {
+            let e = e?;
+            let path = e.path();
+            let ty = e.file_type()?;
+            if ty.is_dir() {
+                visit(root, &path, out)?
+            } else if ty.is_file() || ty.is_symlink() {
+                out.insert(
+                    path.strip_prefix(root)?
+                        .to_str()
+                        .ok_or("non-UTF-8 rendered path")?
+                        .to_owned(),
+                );
+            }
+        }
+        Ok(())
+    }
+    let mut out = BTreeSet::new();
+    visit(root, root, &mut out)?;
+    Ok(out)
+}
+fn installer(stage: &Path) -> Result<()> {
+    let own = Path::new(".");
+    let request = read(own, ".chrono-harness/installer/request.json")?;
+    let pins = toml(own, MANIFEST)?;
+    let commands = |request: &Value, pins: &Value| -> Result<bool> {
+        let got = rows(&request["tools"])?
+            .iter()
+            .map(|r| string(&r["command"]))
+            .collect::<Result<Vec<_>>>()?;
+        let desired: Vec<_> = keys(pins)?
+            .into_iter()
+            .filter(|name| name.starts_with("http:chrono-"))
+            .map(|k| k["http:".len()..].to_owned())
+            .collect();
+        let actual = got
+            .iter()
+            .map(|name| name.as_bytes().to_owned())
+            .collect::<Vec<_>>();
+        let expected = desired
+            .iter()
+            .map(|name| name.as_bytes().to_owned())
+            .collect::<Vec<_>>();
+        Ok(crate::policy::command_list_matches(&actual, &expected))
+    };
+    ensure!(
+        request["selection"] == "mise-overlay"
+            && request["bind_registered"] == true
+            && commands(&request, &pins["tools"])?
+    );
+    let seed = fs::read(own.join(INSTALLER).join("mise.toml"))?;
+    for name in [
+        "default",
+        "selected",
+        "diagnostics",
+        "host-bootstrap",
+        "host-release",
+        "inputs",
+        "judge-routes",
+        "judge-cost",
+        "worktree",
+        "judge-filemap",
+        "judge-mixed",
+        "judge-projects",
+        "judge-ci",
+        "judge-workflow",
+        "test-git",
+        "install-channels",
+    ] {
+        let host = stage.join(name);
+        let pins = toml(&host, MANIFEST)?;
+        let r = read(&host, ".chrono-harness/installer/request.json")?;
+        ensure!(fs::read(host.join(INSTALLER).join("mise.toml"))? == seed);
+        ensure!(
+            r["selection"] == "receipt"
+                && r["bind_registered"] == host.join(CONFIG).is_file()
+                && r["resolver"] == request["resolver"]
+                && commands(&r, &pins["tools"])?
+        );
+        for tool in rows(&r["tools"])? {
+            let command = string(&tool["command"])?;
+            let url =
+                string(&pins["tools"][format!("http:{command}")]["platforms"]["linux-x64"]["url"])?;
+            let repo = url
+                .split_once("github.com/")
+                .ok_or("invalid tool URL")?
+                .1
+                .split_once("/releases/")
+                .ok_or("invalid release URL")?
+                .0;
+            let selector = match (name, command) {
+                ("install-channels", "chrono-test-git") => "v1.2.3",
+                ("install-channels", "chrono-test-git-profile") => "preview",
+                _ => "pinned",
+            };
+            ensure!(tool["repository"] == repo && tool["selector"] == selector);
+        }
+        ensure!(
+            fs::read(host.join(".chrono-harness/install-tools.sh"))?
+                == fs::read(".chrono-harness/install-tools.sh")?
+        );
+    }
+    for name in ["empty", "empty-custom-check"] {
+        ensure!(!stage.join(name).join(INSTALLER).exists());
+    }
+    ensure!(
+        text(
+            &stage.join("empty-custom-check"),
+            ".chrono-harness/install-tools.sh"
+        )? == "#!/bin/sh\nexec mise install\n"
+    );
+    Ok(())
+}
+fn languages_and_workflows(stage: &Path) -> Result<()> {
+    let full = stage.join("default");
+    let chinese = stage.join("chinese");
+    let empty = stage.join("empty");
+    let selected = stage.join("selected");
+    for (name, branches, runner, title) in [
+        ("default", json!(["dev", "main"]), "ubuntu-24.04", "check"),
+        ("strict", json!(["main"]), "macos-15", "Host check"),
+    ] {
+        let host = stage.join(name);
+        let ci = read(&host, ".chrono-harness/ci/github.json")?;
+        let list = &ci["collection"];
+        ensure!(
+            list["push_branches"] == branches
+                && list["pull_request_branches"] == branches
+                && list["name"] == title
+        );
+        ensure!(
+            list["runs_on"] == runner
+                && ci["units"]["setup"]["runs_on"] == runner
+                && ci["job_gating"]["detector"]["runs_on"] == runner
+        );
+        ensure!(host.join(string(&ci["standalone_profile"])?).is_file());
+    }
+    for (host, language, label) in [
+        (&full, "en", "Refresh the root guide"),
+        (&chinese, "zh-CN", "刷新根指南"),
+    ] {
+        ensure!(text(host, ANSWERS)?.contains(&format!("language: {language}")));
+        ensure!(
+            toml(host, MANIFEST)?["env"]["CHRONO_INSTRUCTIONS_LOCALE"] == language
+                && text(host, USAGE)?.contains(label)
+        );
+    }
+    ensure!(
+        text(&full, ROADMAP)?.contains("CHRONO_ROADMAP_LANGUAGE: en")
+            && !empty.join(ROADMAP).exists()
+            && fs::read(chinese.join(ROADMAP))? == fs::read(ROADMAP)?
+    );
+    let mut templates = vec![PathBuf::from(".github/PULL_REQUEST_TEMPLATE.md")];
+    for entry in fs::read_dir(".github/ISSUE_TEMPLATE")? {
+        let path = entry?.path();
+        if path.extension() == Some(OsStr::new("yml")) {
+            templates.push(path);
+        }
+    }
+    for path in templates {
+        ensure!(
+            fs::read(full.join(&path))? == fs::read(Path::new("locales/en").join(&path))?
+                && fs::read(chinese.join(&path))? == fs::read(&path)?
+                && !empty.join(&path).exists()
+        );
+    }
+    ensure!(
+        !empty.join(DEPENDABOT).exists()
+            && !empty.join(AUTO_MERGE).exists()
+            && full.join(AUTO_MERGE).is_file()
+    );
+    contains(
+        &text(&full, DEPENDABOT)?,
+        &[
+            "package-ecosystem: github-actions",
+            "interval: daily",
+            "chrono-harness/*",
+        ],
+    )?;
+    ensure!(!text(&full, ANSWERS)?.contains("release_verifier_workflow:"));
+    let manual = stage.join("expiring-checks");
+    ensure!(
+        fs::read(manual.join(DEPENDABOT))? == fs::read(selected.join(DEPENDABOT))?
+            && !manual.join(AUTO_MERGE).exists()
+    );
+    for p in [LANDING, ".github/landed_report.py"] {
+        ensure!(selected.join(p).is_file() && !full.join(p).exists());
+    }
+    ensure!(
+        fs::read(selected.join(".github/landed_dependency.py"))?
+            == fs::read(".github/landed_dependency.py")?
+            && !manual.join(LANDING).exists()
+    );
+    contains(
+        &text(&selected, DEPENDABOT)?,
+        &[
+            "package-ecosystem: cargo",
+            "/crates/a",
+            "/crates/b",
+            "groups:",
+            "interval: daily",
+            "package-ecosystem: github-actions",
+            "target-branch: release",
+            "target-branch: dev",
+        ],
+    )?;
+    ensure!(text(&selected, AUTO_MERGE)?.contains(r#"branches: ["dev"]"#));
+    let host = stage.join("local-check-retention");
+    let d = text(&host, DEPENDABOT)?;
+    ensure!(!d.contains("target-branch: dev") && d.contains("target-branch: release"));
+    let merge = text(&host, AUTO_MERGE)?;
+    contains(
+        &merge,
+        &[
+            "github.event.pull_request.base.ref == github.event.repository.default_branch",
+            "pull_request:",
+            "github.event.pull_request.user.login == 'dependabot[bot]'",
+            "github.event.pull_request.head.repo.full_name == github.repository",
+            "!github.event.pull_request.head.repo.fork",
+            "!github.event.pull_request.draft",
+            "contents: write",
+            "pull-requests: write",
+            "github.event.pull_request.head.sha",
+            r#"gh pr merge --auto --merge --match-head-commit "$HEAD_SHA" "$PR_URL""#,
+        ],
+    )?;
+    ensure!(
+        !merge.contains("branches:")
+            && !merge.contains("uses:")
+            && merge.matches("run:").count() == 1
+    );
+    Ok(())
+}
+
+// The checked deployment invokes the fixture through symlinks in an otherwise empty PATH.
+pub fn timer_mock() -> Option<ExitCode> {
+    let invoked = env::args_os().next()?;
+    let name = Path::new(&invoked).file_name()?.to_str()?;
+    let (expected, variable) = match name {
+        "chrono-host-bootstrap" => ("native-scratch maintain 45".to_owned(), "NATIVE_STATUS"),
+        "chrono-harness" => (
+            format!("retention --host-root . --request {REQUEST}"),
+            "REPORT_STATUS",
+        ),
+        _ => return None,
+    };
+    if env::args().skip(1).collect::<Vec<_>>().join(" ") != expected {
+        return Some(ExitCode::from(98));
+    }
+    println!("{name}");
+    Some(ExitCode::from(
+        env::var(variable)
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
+    ))
+}
+fn retention(stage: &Path) -> Result<()> {
+    for name in ["empty", "default", "selected"] {
+        for path in [
+            POLICY,
+            DEFAULT_POLICY,
+            REQUEST,
+            ".chrono-harness/retention-setup/mise.toml",
+        ] {
+            ensure!(!stage.join(name).join(path).exists());
+        }
+    }
+    let host = stage.join("local-check-retention");
+    let combined = stage.join("expiring-checks");
+    let config = toml(&host, MANIFEST)?;
+    let command = toml(&combined, MANIFEST)?;
+    ensure!(keys(&config["tools"])? == set(&["http:chrono-harness"]));
+    ensure!(
+        config["tasks"]["harness-maintain-checks"]["run"]
+            == format!("chrono-harness retention --host-root . --request {REQUEST}")
+    );
+    ensure!(read(&host, REQUEST)? == json!({"operation":"maintain"}));
+    ensure!(
+        read(&combined, REQUEST)?
+            == json!({"operation":"maintain","expire_local_check_slots":[".chrono-harness/state/collection/check.json",".chrono-harness/state/other/a b.json"]})
+    );
+    ensure!(
+        keys(&command["tools"])? == set(&["http:chrono-host-bootstrap", "http:chrono-harness"])
+    );
+    let tmp = tempfile::tempdir()?;
+    let exe = env::current_exe()?;
+    for tool in ["chrono-harness", "chrono-host-bootstrap"] {
+        symlink(&exe, tmp.path().join(tool))?;
+    }
+    for (native, report, expected) in [(0, 0, 0), (7, 0, 7), (0, 9, 9), (7, 9, 9)] {
+        let proved = crate::policy::maintain_exit(native, report);
+        ensure!(i32::from(proved) == expected);
+        let output = Command::new("/bin/sh")
+            .arg("-ec")
+            .arg(string(&command["tasks"]["harness-maintain-checks"]["run"])?)
+            .env("PATH", tmp.path())
+            .env("NATIVE_STATUS", native.to_string())
+            .env("REPORT_STATUS", report.to_string())
+            .output()?;
+        ensure!(
+            output.status.code() == Some(expected)
+                && output.stdout == b"chrono-harness\n"
+                && output.stderr == b"chrono-host-bootstrap\n"
+        );
+    }
+    ensure!(!host.join(POLICY).exists());
+    let policy = read(&host, DEFAULT_POLICY)?;
+    ensure!(
+        policy["max_lifetime_seconds"] == 86400
+            && policy["producers"]["check-original"] == json!([".chrono-harness/state/"])
+    );
+    let setup = toml(&host, ".chrono-harness/retention-setup/mise.toml")?;
+    ensure!(
+        keys(&setup["tools"])? == set(&["http:chrono-retention-setup"])
+            && keys(&setup["tools"]["http:chrono-retention-setup"]["platforms"])?
+                == set(&["linux-x64", "macos-arm64"])
+    );
+    ensure!(
+        config["tasks"]["harness-setup"]["run"]
+            == json!([
+                "sh .chrono-harness/install-tools.sh",
+                format!(
+                    "mise -C .chrono-harness/retention-setup exec http:chrono-retention-setup -- chrono-retention-setup retention --host-root ../.. --install-default {DEFAULT_POLICY}"
+                )
+            ])
+    );
+    let host = stage.join("retained-release");
+    let mut paths = files(&host)?;
+    paths.insert(POLICY.to_owned());
+    let registered = read(&host, FILEMAP)?;
+    let declared = rows(&registered["files"])?
+        .iter()
+        .map(|r| string(&r["path"]).map(str::to_owned))
+        .collect::<Result<BTreeSet<_>>>()?;
+    ensure!(
+        paths == declared
+            && !host.join(POLICY).exists()
+            && !stage.join("empty").join(MANIFEST).exists()
+    );
+    let selected = stage.join("selected");
+    let config = toml(&selected, MANIFEST)?;
+    ensure!(
+        keys(&config["tools"])? == set(&["http:chrono-pr"])
+            && read(&selected, ".chrono-harness/pr.json")?["base"] == "dev"
+            && selected
+                .join(".github/workflows/harness-check.yml")
+                .is_file()
+            && config["tasks"]["harness-check"]["run"] == "python3 check.py"
+    );
+    let host = stage.join("component-ci");
+    let workflow = text(&host, ".github/workflows/harness-check.yml")?;
+    contains(
+        &workflow,
+        &[
+            "uses: chrono-harness/chrono-harness-instructions@5be1e4d3869bc6541885f4fbb55cbb069c73a58d",
+            "uses: chrono-harness/chrono-harness-ci@499502d09a8b8bb5e675450e6b79bf6821980d52",
+        ],
+    )?;
+    ensure!(!workflow.contains("uses: chrono-harness/chrono-harness-pr@"));
+    let tools = workflow
+        .lines()
+        .find(|line| line.contains("ACTION_TOOLS:"))
+        .ok_or("missing action tools")?
+        .trim()
+        .split_once(": ")
+        .ok_or("invalid action tools")?
+        .1
+        .trim_matches('\'');
+    let names: BTreeSet<String> = serde_json::from_str(tools)?;
+    ensure!(names == set(&["http:chrono-ci", "http:chrono-instructions"]));
+    ensure!(
+        workflow
+            .find(r#">> "$GITHUB_ENV""#)
+            .ok_or("missing environment append")?
+            < workflow
+                .find("install-tools.sh")
+                .ok_or("missing install step")?
+    );
+    let updates = text(&host, DEPENDABOT)?;
+    contains(
+        &updates,
+        &[
+            "chrono-ci:\n        patterns:\n        - chrono-harness/chrono-harness-ci",
+            "chrono-instructions:\n        patterns:\n        - chrono-harness/chrono-harness-instructions",
+        ],
+    )?;
+    ensure!(!updates.contains("chrono-pr:"));
+    Ok(())
+}
+fn contracts(stage: &Path) -> Result<()> {
+    const OP: &str = "validate.rust-contracts";
+    const COMMAND: &str = "chrono-judge-registration";
+    for (name, enabled) in [("default", false), ("rust-contracts", true)] {
+        let host = stage.join(name);
+        let project = read(&host, ".chrono-harness/projects.json")?;
+        let actions = &project["scripts"][1]["actions"];
+        let inventory = read(&host, FILEMAP)?;
+        let plan = &inventory["execution_plans"]["test:host-installation"]["operations"];
+        ensure!(
+            rows(plan)?.contains(&json!(OP)) == enabled
+                && actions.get("rust-contracts").is_some() == enabled
+        );
+        if enabled {
+            ensure!(
+                actions["rust-contracts"]
+                    == json!({"operation":OP,"tool":COMMAND,"argv":["rust-contracts",CONFIG]})
+            );
+            let manifest = toml(&host, MANIFEST)?;
+            let pin = &manifest["tools"]["http:chrono-judge-registration"];
+            let parts = string(&pin["version"])?.split('.').collect::<Vec<_>>();
+            ensure!(
+                parts.len() == 3
+                    && parts
+                        .iter()
+                        .all(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
+            );
+            let runner = &manifest["tools"]["http:chrono-harness"];
+            let version = string(&runner["version"])?
+                .split('.')
+                .map(|s| s.parse::<u32>())
+                .collect::<std::result::Result<Vec<_>, _>>()?;
+            ensure!(version.as_slice() >= [0, 1, 35].as_slice());
+            let entry = read(&host, CONFIG)?;
+            for (platform, mise) in PLATFORMS {
+                let profile = read(&host, string(&entry["platforms"][platform])?)?;
+                ensure!(
+                    profile["runner"]["version"] == runner["version"]
+                        && runner["platforms"][mise]["checksum"]
+                            == format!("sha256:{}", string(&profile["runner"]["sha256"])?)
+                );
+                let registry = read(&host, string(&profile["registries"]["judges"])?)?;
+                let judge = item(&registry["judges"], "id", "registration")?;
+                let artifact = item(&profile["environment"]["inputs"], "id", COMMAND)?;
+                ensure!(
+                    judge["version"] == pin["version"]
+                        && judge["sha256"] == artifact["sha256"]
+                        && pin["platforms"][mise]["checksum"]
+                            == format!("sha256:{}", string(&judge["sha256"])?)
+                );
+                let binding = item(
+                    &profile["input_closure"]["bindings"],
+                    "id",
+                    "verify-host-installation",
+                )?;
+                ensure!(
+                    rows(&binding["inputs"])?.contains(&json!("input:chrono-judge-registration"))
+                );
+            }
+            let adapter = item(
+                &inventory["files"],
+                "path",
+                ".chrono-harness/ci/host_adapters.rs",
+            )?;
+            ensure!(
+                adapter["owner"] == "host-installation"
+                    && adapter["surface"] == "test"
+                    && adapter["verification"]["roots"][0]["operation"] == "verify.host-adapters"
+            );
+        }
+        ensure!(text(&host, "AGENTS.md")?.contains("#rust-contracts") == enabled);
+    }
+    let host = stage.join("custom-rust-contracts");
+    let tools = toml(&host, MANIFEST)?;
+    ensure!(
+        tools["tools"]
+            .get("http:chrono-judge-registration")
+            .is_some()
+            && tools["tools"].get("http:verus").is_some()
+            && !host.join(".github/workflows/harness-check.yml").exists()
+    );
+    ensure!(
+        text(&host, USAGE)?
+            .contains(r#"["rust-contracts", ".chrono-harness/config.json", "UNIT"]"#)
+    );
+    Ok(())
+}
+fn guides(stage: &Path) -> Result<()> {
+    for name in ["empty", "selected", "default"] {
+        let host = stage.join(name);
+        let guide = text(&host, "AGENTS.md")?;
+        ensure!(
+            fs::read_link(host.join("AGENTS.md"))? == Path::new("CLAUDE.md")
+                && host.join("CLAUDE.md").is_file()
+                && text(&host, "CLAUDE.md")? == guide
+        );
+        contains(
+            &guide,
+            &[
+                "https://github.com/chrono-harness/chrono-harness-main",
+                ".chrono-harness/USAGE.md",
+            ],
+        )?;
+        if name == "default" {
+            ensure!(read(&host, ".chrono-harness/rules.json")? == json!({"mode":"all"}));
+            contains(&guide, &["## job.wait", "## artifact.cleanup"])?;
+            for (sample, filename) in [
+                ("chinese", "published-rules.json"),
+                ("default", "published-rules.en.json"),
+            ] {
+                let feed = read(Path::new(".chrono-harness"), filename)?;
+                let mut expected = string(&feed["notice"])?.to_owned();
+                expected.push('\n');
+                for r in rows(&feed["rules"])? {
+                    expected.push_str(&format!(
+                        "\n## {}\n\n{}\n",
+                        string(&r["id"])?,
+                        string(&r["text"])?
+                    ));
+                }
+                let rendered = text(&stage.join(sample), "CLAUDE.md")?;
+                let block = rendered
+                    .split_once("<!-- chrono-instructions:begin -->")
+                    .ok_or("missing rule start")?
+                    .1
+                    .split_once("<!-- chrono-instructions:end -->")
+                    .ok_or("missing rule end")?
+                    .0
+                    .trim();
+                ensure!(block == expected.trim());
+            }
+            ensure!(
+                !host.join(".chrono-harness/published-rules.json").exists()
+                    && !text(&host, ANSWERS)?.contains("published_instruction_feeds")
+                    && host.join(LICENSE).is_file()
+            );
+        } else {
+            ensure!(
+                !host.join(".chrono-harness/rules.json").exists()
+                    && !guide.contains("## job.wait")
+                    && !host.join(LICENSE).exists()
+            );
+        }
+        ensure!(!host.join(".chrono-harness/instructions").exists());
+        let usage = text(&host, USAGE)?;
+        ensure!(usage.contains("Refresh the root guide") == (name == "default"));
+        if name == "selected" {
+            ensure!(usage.contains("mise exec -- chrono-pr pr-reminders"));
+        }
+    }
+    Ok(())
+}
+
+fn platform_registry(host: &Path, manifest: &Value) -> Result<()> {
+    let entry = read(host, CONFIG)?;
+    ensure!(keys(&entry["platforms"])? == set(&["linux-x86_64", "macos-aarch64"]));
+    let mut last = Value::Null;
+    for (platform, mise) in PLATFORMS {
+        let path = string(&entry["platforms"][platform])?;
+        let profile = read(host, path)?;
+        let registry = read(host, string(&profile["registries"]["judges"])?)?;
+        let judges = rows(&registry["judges"])?;
+        ensure!(registry["migration_validator"] == "workflow");
+        let workflow = item(&registry["judges"], "id", "workflow")?;
+        for id in ["routes", "projects"] {
+            ensure!(rows(&workflow["after"])?.contains(&json!(id)));
+        }
+        let got = judges
+            .iter()
+            .map(|j| string(&j["id"]).map(str::to_owned))
+            .collect::<Result<BTreeSet<_>>>()?;
+        ensure!(
+            got == set(&[
+                "registration",
+                "filemap",
+                "projects",
+                "routes",
+                "cost",
+                "mixed",
+                "workflow"
+            ])
+        );
+        let inventory = read(
+            host,
+            string(&profile["canonical_check"]["initial_profile"])?,
+        )?;
+        let p = &inventory["policy"];
+        ensure!(
+            p["units"].as_array().is_some_and(|u| !u.is_empty())
+                || p["units"].as_object().is_some_and(|u| !u.is_empty())
+        );
+        ensure!(p["registration_config"] == CONFIG && p["facts_config"] == CONFIG);
+        let executables = judges
+            .iter()
+            .map(|j| (&j["executable"], &j["sha256"]))
+            .chain(std::iter::once((
+                &profile["runner"]["path"],
+                &profile["runner"]["sha256"],
+            )));
+        for (exe, sha) in executables {
+            let basename = Path::new(string(exe)?)
+                .file_name()
+                .and_then(OsStr::to_str)
+                .ok_or("no program basename")?;
+            ensure!(
+                manifest[format!("http:{basename}")]["platforms"][mise]["checksum"]
+                    == format!("sha256:{}", string(sha)?)
+            );
+        }
+        last = read(host, string(&profile["registries"]["filemap"])?)?;
+        let configs = rows(&last["configuration_edges"]["configurations"])?
+            .iter()
+            .filter(|r| r["config"] == path)
+            .collect::<Vec<_>>();
+        ensure!(configs.len() == 1);
+        let mut required = BTreeSet::new();
+        for b in rows(&profile["input_closure"]["bindings"])? {
+            for source in rows(&b["inputs"])? {
+                required.insert((
+                    string(source)?.to_owned(),
+                    string(&b["consumer"])?.to_owned(),
+                    "runtime-input".to_owned(),
+                ));
+            }
+        }
+        let mut actual = rows(&configs[0]["edges"])?
+            .iter()
+            .map(|e| {
+                Ok((
+                    string(&e["from"])?.to_owned(),
+                    string(&e["to"])?.to_owned(),
+                    string(&e["kind"])?.to_owned(),
+                ))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        actual.sort();
+        ensure!(actual == required.into_iter().collect::<Vec<_>>());
+    }
+    let registered = rows(&last["files"])?
+        .iter()
+        .map(|r| Ok((string(&r["path"])?.to_owned(), r)))
+        .collect::<Result<BTreeMap<_, _>>>()?;
+    ensure!(
+        registered.keys().cloned().collect::<BTreeSet<_>>() == files(host)?
+            && registered["AGENTS.md"]["symlink"] == "CLAUDE.md"
+    );
+    let roles = registered
+        .values()
+        .map(|r| string(&r["verification"]["role"]).map(str::to_owned))
+        .collect::<Result<BTreeSet<_>>>()?;
+    ensure!(roles == set(&["data", "program"]));
+    Ok(())
+}
+fn tools(stage: &Path) -> Result<()> {
+    let full = stage.join("default");
+    let selected = stage.join("selected");
+    let config = toml(&full, MANIFEST)?;
+    let tools = &config["tools"];
+    platform_registry(&full, tools)?;
+    ensure!(!selected.join(CONFIG).exists());
+    ensure!(
+        config["tasks"]["harness-setup"]["run"]
+            == json!([
+                "sh .chrono-harness/install-tools.sh",
+                "mise exec -- chrono-instructions sync-rules --host-root ."
+            ])
+    );
+    ensure!(
+        toml(&selected, MANIFEST)?["tasks"]["harness-setup"]["run"]
+            == "sh .chrono-harness/install-tools.sh"
+    );
+    ensure!(
+        *tools == toml(Path::new("."), MANIFEST)?["tools"]
+            && tools["rust"] == json!({"version":"1.95.0","profile":"minimal"})
+    );
+    let mut expected = set(&[
+        "http:chrono-cache",
+        "http:chrono-ci",
+        "http:chrono-diagnostics",
+        "http:chrono-distribution",
+        "http:chrono-harness",
+        "http:chrono-host-bootstrap",
+        "http:chrono-host-release",
+        "http:chrono-inputs",
+        "http:chrono-instructions",
+        "http:chrono-judge-ci",
+        "http:chrono-judge-cost",
+        "http:chrono-judge-filemap",
+        "http:chrono-judge-mixed",
+        "http:chrono-judge-projects",
+        "http:chrono-judge-registration",
+        "http:chrono-judge-routes",
+        "http:chrono-judge-workflow",
+        "http:chrono-pr",
+        "http:chrono-test-git",
+        "http:chrono-test-git-profile",
+        "http:chrono-worktree",
+        "http:verus",
+    ]);
+    for name in &expected {
+        ensure!(keys(&tools[name]["platforms"])? == set(&["linux-x64", "macos-arm64"]));
+    }
+    expected.insert("rust".into());
+    ensure!(keys(tools)? == expected);
+    for name in ["verus", "judge-ci-verus"] {
+        let sample = stage.join(name);
+        let declared = toml(&sample, MANIFEST)?;
+        let d = &declared["tools"];
+        let mut expected = set(&["rust", "http:verus"]);
+        if name == "judge-ci-verus" {
+            expected.extend(keys(&toml(&stage.join("judge-ci"), MANIFEST)?["tools"])?);
+        }
+        ensure!(keys(d)? == expected);
+        for key in expected {
+            ensure!(d[&key] == tools[&key]);
+        }
+        ensure!(!text(&sample, ANSWERS)?.contains("tool_dependencies:"));
+    }
+    ensure!(text(&selected, "AGENTS.md")?.contains("业务源码位于 src/。"));
+    for (name, commands) in SELECTIONS {
+        let host = stage.join(name);
+        ensure!(
+            text(&host, "AGENTS.md")?.lines().next()
+                == Some("# chrono-harness/chrono-harness-copier project guide")
+                && text(&host, USAGE)?.lines().next()
+                    == Some("# chrono-harness/chrono-harness-copier tool guide")
+                && !host.join(".chrono-harness/pr.json").exists()
+        );
+        let d = toml(&host, MANIFEST)?;
+        let d = &d["tools"];
+        let expected = commands
+            .iter()
+            .map(|c| format!("http:{c}"))
+            .collect::<BTreeSet<_>>();
+        ensure!(keys(d)? == expected);
+        for k in expected {
+            ensure!(d[&k] == tools[&k]);
+        }
+    }
+    Ok(())
+}
+
+pub fn check(stage: &Path) -> Result<()> {
+    installer(stage)?;
+    languages_and_workflows(stage)?;
+    retention(stage)?;
+    contracts(stage)?;
+    guides(stage)?;
+    tools(stage)
+}
+
+const SELECTIONS: &[(&str, &[&str])] = &[
+    ("cache", &["chrono-cache", "chrono-harness"]),
+    (
+        "registration",
+        &[
+            "chrono-harness",
+            "chrono-judge-registration",
+            "chrono-judge-routes",
+        ],
+    ),
+    ("diagnostics", &["chrono-diagnostics"]),
+    ("test-git", &["chrono-test-git", "chrono-test-git-profile"]),
+    ("worktree", &["chrono-worktree"]),
+    (
+        "host-bootstrap",
+        &[
+            "chrono-harness",
+            "chrono-host-bootstrap",
+            "chrono-judge-registration",
+        ],
+    ),
+    (
+        "host-release",
+        &[
+            "chrono-harness",
+            "chrono-host-bootstrap",
+            "chrono-host-release",
+            "chrono-judge-registration",
+        ],
+    ),
+    (
+        "inputs",
+        &[
+            "chrono-harness",
+            "chrono-inputs",
+            "chrono-judge-filemap",
+            "chrono-judge-mixed",
+            "chrono-judge-registration",
+            "chrono-judge-routes",
+        ],
+    ),
+    (
+        "judge-workflow",
+        &[
+            "chrono-harness",
+            "chrono-judge-projects",
+            "chrono-judge-registration",
+            "chrono-judge-routes",
+            "chrono-judge-workflow",
+        ],
+    ),
+    (
+        "judge-projects",
+        &[
+            "chrono-harness",
+            "chrono-judge-filemap",
+            "chrono-judge-projects",
+            "chrono-judge-registration",
+            "chrono-judge-routes",
+        ],
+    ),
+    (
+        "judge-ci",
+        &[
+            "chrono-harness",
+            "chrono-judge-ci",
+            "chrono-judge-filemap",
+            "chrono-judge-mixed",
+            "chrono-judge-projects",
+            "chrono-judge-registration",
+            "chrono-judge-routes",
+        ],
+    ),
+    (
+        "judge-mixed",
+        &[
+            "chrono-harness",
+            "chrono-judge-mixed",
+            "chrono-judge-registration",
+        ],
+    ),
+    (
+        "judge-filemap",
+        &[
+            "chrono-harness",
+            "chrono-judge-filemap",
+            "chrono-judge-mixed",
+            "chrono-judge-registration",
+        ],
+    ),
+    (
+        "judge-routes",
+        &[
+            "chrono-harness",
+            "chrono-judge-filemap",
+            "chrono-judge-registration",
+            "chrono-judge-routes",
+        ],
+    ),
+    (
+        "judge-cost",
+        &[
+            "chrono-harness",
+            "chrono-judge-cost",
+            "chrono-judge-filemap",
+            "chrono-judge-registration",
+        ],
+    ),
+];
