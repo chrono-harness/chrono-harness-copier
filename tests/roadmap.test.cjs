@@ -31,6 +31,8 @@ for (const [id, scenario] of cases.entries()) {
       const calls = []
       const failure = new Error('client refused the request')
       const rest = {}
+      let listed
+      const created = []
       for (const { request } of trial.calls) {
         const {namespace, method} = request
         const group = rest[namespace] ??= {}
@@ -38,6 +40,8 @@ for (const [id, scenario] of cases.entries()) {
           const reply = trial.calls[calls.length]?.reply
           calls.push({namespace, method, params, paginate})
           if (reply?.error) throw Object.assign(failure, reply.error)
+          if (namespace === 'issues' && method === 'listMilestones') listed = reply?.data
+          if (namespace === 'issues' && method === 'createMilestone') created.push(reply?.data)
           return paginate ? reply?.data : {data: reply?.data}
         }
       }
@@ -57,8 +61,9 @@ for (const [id, scenario] of cases.entries()) {
       } finally {
         peer.mock.restore()
       }
+      const positions = created.map(value => listed.indexOf(value))
       childProcess.execFileSync(process.execPath, [...peerArgs, 'roadmap-test-observe', ...args], {
-        input: JSON.stringify({calls, result, command: reportedCommand, error: errorFields, peer_exit: await finished}),
+        input: JSON.stringify({calls, result, command: reportedCommand, positions, length: listed?.length, error: errorFields, peer_exit: await finished}),
       })
     }
   })

@@ -21,6 +21,7 @@
 | `tests/check.sh` 的渲染检查 | Copier。以固定候选运行原正常入口，核对编译生成字节、选择、首错、更新与宿主指令 | 本地、Copier CI、发行来源检查 | 未知 |
 | `tests/check_render.py`、`tests/checks/src/render.rs` | Copier。读取已生成的空、默认和显式选装宿主 | `tests/check.sh` 核对配置、文件和任务结果，原 Python 命令把 16 个宿主目录按原顺序交给 Rust | 未知 |
 | `tests/check_update.py`、`tests/checks/src/update.rs`、`tests/checks/src/policy.rs` | Copier。固定的 Copier 渲染器提供切换前后的文件，diffy 合并这三份实际指南文本，Verus 校验合并后逐字节保留宿主追加文字 | `tests/check.sh` 核对宿主追加文字、选装变化与冲突。真实 Copier 更新走 README 的宿主更新入口 | 未知 |
+| `.github/roadmap.cjs`、`tests/roadmap.test.cjs`、`tests/roadmap/` | Copier 和启用路线图的渲染宿主。两个原异步导出转交 Rust，调用者提供 GitHub 客户端。原 Node 测试命令用随仓 Rust WebAssembly 比较请求、退出状态和客户端异常 | `node --test tests/roadmap.test.cjs` 运行五组历史场景。测试输入为 `tests/fixtures/roadmap-calls.json`，测试程序从锁定的 Cargo 清单构建，目标为 `wasm32-wasip1` | 未知 |
 
 本地与 Copier CI 使用 `./tests/check.sh`。证明在该入口运行
 `mise exec -- verus --no-cheating --no-external-by-default --compile --edition=2021`，

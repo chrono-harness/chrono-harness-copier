@@ -80,6 +80,22 @@ pub fn run(mode: &str, id: usize, trial: usize) -> Result<u8, String> {
             )?;
             let expected: Vec<_> = calls.iter().map(|call| &call["request"]).collect();
             expect(&observed["calls"], &json!(expected))?;
+            if let Some(milestones) = calls
+                .iter()
+                .find(|call| call["request"]["method"] == "listMilestones")
+                .and_then(|call| call["reply"]["data"].as_array())
+            {
+                let created = calls
+                    .iter()
+                    .filter(|call| {
+                        call["request"]["method"] == "createMilestone"
+                            && call["reply"].get("data").is_some()
+                    })
+                    .count();
+                let positions: Vec<_> = (milestones.len()..milestones.len() + created).collect();
+                expect(&observed["length"], &json!(milestones.len() + created))?;
+                expect(&observed["positions"], &json!(positions))?;
+            }
             if case["result"] == "driver-error" {
                 let command = case["failed_command"]
                     .as_str()
