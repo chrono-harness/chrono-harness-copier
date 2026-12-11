@@ -226,7 +226,7 @@ mise bin-paths >> "$GITHUB_PATH"
     assert!(config.contains("check.linux_shell") && bindings.contains("[linux_shell]"));
 
     let catalog = include_str!("../tool-catalog.jinja");
-    let pins = catalog.split_once("{%- macro pin(command, record) %}").expect("missing pin macro").1;
+    let pins = catalog.split_once("{%- macro pins() -%}").expect("missing pins macro").1;
     let actual: Vec<_> = pins.lines().filter(|line| line.contains("checksum =")).collect();
     let mut expected = Vec::new();
     for platform in [Platform::Linux, Platform::Mac] {

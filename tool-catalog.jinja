@@ -68,16 +68,13 @@
 {% else %}{{ throw(message="Invalid installed release checksum") }}{% endif %}
 {% else %}{{ PLATFORM["checksum"] }}{% endif %}
 {%- endraw %}{%- endset -%}
-{%- macro pin(command, record) %}
+{%- macro pins() -%}
+{% for command, record in catalog.items() if command in selected_tools %}
 [tools."http:{{ command }}"]
 version = "{{ record[1] }}"
 bin = "{{ command }}"
 [tools."http:{{ command }}".platforms]
 linux-x64 = { url = "https://github.com/{{ record[0] }}/releases/download/v{{ record[1] }}/{{ command }}-linux-x86_64", checksum = "sha256:{{ record[2] }}" }
 macos-arm64 = { url = "https://github.com/{{ record[0] }}/releases/download/v{{ record[1] }}/{{ command }}-macos-aarch64", checksum = "sha256:{{ record[3] }}" }
-{%- endmacro -%}
-
-{%- macro pins() -%}
-{% for command, record in catalog.items() if command in selected_tools %}{{ pin(command, record) }}
 {% endfor %}
 {%- endmacro -%}
