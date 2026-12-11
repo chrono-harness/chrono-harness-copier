@@ -38,6 +38,27 @@ jobs:
             test ! -s "$RUNNER_TEMP/stdout"
             grep -F 'exec: chrono-host-bootstrap: not found' "$RUNNER_TEMP/stderr"
           done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 55167e2f870b174168362021e10530a0c6783a6c
+          path: previous
+          persist-credentials: false
+      - name: Compare original entry errors with the bundled executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          for mode in direct registered; do
+            if test "$mode" = direct; then entry=(./tests/check.sh); else entry=(bash tests/check.sh); fi
+            for arg in --managed-scratch --unknown; do
+              old=0
+              new=0
+              (cd previous && env -i PATH=/usr/bin:/bin "${entry[@]}" "$arg") > "$RUNNER_TEMP/old-out" 2> "$RUNNER_TEMP/old-err" || old=$?
+              env -i PATH=/usr/bin:/bin "${entry[@]}" "$arg" > "$RUNNER_TEMP/new-out" 2> "$RUNNER_TEMP/new-err" || new=$?
+              test "$old" = "$new"
+              cmp "$RUNNER_TEMP/old-out" "$RUNNER_TEMP/new-out"
+              diff -u "$RUNNER_TEMP/old-err" "$RUNNER_TEMP/new-err"
+            done
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: checker-${{ matrix.platform }}
