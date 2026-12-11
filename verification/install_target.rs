@@ -1,3 +1,5 @@
+use vstd::prelude::verus;
+
 mod delivery;
 mod install_selection;
 mod roadmap_lock;
