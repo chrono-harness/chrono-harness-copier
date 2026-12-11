@@ -41,6 +41,7 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
             .stdout(File::create(&output)?))?;
         run(Command::new("diff").arg("-u").arg(original).arg(output))?;
     }
+    run(Command::new("node").args(["--test", "tests/roadmap.test.cjs"]))?;
     run(Command::new("python3")
         .env("PYTHONDONTWRITEBYTECODE", "1")
         .arg("tests/test_landed_dependency.py"))?;
@@ -54,18 +55,9 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
             "python",
             "tests/test_publish_pin.py",
         ]))?;
-    run(Command::new("uv")
-        .env("PYTHONDONTWRITEBYTECODE", "1")
-        .args([
-            "run",
-            "--no-project",
-            "--python",
-            ">=3.11",
-            "--with-requirements",
-            ".github/requirements.txt",
-            "python",
-            "tests/test_release.py",
-        ]))?;
+    run(Command::new("python3")
+        .arg("-B")
+        .arg("tests/test_release.py"))?;
     run(copier(root)
         .args([
             "copy",

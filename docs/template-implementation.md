@@ -21,6 +21,7 @@
 | `tests/check.sh` 的渲染检查 | Copier。以固定候选运行原正常入口，核对编译生成字节、选择、首错、更新与宿主指令 | 本地、Copier CI、发行来源检查 | 未知 |
 | `tests/check_render.py`、`tests/checks/src/render.rs` | Copier。读取已生成的空、默认和显式选装宿主 | `tests/check.sh` 核对配置、文件和任务结果，原 Python 命令把 16 个宿主目录按原顺序交给 Rust | 未知 |
 | `tests/check_update.py`、`tests/checks/src/update.rs`、`tests/checks/src/policy.rs` | Copier。固定的 Copier 渲染器提供切换前后的文件，diffy 合并这三份实际指南文本，Verus 校验合并后逐字节保留宿主追加文字 | `tests/check.sh` 核对宿主追加文字、选装变化与冲突。真实 Copier 更新走 README 的宿主更新入口 | 未知 |
+| `.github/roadmap.cjs`、`tests/roadmap.test.cjs`、`tests/roadmap/` | Copier 和启用路线图的渲染宿主。两个原异步导出转交 Rust，调用者提供 GitHub 客户端。原 Node 测试命令用随仓 Rust WebAssembly 比较请求、退出状态和客户端异常 | `node --test tests/roadmap.test.cjs` 运行五组历史场景。测试输入为 `tests/fixtures/roadmap-calls.json`，测试程序从锁定的 Cargo 清单构建，目标为 `wasm32-wasip1` | 未知 |
 
 本地与 Copier CI 使用 `./tests/check.sh`。证明在该入口运行
 `mise exec -- verus --no-cheating --no-external-by-default --compile --edition=2021`，
@@ -41,12 +42,13 @@
 | `scaffold/.github/…delivery_decisions.py…`、`.github/delivery_decisions.py` | Copier。前者是生成投影，后者是本仓使用的相对链接。渲染只在启用落地检查或发布时分发 | 两个落地脚本和发布脚本直接调用。检查比对整根输出、本仓和渲染文件 | 每个实际运行的入口导入一次 |
 | `scaffold/.github/…landed_dependency.py…`、`.github/landed_dependency.py` | Copier。后者为相对链接。读取 GitHub 的事件与固定 attempt、PR、Git 父提交 | 本仓 Copier workflow 和启用落地检查的宿主。整根证明和现有回放测试由 `./tests/check.sh` 执行 | GitHub API 读取随关联 PR 页数而变 |
 | `scaffold/.github/…landed_report.py…` | Copier。读取宿主登记的报告路径、响应、保留引用与两条原流 | 渲染的落地工作流与 `tests/test_landed_dependency.py`。同次整根检查验证发布与原流判据 | 原报告和双流读取消耗取决于登记上限 |
-| `.github/release/plan.py`、`.github/release/publish.py` 及 scaffold 中的同名发行脚本 | Copier。读取发布登记、事件来源、预览说明、固定标签及 GitHub 的现役公开状态 | 本仓 Release 与启用发行的宿主直接使用。整根检查及发行原回放测试验证投影调用 | 工作流查询返回空列表时，按固定提交分页读取仓库运行，每页最多 100 条 |
+| `.github/release/plan.py`、`.github/release/publish.py` 及 scaffold 中的同名入口 | Copier 分发 Python 启动文件。两个入口分别将进程转交给已安装的 `chrono-host-release plan-template-release --copier-cli` 与 `publish-template-release --copier-cli` | 本仓及启用 release_plan 的宿主运行原 python3 命令。host-release 处理固定发布登记和来源、GitHub 请求、写入顺序、失败诊断及工作流输出 | 外部读取与写入随已选计划、分页和资产数而变 |
 | `.github/workflows/publish-component-action.yml` | Copier。读取调用仓登记的工具名、同一发行中的配套工具名和公开正式标签 | 使用调用仓的内容权限生成固定安装 Action | 每次一次发布器检出和本仓固定 Action 的校验器下载 |
 | `scaffold/.github/…/publish_pin.py` | Copier。读取已发布的标签、源码和平台摘要。所有登记命令均提供 Linux ARM64 资产时，验证并登记该平台 | 发布方提交本仓稳定分支的安装配方。Judge Projects 的三平台发布作业消费 Runner 和 Judge Registration 的固定配方 | 每个新正式版一次 Git 数据写入。每个 ARM64 命令多一次本地资产解析 |
 | `tests/test_publish_pin.py` | Copier。模拟 GitHub 命令及解析器 | 登记检查验证初次创建、更新、重放、平台保留与同版本摘要保护 | 按用例执行 |
 | `scaffold/.github/workflows/…release.yml…jinja` | Copier。读取 dependabot_pin 配置 | 选装的二进制发布作业在正式发行后提交已验证安装配方 | 一次进程调用 |
 | `scaffold/.github/…/setup-component.yml` | Copier。模板固定组件名，发行分支提供平台配方 | 下游读取固定配方并校验后使用二进制。可要求将已验证的命令加入后续步骤的 PATH | 每个已登记工具一次平台资产下载 |
+| `tests/test_release.py`、`tests/checks/src/release_tests.rs`、`tests/checks/src/release_tests/` | unittest 按 `tests/fixtures/release-cases.txt` 保留原类名与方法。Rust 使用固定的 host-release 库和模拟 GitHub 请求执行发布断言 | 原单测命令及 `./tests/check.sh` 执行 45 个具名用例，覆盖工作流筛选、落地提交、采用、草稿和已发布资产 | 测试程序随三平台检查器分发 |
 | `tests/fixtures/adoption-run.json` | Copier。摘录 [#204 的示例采用运行，第 1 次尝试](https://github.com/chrono-harness/chrono-harness-example/actions/runs/46937333003/attempts/1) | `tests/test_release.py` 重放工作流列表漏项时的固定提交查询 | 一个小型 JSON fixture |
 | `tests/fixtures/landed-dependency.json` | Copier。固定 #108 的 GitHub CodeQL、关联 PR 与合并原记录投影 | `tests/test_landed_dependency.py` 与 `tests/test_release.py` 模拟 API 边界 | 一个小型 JSON fixture |
 
@@ -57,5 +59,4 @@
 
 外部观察由 POSIX `test -L/-e/-f`、GitHub JSON、正则匹配、POSIX 路径和文件元数据提供。
 Runner 保留的原件由 `retained-artifacts-v1` 校验并返回，发行标签、版本、验收和完整发布状态由固定的
-`chrono-host-release` 命令判定。Python 将这些观察按原访问顺序交给投影，继续负责 GitHub 及
-Runner I/O。发布脚本的序列化和原错误均由原生产入口消费。
+`chrono-host-release` 命令判定。两个发行入口的 GitHub 请求、输出序列化和异常末行由 Rust 处理。落地记录读取器继续按登记读取 Runner 原件。

@@ -1,6 +1,7 @@
 mod cases;
 mod checkout;
 mod policy;
+mod release_tests;
 mod render;
 mod update;
 
@@ -17,6 +18,23 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         };
         return checkout::check(std::path::Path::new(&script), arguments.next().as_deref());
+    }
+    if first.as_deref() == Some(std::ffi::OsStr::new("release-cases")) {
+        print!("{}", release_tests::CASES);
+        return ExitCode::SUCCESS;
+    }
+    if first.as_deref() == Some(std::ffi::OsStr::new("release-case")) {
+        let name = arguments
+            .next()
+            .and_then(|arg| arg.into_string().ok())
+            .unwrap_or_default();
+        return match release_tests::run(&name) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        };
     }
     let paths: Vec<_> = arguments.map(PathBuf::from).collect();
     let result = match (

@@ -5,6 +5,8 @@ mod update_policy;
 mod delivery;
 mod install_selection;
 mod roadmap_lock;
+#[path = "../tests/roadmap/src/policy.rs"]
+mod roadmap_test_policy;
 mod render_selection;
 mod template_admission;
 
