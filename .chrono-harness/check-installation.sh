@@ -1,6 +1,2 @@
 #!/bin/sh
-set -eu
-test "$(readlink AGENTS.md)" = CLAUDE.md
-chrono-instructions rules --host-root . > /dev/null
-chrono-pr pr-reminders
-chrono-ci verify --host-root . --config .chrono-harness/ci/github.json
+CHRONO_PUBLIC_SH_ENTRY=$0 exec /bin/sh .chrono-harness/ci/launch-hosted.sh check-installation-v1 .chrono-harness/ci/installation-checks.json
