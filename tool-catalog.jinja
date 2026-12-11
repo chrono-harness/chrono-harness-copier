@@ -4,7 +4,7 @@
     ('0.1.41', 'e891decbb0cd46db8ff9e8fe8aee158ff811ca3037ec2e15dc0f71c1add7102e', '5110fb06bb17dd91c4334e02052e7fa76a3afa231d534cffc39cd34ef8856502') if rust_contracts else
     ('0.1.34-alpha.2', 'df1d659cb2a9381979a7221634855b6511dd95909e491ee2912f0211d0d61728', '1c63f1509d28d6752075f26d714cd2c15f547969f5355b6c128db70d7381f193')
 ) -%}
-{%- set retention_setup_command = 'mise -C .chrono-harness/retention-setup exec http:chrono-harness -- chrono-harness retention --host-root ../.. --install-default .chrono-harness/default-retention.json' -%}
+{%- set retention_setup_command = 'mise -C .chrono-harness/retention-setup exec http:chrono-retention-setup -- chrono-retention-setup retention --host-root ../.. --install-default .chrono-harness/default-retention.json' -%}
 {%- set registration_release = (
     ('0.1.43', '09f5c99a7ab0bf5d9e9e3c8e4c774ff16959a72cbf7090ed5a7d6375a4d6145e', '617f574ebb62804aa26b8b9357b0d0f48fe89d20bf4dc49543aa59a84fa81a02') if rust_contracts else
     ('0.1.23-alpha.6', '915d7a6013ddfb4c5dbab7abe72e8c672c0f590d252263173cb9afdc9b264bfd', '557874f67b2421714e3a874a7ec9359b6a77f2b62a50268f62d2b17d0c60cde6')

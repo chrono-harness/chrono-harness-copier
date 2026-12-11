@@ -1,7 +1,7 @@
-[tools."http:chrono-harness"]
+[tools."http:chrono-retention-setup"]
 version = "0.1.42-alpha.1"
-bin = "chrono-harness"
+bin = "chrono-retention-setup"
 
-[tools."http:chrono-harness".platforms]
+[tools."http:chrono-retention-setup".platforms]
 linux-x64 = { url = "https://github.com/chrono-harness/chrono-harness-runner/releases/download/v0.1.42-alpha.1/chrono-harness-linux-x86_64", checksum = "sha256:9696dd95494274a71944897c092ba08374ac62386b0b063d9b2a4a0bf75f52b3" }
 macos-arm64 = { url = "https://github.com/chrono-harness/chrono-harness-runner/releases/download/v0.1.42-alpha.1/chrono-harness-macos-aarch64", checksum = "sha256:d8e07c2d36551dd21b912aabb9d32b7a3e01ff1d9a1ec328fc0ff79a9809f468" }

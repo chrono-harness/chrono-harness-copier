@@ -120,12 +120,12 @@ template_policy = json.loads((retention_host / default_policy).read_bytes())
 check.assertEqual(template_policy["max_lifetime_seconds"], 86400)
 check.assertEqual(template_policy["producers"]["check-original"], [".chrono-harness/state/"])
 setup_recipe = tomllib.loads((retention_host / ".chrono-harness/retention-setup/mise.toml").read_text())
-check.assertEqual(set(setup_recipe["tools"]), {"http:chrono-harness"})
-check.assertEqual(set(setup_recipe["tools"]["http:chrono-harness"]["platforms"]), {"linux-x64", "macos-arm64"})
+check.assertEqual(set(setup_recipe["tools"]), {"http:chrono-retention-setup"})
+check.assertEqual(set(setup_recipe["tools"]["http:chrono-retention-setup"]["platforms"]), {"linux-x64", "macos-arm64"})
 check.assertEqual(retention_config["tasks"]["harness-setup"]["run"], [
     "sh .chrono-harness/install-tools.sh",
-    "mise -C .chrono-harness/retention-setup exec http:chrono-harness -- "
-    f"chrono-harness retention --host-root ../.. --install-default {default_policy}",
+    "mise -C .chrono-harness/retention-setup exec http:chrono-retention-setup -- "
+    f"chrono-retention-setup retention --host-root ../.. --install-default {default_policy}",
 ])
 retained = full.parent / "retained-release"
 rendered = {path.relative_to(retained).as_posix() for path in retained.rglob("*") if path.is_file() or path.is_symlink()}
