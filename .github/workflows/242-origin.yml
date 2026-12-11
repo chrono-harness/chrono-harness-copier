@@ -1,0 +1,32 @@
+name: Verify the fixed Copier language worktree
+on:
+  push:
+    branches: [integration/242-verify-origin]
+permissions:
+  contents: read
+jobs:
+  origin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '583888fa8e5f1a8e0c2c87f24563e2ee0cae7648'
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sh .chrono-harness/ci/bootstrap.sh
+      - name: Collect origin from the repository's registered check
+        env:
+          CHRONO_CHECK_SOURCE: local
+        run: |
+          set -euo pipefail
+          task_root="$RUNNER_TEMP/copier-242"
+          chrono-worktree start --host-root . --config .chrono-harness/worktree.json --kind integration --name 242-project-language --path "$task_root"
+          cd "$task_root"
+          test "$(git rev-parse HEAD)" = 583888fa8e5f1a8e0c2c87f24563e2ee0cae7648
+          git merge --ff-only ee7be455429bc414580c477473d76e1ce3a9b612
+          test "$(git rev-parse HEAD)" = ee7be455429bc414580c477473d76e1ce3a9b612
+          mise trust
+          sh .chrono-harness/install-tools.sh
+          mise exec -- .chrono-harness/bin/chrono-harness check
+          mise exec -- chrono-ci worktree-origin --context .chrono-harness/state/local/context.json
