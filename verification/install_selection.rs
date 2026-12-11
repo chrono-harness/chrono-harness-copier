@@ -56,17 +56,6 @@ fn platform_fields(p: Platform) -> (f: Option<PlatformFields>)
 }
 
 #[derive(Clone, Copy)]
-enum Page { Advance, Finish, Reject }
-
-fn page(next: bool, done: bool) -> (action: Page)
-    requires !(next && done),
-    ensures (action is Advance) == next, (action is Finish) == done,
-        (action is Reject) == (!next && !done),
-{
-    if next { Page::Advance } else if done { Page::Finish } else { Page::Reject }
-}
-
-#[derive(Clone, Copy)]
 enum Receipt { Retain, Replace, Withdraw }
 
 fn receipt(verified: bool, dynamic: bool) -> (action: Receipt)
@@ -141,12 +130,6 @@ fn boundary_expectations() {
     assert(observed is Mac);
     let observed = platform(false, false);
     assert(observed is Unsupported);
-    let observed = page(true, false);
-    assert(observed is Advance);
-    let observed = page(false, true);
-    assert(observed is Finish);
-    let observed = page(false, false);
-    assert(observed is Reject);
     let observed = receipt(false, true);
     assert(observed is Retain);
     let observed = receipt(false, false);
@@ -353,16 +336,6 @@ pub fn emit() {
     }
     println!("    esac\n}}");
     // The resolver's original stdout is the discriminator. Failure from the resolver is propagated by its caller.
-    println!("more_release_pages() {{\n    case \"$1\" in");
-    for (state, next, done) in [("next",true,false), ("done",false,true), ("*",false,false)] {
-        let result=match page(next, done) {
-            Page::Advance => "return 0",
-            Page::Finish => "return 1",
-            Page::Reject => "fail \"Unexpected release page state: $1\"",
-        };
-        println!("        {state}) {result} ;;");
-    }
-    println!("    esac\n}}");
     println!("accept_checksum() {{\n    if [ \"$1\" = \"$2\" ]; then");
     for valid in [true, false] {
         match receipt(valid, false) {

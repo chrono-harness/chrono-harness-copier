@@ -59,13 +59,6 @@ order_checksums() {
         macos-arm64) linux=$3; macos=$2 ;;
     esac
 }
-more_release_pages() {
-    case "$1" in
-        next) return 0 ;;
-        done) return 1 ;;
-        *) fail "Unexpected release page state: $1" ;;
-    esac
-}
 accept_checksum() {
     if [ "$1" = "$2" ]; then
         return 0
