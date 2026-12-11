@@ -99,12 +99,11 @@ pub(crate) fn emit_digest_columns() {
 #[verifier::external]
 fn check_deployed_recipes() {
     let host_bootstrap = include_str!("../.chrono-harness/ci/bootstrap.sh");
-    // Actions expects one directory per line after the installer succeeds.
-    let (_, export) = host_bootstrap.split_once("sh .chrono-harness/install-tools.sh\n")
-        .expect("bootstrap must install before exporting its tool directories");
-    assert_eq!(export, r#"printf '%s\n' "$stage" >> "$GITHUB_PATH"
-mise bin-paths >> "$GITHUB_PATH"
-"#);
+    // The shared bootstrap binds each selected program before publishing the host PATH.
+    let (_, installed) = host_bootstrap.split_once("mise install \"$@\"\n").unwrap();
+    let (_, exported) = installed.split_once(r#"ln -sfn "$installed" "$program""#).unwrap();
+    assert!(exported.contains(r#"printf '%s\n' "$stage" >> "$GITHUB_PATH""#));
+    assert!(exported.contains(r#"mise bin-paths >> "$GITHUB_PATH""#));
 
     let config = include_str!("../registered-config.jinja");
     let judges = include_str!("../registered-judges.jinja");
