@@ -197,6 +197,8 @@ pub fn emit() {
     let checks = include_str!("../tests/test_release.py");
     assert!(plan.contains("if decide.codeql_source("));
     assert!(checks.contains("plan.successful_run(downstream, \"dev\", workflow, revision)"));
+    let projection = include_str!("../scaffold/.github/{% if check_landed_dependencies or release_plan %}delivery_decisions.py{% endif %}");
+    assert!(projection.contains("def codeql_source(repository, workflow, event, branch, completed, successful, commit):"));
     // The publisher and recipe installer are delivered alongside this plan.
     let publish = include_str!("../scaffold/.github/{%if(release_plan)%}release{%endif%}/publish.py");
     let pin = include_str!("../scaffold/.github/{%if(release_plan)%}release{%endif%}/publish_pin.py");

@@ -243,6 +243,13 @@ fn check_landing_reader() {
     let (_, output) = reader.split_once(r#"run: python3 ../workflow/.github/landed_report.py "$BASE" "$CANDIDATE""#)
         .expect("landing reader must use the selected host and its runner");
     assert!(reader.contains("REPORT_READER: ${{ steps.report-reader.outputs.executable }}"));
+    let launcher = include_str!("../scaffold/.github/{% if check_landed_dependencies %}landed_report.py{% endif %}");
+    assert!(launcher.contains(r#"reader = os.environ.get("REPORT_READER", "chrono-ci")"#));
+    assert!(launcher.contains(r#"os.execvp(reader, [
+        reader, "landed-report", *sys.argv[1:],
+        "--runner", ".chrono-harness/bin/chrono-harness", "--upload-prefix", "host","#));
+    let integration = include_str!("../tests/test_landed_dependency.py");
+    assert!(integration.contains(r#"runpy.run_path(str(script), run_name="__main__")"#));
     assert!(output.contains("if: always()"));
     assert!(output.contains("path: ${{ steps.landing.outputs.paths || 'host/.chrono-harness/state/collection/' }}"));
 }
