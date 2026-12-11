@@ -141,7 +141,7 @@ pub(crate) fn roadmap_sha(path: &Path) -> Result<String> {
         .collect())
 }
 
-fn execute(first: Option<&OsStr>) -> Result<()> {
+fn execute(script: &Path, first: Option<&OsStr>) -> Result<()> {
     let managed = first == Some(OsStr::new("--managed-scratch"));
     let actions = env::var_os("GITHUB_ACTIONS").as_deref() == Some(OsStr::new("true"));
     let checkout = Path::new(".git").is_dir() && !Path::new(".git").is_symlink();
@@ -159,16 +159,23 @@ fn execute(first: Option<&OsStr>) -> Result<()> {
             ])
             .exec();
         if err.kind() == io::ErrorKind::NotFound {
-            eprintln!("./tests/check.sh: line 5: exec: chrono-host-bootstrap: not found");
+            eprintln!(
+                "{}: line 5: exec: chrono-host-bootstrap: not found",
+                script.display()
+            );
             return Err(Failure::Child(127));
         }
         return Err(err.into());
     }
     let root = env::current_dir()?;
     if managed {
-        let stage = env::var_os("CHRONO_NATIVE_SCRATCH")
-            .filter(|v| !v.is_empty())
-            .ok_or_else(|| io::Error::other("missing managed render directory"))?;
+        let Some(stage) = env::var_os("CHRONO_NATIVE_SCRATCH").filter(|s| !s.is_empty()) else {
+            eprintln!(
+                "{}: line 13: CHRONO_NATIVE_SCRATCH: missing managed render directory",
+                script.display()
+            );
+            return Err(Failure::Child(1));
+        };
         return crate::cases::check(&root, Path::new(&stage));
     }
     let variable = |name: &str| env::var_os(name).filter(|n| !n.is_empty());
@@ -197,8 +204,8 @@ fn execute(first: Option<&OsStr>) -> Result<()> {
         .tempdir_in(fs::canonicalize(parent)?)?;
     crate::cases::check(&root, stage.path())
 }
-pub fn check(first: Option<&OsStr>) -> ExitCode {
-    match execute(first) {
+pub fn check(script: &Path, first: Option<&OsStr>) -> ExitCode {
+    match execute(script, first) {
         Ok(()) => ExitCode::SUCCESS,
         Err(Failure::Child(code)) => ExitCode::from(code),
         Err(Failure::Native(error)) => {

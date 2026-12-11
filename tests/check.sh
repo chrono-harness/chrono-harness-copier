@@ -7,4 +7,4 @@ case ${BASH_VERSINFO[5]} in
   aarch64-*-linux*) platform=linux-aarch64 ;;
   *) echo "Unsupported template check platform ${BASH_VERSINFO[5]}" >&2; exit 2 ;;
 esac
-exec "tests/checks/bin/$platform" check "$@"
+exec "tests/checks/bin/$platform" check "$0" "$@"
