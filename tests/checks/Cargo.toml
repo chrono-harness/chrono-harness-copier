@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+chrono-host-release = { git = "https://github.com/chrono-harness/chrono-harness-host-release", rev = "9c9b370b71037139ea76dfa409a79d77d731ba05" }
 diffy = "0.4"
 serde_json = "1"
 verus_builtin_macros = "=0.0.0-2026-04-20-1748"
