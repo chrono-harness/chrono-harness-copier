@@ -15,7 +15,7 @@ use vstd::prelude::*;
 {% if locked_roadmap %}mod roadmap_lock {
 {% include 'verification/roadmap_lock.rs' %}
 }
-use roadmap_lock::roadmap_action;
+use roadmap_lock::{roadmap_action, RoadmapAction};
 
 {% endif -%}
 verus! {
@@ -137,7 +137,7 @@ pub fn workflow() -> (s: &'static str) { include_str!("../../.github/workflows/r
 {% endif %}{% if manage_roadmap -%}
 {% set workflow %}{% include 'scaffold/.github/workflows/{%if(manage_roadmap)%}issue-roadmap.yml{%endif%}.jinja' %}{% endset -%}
 {% if locked_roadmap -%}
-{% set workflow = workflow | regex_replace('(?m)^(      - uses: actions/checkout@)[0-9a-f]{40}$', '\\g<1>LOCKED') -%}
+{% set workflow = workflow | regex_replace('(?m)^(      - uses: actions/(?:checkout|github-script)@)[0-9a-f]{40}$', '\\g<1>LOCKED') -%}
 {% endif -%}
 {% set workflow = workflow | regex_replace('(?m)^(        uses: chrono-harness/chrono-harness-host-release@)[0-9a-f]{40}$', '\\g<1>PINNED') -%}
 {% set workflow_hash = workflow | hash('sha256') -%}
@@ -324,9 +324,13 @@ mod native {
 {% if locked_roadmap %}    fn locked_roadmap_reference<'a>(
         lock: &'a Value,
         workflow: &'a [Value],
-        checkout: bool,
+        action: RoadmapAction,
     ) -> Option<(&'a str, &'a str)> {
-        let repository = if checkout { "actions/checkout" } else { "chrono-harness/chrono-harness-host-release" };
+        let repository = match action {
+            RoadmapAction::Checkout => "actions/checkout",
+            RoadmapAction::GithubScript => "actions/github-script",
+            RoadmapAction::HostRelease => "chrono-harness/chrono-harness-host-release",
+        };
         let mut matched = None;
         for item in workflow {
             let name = item.as_str()?;
@@ -349,7 +353,7 @@ mod native {
                     .is_some_and(|v| v.as_str() != Some("github.com"))
                 || !commit_oid(sha)
                 || !roadmap_action(
-                    checkout,
+                    action,
                     entry["owner_id"].as_u64()?,
                     entry["repo_id"].as_u64()?,
                 )
@@ -367,13 +371,15 @@ mod native {
             return None;
         }
         let mapping = lock["workflows"][".github/workflows/issue-roadmap.yml"].as_sequence()?;
-        let (checkout, _) = locked_roadmap_reference(&lock, mapping, true)?;
-        let (release, sha) = locked_roadmap_reference(&lock, mapping, false)?;
+        let (checkout, _) = locked_roadmap_reference(&lock, mapping, RoadmapAction::Checkout)?;
+        let (github_script, _) = locked_roadmap_reference(&lock, mapping, RoadmapAction::GithubScript)?;
+        let (release, sha) = locked_roadmap_reference(&lock, mapping, RoadmapAction::HostRelease)?;
         let mut projected = String::with_capacity(workflow.len());
         for line in workflow.split_inclusive('\n') {
             if let Some(value) = line.strip_prefix("      - uses: ") {
                 let repository = match value.strip_suffix('\n')? {
                     v if v == checkout => "actions/checkout",
+                    v if v == github_script => "actions/github-script",
                     _ => return None,
                 };
                 projected.push_str("      - uses: ");
@@ -405,7 +411,7 @@ mod native {
             ("actions/checkout@", "other/checkout@"),
             ("contents: read", "contents: write"),
             ("    steps:\n", "    steps:\n      - run: echo extra\n"),
-            ("sync-release-issue", "different-command"),
+            ("releaseIssue(github, context)", "other(github, context)"),
         ] {
             let edit = workflow.replacen(expected, changed, 1);
             assert_ne!(edit, workflow);
@@ -414,6 +420,7 @@ mod native {
         for expected in [
             ".github/workflows/issue-roadmap.yml",
             "197814629",
+            "205262760",
             "1467658410",
         ] {
             let edit = lock.replace(expected, "absent");
