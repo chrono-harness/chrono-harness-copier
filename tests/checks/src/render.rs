@@ -105,7 +105,7 @@ fn files(root: &Path) -> Result<BTreeSet<String>> {
     visit(root, root, &mut out)?;
     Ok(out)
 }
-fn installer(stage: &Path) -> Result<()> {
+fn installer(samples: &Samples) -> Result<()> {
     let own = Path::new(".");
     let request = read(own, ".chrono-harness/installer/request.json")?;
     let pins = toml(own, MANIFEST)?;
@@ -153,7 +153,7 @@ fn installer(stage: &Path) -> Result<()> {
         "test-git",
         "install-channels",
     ] {
-        let host = stage.join(name);
+        let host = samples.host(name);
         let pins = toml(&host, MANIFEST)?;
         let r = read(&host, ".chrono-harness/installer/request.json")?;
         ensure!(fs::read(host.join(INSTALLER).join("mise.toml"))? == seed);
@@ -174,9 +174,9 @@ fn installer(stage: &Path) -> Result<()> {
                 .split_once("/releases/")
                 .ok_or("invalid release URL")?
                 .0;
-            let selector = match (name, command) {
-                ("install-channels", "chrono-test-git") => "v1.2.3",
-                ("install-channels", "chrono-test-git-profile") => "preview",
+            let selector = match (host.file_name().and_then(OsStr::to_str), command) {
+                (Some("install-channels"), "chrono-test-git") => "v1.2.3",
+                (Some("install-channels"), "chrono-test-git-profile") => "preview",
                 _ => "pinned",
             };
             ensure!(tool["repository"] == repo && tool["selector"] == selector);
@@ -187,26 +187,26 @@ fn installer(stage: &Path) -> Result<()> {
         );
     }
     for name in ["empty", "empty-custom-check"] {
-        ensure!(!stage.join(name).join(INSTALLER).exists());
+        ensure!(!samples.host(name).join(INSTALLER).exists());
     }
     ensure!(
         text(
-            &stage.join("empty-custom-check"),
+            &samples.host("empty-custom-check"),
             ".chrono-harness/install-tools.sh"
         )? == "#!/bin/sh\nexec mise install\n"
     );
     Ok(())
 }
-fn languages_and_workflows(stage: &Path) -> Result<()> {
-    let full = stage.join("default");
-    let chinese = stage.join("chinese");
-    let empty = stage.join("empty");
-    let selected = stage.join("selected");
+fn languages_and_workflows(samples: &Samples) -> Result<()> {
+    let full = samples.host("default");
+    let chinese = samples.host("chinese");
+    let empty = samples.host("empty");
+    let selected = samples.host("selected");
     for (name, branches, runner, title) in [
         ("default", json!(["dev", "main"]), "ubuntu-24.04", "check"),
         ("strict", json!(["main"]), "macos-15", "Host check"),
     ] {
-        let host = stage.join(name);
+        let host = samples.host(name);
         let ci = read(&host, ".chrono-harness/ci/github.json")?;
         let list = &ci["collection"];
         ensure!(
@@ -264,7 +264,7 @@ fn languages_and_workflows(stage: &Path) -> Result<()> {
         ],
     )?;
     ensure!(!text(&full, ANSWERS)?.contains("release_verifier_workflow:"));
-    let manual = stage.join("expiring-checks");
+    let manual = samples.host("expiring-checks");
     ensure!(
         fs::read(manual.join(DEPENDABOT))? == fs::read(selected.join(DEPENDABOT))?
             && !manual.join(AUTO_MERGE).exists()
@@ -291,7 +291,7 @@ fn languages_and_workflows(stage: &Path) -> Result<()> {
         ],
     )?;
     ensure!(text(&selected, AUTO_MERGE)?.contains(r#"branches: ["dev"]"#));
-    let host = stage.join("local-check-retention");
+    let host = samples.host("local-check-retention");
     let d = text(&host, DEPENDABOT)?;
     ensure!(!d.contains("target-branch: dev") && d.contains("target-branch: release"));
     let merge = text(&host, AUTO_MERGE)?;
@@ -341,7 +341,7 @@ pub fn timer_mock() -> Option<ExitCode> {
             .unwrap_or(0),
     ))
 }
-fn retention(stage: &Path) -> Result<()> {
+fn retention(samples: &Samples) -> Result<()> {
     for name in ["empty", "default", "selected"] {
         for path in [
             POLICY,
@@ -349,11 +349,11 @@ fn retention(stage: &Path) -> Result<()> {
             REQUEST,
             ".chrono-harness/retention-setup/mise.toml",
         ] {
-            ensure!(!stage.join(name).join(path).exists());
+            ensure!(!samples.host(name).join(path).exists());
         }
     }
-    let host = stage.join("local-check-retention");
-    let combined = stage.join("expiring-checks");
+    let host = samples.host("local-check-retention");
+    let combined = samples.host("expiring-checks");
     let config = toml(&host, MANIFEST)?;
     let command = toml(&combined, MANIFEST)?;
     ensure!(keys(&config["tools"])? == set(&["http:chrono-harness"]));
@@ -411,7 +411,7 @@ fn retention(stage: &Path) -> Result<()> {
                 )
             ])
     );
-    let host = stage.join("retained-release");
+    let host = samples.host("retained-release");
     let mut paths = files(&host)?;
     paths.insert(POLICY.to_owned());
     let registered = read(&host, FILEMAP)?;
@@ -422,9 +422,9 @@ fn retention(stage: &Path) -> Result<()> {
     ensure!(
         paths == declared
             && !host.join(POLICY).exists()
-            && !stage.join("empty").join(MANIFEST).exists()
+            && !samples.host("empty").join(MANIFEST).exists()
     );
-    let selected = stage.join("selected");
+    let selected = samples.host("selected");
     let config = toml(&selected, MANIFEST)?;
     ensure!(
         keys(&config["tools"])? == set(&["http:chrono-pr"])
@@ -434,7 +434,7 @@ fn retention(stage: &Path) -> Result<()> {
                 .is_file()
             && config["tasks"]["harness-check"]["run"] == "python3 check.py"
     );
-    let host = stage.join("component-ci");
+    let host = samples.host("component-ci");
     let workflow = text(&host, ".github/workflows/harness-check.yml")?;
     contains(
         &workflow,
@@ -474,11 +474,11 @@ fn retention(stage: &Path) -> Result<()> {
     ensure!(!updates.contains("chrono-pr:"));
     Ok(())
 }
-fn contracts(stage: &Path) -> Result<()> {
+fn contracts(samples: &Samples) -> Result<()> {
     const OP: &str = "validate.rust-contracts";
     const COMMAND: &str = "chrono-judge-registration";
     for (name, enabled) in [("default", false), ("rust-contracts", true)] {
-        let host = stage.join(name);
+        let host = samples.host(name);
         let project = read(&host, ".chrono-harness/projects.json")?;
         let actions = &project["scripts"][1]["actions"];
         let inventory = read(&host, FILEMAP)?;
@@ -546,7 +546,7 @@ fn contracts(stage: &Path) -> Result<()> {
         }
         ensure!(text(&host, "AGENTS.md")?.contains("#rust-contracts") == enabled);
     }
-    let host = stage.join("custom-rust-contracts");
+    let host = samples.host("custom-rust-contracts");
     let tools = toml(&host, MANIFEST)?;
     ensure!(
         tools["tools"]
@@ -561,9 +561,9 @@ fn contracts(stage: &Path) -> Result<()> {
     );
     Ok(())
 }
-fn guides(stage: &Path) -> Result<()> {
+fn guides(samples: &Samples) -> Result<()> {
     for name in ["empty", "selected", "default"] {
-        let host = stage.join(name);
+        let host = samples.host(name);
         let guide = text(&host, "AGENTS.md")?;
         ensure!(
             fs::read_link(host.join("AGENTS.md"))? == Path::new("CLAUDE.md")
@@ -594,7 +594,7 @@ fn guides(stage: &Path) -> Result<()> {
                         string(&r["text"])?
                     ));
                 }
-                let rendered = text(&stage.join(sample), "CLAUDE.md")?;
+                let rendered = text(&samples.host(sample), "CLAUDE.md")?;
                 let block = rendered
                     .split_once("<!-- chrono-instructions:begin -->")
                     .ok_or("missing rule start")?
@@ -727,9 +727,9 @@ fn platform_registry(host: &Path, manifest: &Value) -> Result<()> {
     ensure!(roles == set(&["data", "program"]));
     Ok(())
 }
-fn tools(stage: &Path) -> Result<()> {
-    let full = stage.join("default");
-    let selected = stage.join("selected");
+fn tools(samples: &Samples) -> Result<()> {
+    let full = samples.host("default");
+    let selected = samples.host("selected");
     let config = toml(&full, MANIFEST)?;
     let tools = &config["tools"];
     platform_registry(&full, tools)?;
@@ -779,12 +779,12 @@ fn tools(stage: &Path) -> Result<()> {
     expected.insert("rust".into());
     ensure!(keys(tools)? == expected);
     for name in ["verus", "judge-ci-verus"] {
-        let sample = stage.join(name);
+        let sample = samples.host(name);
         let declared = toml(&sample, MANIFEST)?;
         let d = &declared["tools"];
         let mut expected = set(&["rust", "http:verus"]);
         if name == "judge-ci-verus" {
-            expected.extend(keys(&toml(&stage.join("judge-ci"), MANIFEST)?["tools"])?);
+            expected.extend(keys(&toml(&samples.host("judge-ci"), MANIFEST)?["tools"])?);
         }
         ensure!(keys(d)? == expected);
         for key in expected {
@@ -794,7 +794,7 @@ fn tools(stage: &Path) -> Result<()> {
     }
     ensure!(text(&selected, "AGENTS.md")?.contains("业务源码位于 src/。"));
     for (name, commands) in SELECTIONS {
-        let host = stage.join(name);
+        let host = samples.host(name);
         ensure!(
             text(&host, "AGENTS.md")?.lines().next()
                 == Some("# chrono-harness/chrono-harness-copier project guide")
@@ -816,13 +816,65 @@ fn tools(stage: &Path) -> Result<()> {
     Ok(())
 }
 
+// The original render command accepts independent paths for these sixteen hosts.
+// All other named samples are siblings of the third argument (the default host).
+const RENDER_ARGUMENTS: [&[u8]; 16] = [
+    b"empty",
+    b"selected",
+    b"default",
+    b"diagnostics",
+    b"host-bootstrap",
+    b"host-release",
+    b"inputs",
+    b"judge-routes",
+    b"judge-cost",
+    b"worktree",
+    b"judge-filemap",
+    b"judge-mixed",
+    b"judge-projects",
+    b"judge-ci",
+    b"judge-workflow",
+    b"test-git",
+];
+
+struct Samples<'a> {
+    directory: &'a Path,
+    paths: &'a [PathBuf],
+}
+
+impl Samples<'_> {
+    fn host(&self, name: &str) -> PathBuf {
+        let slot = crate::policy::render_argument_slot(&RENDER_ARGUMENTS, name.as_bytes());
+        match slot.and_then(|index| self.paths.get(index)) {
+            Some(path) => path.to_owned(),
+            None => self.directory.join(name),
+        }
+    }
+
+    fn check(&self) -> Result<()> {
+        installer(self)?;
+        languages_and_workflows(self)?;
+        retention(self)?;
+        contracts(self)?;
+        guides(self)?;
+        tools(self)
+    }
+}
+
 pub fn check(stage: &Path) -> Result<()> {
-    installer(stage)?;
-    languages_and_workflows(stage)?;
-    retention(stage)?;
-    contracts(stage)?;
-    guides(stage)?;
-    tools(stage)
+    Samples {
+        directory: stage,
+        paths: &[],
+    }
+    .check()
+}
+
+pub fn check_paths(paths: &[PathBuf]) -> Result<()> {
+    let paths: &[PathBuf; RENDER_ARGUMENTS.len()] = paths
+        .try_into()
+        .map_err(|_| format!("render expects 16 host paths, received {}", paths.len()))?;
+    let directory = paths[2].parent().unwrap_or(&paths[2]);
+    Samples { directory, paths }.check()
 }
 
 const SELECTIONS: &[(&str, &[&str])] = &[

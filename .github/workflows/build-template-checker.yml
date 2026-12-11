@@ -59,6 +59,20 @@ jobs:
               diff -u "$RUNNER_TEMP/old-err" "$RUNNER_TEMP/new-err"
             done
           done
+      - name: Run both original Python command lines through the compiled checker
+        shell: bash
+        run: |
+          set -euo pipefail
+          for command in check_render.py check_update.py; do
+            status=0
+            python3 "tests/$command" > "$RUNNER_TEMP/stdout" 2> "$RUNNER_TEMP/stderr" || status=$?
+            test "$status" = 1
+            test ! -s "$RUNNER_TEMP/stdout"
+            case $command in
+              check_render.py) grep -F 'render expects 16 host paths' "$RUNNER_TEMP/stderr" ;;
+              check_update.py) grep -F 'update expects a staging directory' "$RUNNER_TEMP/stderr" ;;
+            esac
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: checker-${{ matrix.platform }}

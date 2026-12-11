@@ -60,6 +60,26 @@ fn equal_command(a:&[u8],b:&[u8])->(matches:bool)
     }
     proof {assert(a@ =~= b@);} true
 }
+/// Locate the first supplied host role with exactly the requested name.
+pub fn render_argument_slot(names: &[&[u8]], name: &[u8]) -> (slot: Option<usize>)
+    ensures
+        match slot {
+            Some(i) => i < names.len() && names@[i as int]@ == name@
+                && forall|j: int| 0 <= j < i ==> #[trigger] names@[j]@ != name@,
+            None => forall|j: int| 0 <= j < names.len() ==> #[trigger] names@[j]@ != name@,
+        },
+{
+    let mut i = 0usize;
+    while i < names.len()
+        invariant i <= names.len(),
+            forall|j: int| 0 <= j < i ==> #[trigger] names@[j]@ != name@,
+        decreases names.len() - i,
+    {
+        if equal_command(names[i], name) { return Some(i); }
+        i += 1;
+    }
+    None
+}
 pub fn command_list_matches(actual:&[Vec<u8>],expected:&[Vec<u8>])->(matches:bool)
     ensures matches == (actual.len()==expected.len() && forall|i:int| 0<=i<actual.len() ==> #[trigger] actual@[i]@ == expected@[i]@),
 {
