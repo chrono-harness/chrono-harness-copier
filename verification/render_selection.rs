@@ -220,6 +220,9 @@ fn check_repository_validator() {
     assert!(sizes.iter().all(|s| *s > 0));
     let loader = include_str!("../tests/check.sh");
     assert!(loader.contains("tests/checks/bin/$platform"));
+    let samples = include_str!("../tests/check_render.py");
+    assert_eq!(samples, include_str!("../tests/check_update.py"));
+    assert!(samples.contains("os.execv"));
     let cases = include_str!("../tests/checks/src/cases.rs");
     assert!(cases.contains("repository=sample/.github"));
     assert!(cases.contains("repository=sample/.github-extra"));

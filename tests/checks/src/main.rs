@@ -18,28 +18,26 @@ fn main() -> ExitCode {
         };
         return checkout::check(std::path::Path::new(&script), arguments.next().as_deref());
     }
-    match (first, arguments.next(), arguments.next()) {
-        (Some(command), Some(stage), None) if command == "render" => {
-            match render::check(&PathBuf::from(stage)) {
-                Ok(()) => ExitCode::SUCCESS,
-                Err(error) => {
-                    eprintln!("{error}");
-                    ExitCode::FAILURE
-                }
-            }
-        }
-        (Some(command), Some(stage), None) if command == "update" => {
-            match update::check(&PathBuf::from(stage)) {
-                Ok(()) => ExitCode::SUCCESS,
-                Err(error) => {
-                    eprintln!("{error}");
-                    ExitCode::FAILURE
-                }
-            }
-        }
+    let paths: Vec<_> = arguments.map(PathBuf::from).collect();
+    let result = match (
+        first.as_deref().and_then(std::ffi::OsStr::to_str),
+        paths.as_slice(),
+    ) {
+        (Some("check_render.py"), paths) => render::check_paths(paths),
+        (Some("check_update.py"), [stage, ..]) => update::check(stage),
+        (Some("check_update.py"), []) => Err("update expects a staging directory".into()),
+        (Some("render"), [stage]) => render::check(stage),
+        (Some("update"), [stage]) => update::check(stage),
         _ => {
             eprintln!("usage: chrono-copier-checks update STAGE");
-            ExitCode::from(2)
+            return ExitCode::from(2);
+        }
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
         }
     }
 }
