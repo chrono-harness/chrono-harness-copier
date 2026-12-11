@@ -50,7 +50,14 @@ pub fn run(mode: &str, id: usize, trial: usize) -> Result<u8, String> {
             expect(&read_message(&mut input)?, &case["request"])?;
             let mut output = io::stdout().lock();
             for call in calls {
-                send(&mut output, &call["request"])?;
+                let mut request = call["request"].clone();
+                if let Some(fields) = call["references"].as_object() {
+                    request
+                        .as_object_mut()
+                        .ok_or("invalid mock request")?
+                        .extend(fields.clone());
+                }
+                send(&mut output, &request)?;
                 expect(&read_message(&mut input)?, &call["reply"])?;
             }
             match case["result"].as_str() {
@@ -65,7 +72,7 @@ pub fn run(mode: &str, id: usize, trial: usize) -> Result<u8, String> {
                 Some("driver-error") => {
                     send(
                         &mut output,
-                        &json!({"failed_command": case["failed_command"]}),
+                        &json!({"failed_command": case["failed_command"], "error": case["error"]}),
                     )?;
                     Ok(2)
                 }
