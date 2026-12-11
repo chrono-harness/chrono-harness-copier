@@ -161,9 +161,9 @@ Copier 首次渲染从模板内的 `.chrono-harness/published-rules.json` 读取
 
 ### 严格宿主的 CI 安装及标签发布
 
-使用自有 CI 的 Rust 宿主可以给 `strict_host_adapters` 只填 `verus_macro_crate`。Copier 将所选模板文件的校验生成到 `.chrono-harness/ci/host_adapters.rs`。宿主把实际部署的 `.chrono-harness/install-tools.sh`、选用的 mise 配置及路线图脚本和工作流登记到该根，将整根 Verus 验证与原生 Rust 测试加入同一受影响操作。原生测试使用 `sha2 = "0.10"` 读取部署脚本的 SHA-256，使用 `toml` 读取所选的 mise 配置。证明根判断实际摘要是否等于 Copier 按本仓回答渲染的预期摘要。变更回答后重新生成。脚本的选版、下载和安装行为分别由安装命令及其实际使用方验收。
+使用自有 CI 的 Rust 宿主可以给 `strict_host_adapters` 只填 `verus_macro_crate`。Copier 将所选模板文件的校验生成到 `.chrono-harness/ci/host_adapters.rs`。宿主把实际部署的 `.chrono-harness/install-tools.sh`、选用的 mise 配置及路线图工作流登记到该根，将整根 Verus 验证与原生 Rust 测试加入同一受影响操作。原生测试使用 `sha2 = "0.10"` 读取部署脚本的 SHA-256，使用 `toml` 读取所选的 mise 配置。证明根判断实际摘要是否等于 Copier 按本仓回答渲染的预期摘要。变更回答后重新生成。脚本的选版、下载和安装行为分别由安装命令及其实际使用方验收。
 
-选择路线图、严格适配器和 GitHub Actions 版本更新的宿主，可设置 `roadmap_actions_lock: true`。用 GitHub 的 `gh actions-lock .github/workflows/issue-roadmap.yml` 登记现役工作流，将该工作流和 `.github/workflows/actions.lock` 一起提交，并在运行部署适配器的 Rust 测试项目中提供 `serde_yaml`。验证器从锁中读取该工作流的 checkout 和 github-script 引用，核对 GitHub.com 仓库身份，并比对路线图脚本与工作流其余字节。GitHub Actions 在运行时核验锁定提交的可达性。没有选择此选项的严格宿主继续逐字节核对所选模板。
+选择路线图、严格适配器和 GitHub Actions 版本更新的宿主，可设置 `roadmap_actions_lock: true`。用 GitHub 的 `gh actions-lock .github/workflows/issue-roadmap.yml` 登记现役工作流，将该工作流和 `.github/workflows/actions.lock` 一起提交，并在运行部署适配器的 Rust 测试项目中提供 `serde_yaml`。验证器从锁中读取 checkout 引用并核对 GitHub.com 仓库身份。两个安装步骤须固定到同一个 host-release 提交，工作流其余字节须与所选模板一致。GitHub Actions 在运行时核验锁定提交的可达性。没有选择此选项的严格宿主继续逐字节核对所选模板。
 
 
 采用 shell 的 mise 安装入口、`source → build → publish` 标签工作流且启用严格 FILEMAP 的 Rust 工具仓，可以设置 `strict_host_adapters`。填写发布二进制名 `binary`、工作流实际安装的有序命令清单 `ci_tools` 和测试项目已有的 Verus 宏导出 crate 名 `verus_macro_crate`。模板生成 `.chrono-harness/ci/host_adapters.rs`。默认完整安装也使用该证明根检查实际部署的安装入口。

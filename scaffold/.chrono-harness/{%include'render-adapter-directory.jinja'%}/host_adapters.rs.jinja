@@ -321,7 +321,6 @@ mod native {
 {% if locked_roadmap %}    fn locked_roadmap_reference<'a>(
         lock: &Value,
         workflow: &'a [Value],
-
     ) -> Option<&'a str> {
         let mut matched = None;
         for item in workflow {
