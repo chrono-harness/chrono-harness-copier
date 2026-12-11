@@ -66,6 +66,9 @@
         "交互提示、生成的指南和贡献表单使用所选语言；安装同步相同语言的上游规则。",
         "更新沿用已保存的语言，可显式修改，保留宿主追加内容。"
       ],
+      "requires": [
+        "instructions/generate-host-guide"
+      ],
       "evidence": [
         "https://github.com/chrono-harness/chrono-harness-copier/issues/205"
       ]
