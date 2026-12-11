@@ -1,37 +1,84 @@
-name: Install base tools
-on:
-  push:
-    paths: [.chrono-harness/install-tools.sh, .chrono-harness/installer/**, .config/mise/conf.d/chrono-harness.toml, .github/workflows/base-tools.yml]
-  pull_request:
-    paths: [.chrono-harness/install-tools.sh, .chrono-harness/installer/**, .config/mise/conf.d/chrono-harness.toml, .github/workflows/base-tools.yml]
-  workflow_dispatch:
+name: Hosted installer acceptance for Copier 248
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  install:
+  checker:
     strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, platform: linux-x86_64}
+          - {os: ubuntu-24.04-arm, platform: linux-aarch64}
+          - {os: macos-15, platform: macos-aarch64}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          cargo +1.95.0 build --release --locked --manifest-path tests/checks/Cargo.toml
+          mkdir -p checkers
+          cp tests/checks/target/release/chrono-copier-checks checkers/${{ matrix.platform }}
+          shasum -a 256 checkers/${{ matrix.platform }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: checker-${{ matrix.platform }}
+          path: checkers/
+          retention-days: 3
+  hosted:
+    strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-15]
+        host: [copier, rendered]
     runs-on: ${{ matrix.os }}
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
-        with:
-          version: 2026.11.12
-          cache: false
-          install: false
-      - run: mise run harness-setup
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-      - name: Run the installed commands
+          fetch-depth: 2
+      - name: Select real host or render the entrance repository's answers
         shell: bash
         run: |
-          set -euo pipefail
-          mise ls --current
-          verus --version
-          chrono-pr pr-reminders
-          grep -Fxq '<!-- chrono-instructions:begin -->' CLAUDE.md
-          test ! -e .chrono-harness/instructions/catalog.json
-          test "$(readlink AGENTS.md)" = CLAUDE.md
+          set -eu
+          if test '${{ matrix.host }}' = rendered; then
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              'repos/chrono-harness/chrono-harness-main/contents/.chrono-harness/template-answers.yml?ref=5d3f89f1c1a7f4d8ba4ede111b8422a240c5cd56' > "$RUNNER_TEMP/main-answers.yml"
+            python3 -m venv "$RUNNER_TEMP/copier-env"
+            "$RUNNER_TEMP/copier-env/bin/pip" install -r tests/requirements.txt
+            "$RUNNER_TEMP/copier-env/bin/copier" copy --vcs-ref HEAD --defaults --data-file "$RUNNER_TEMP/main-answers.yml" . "$RUNNER_TEMP/rendered"
+            for asset in .chrono-harness/ci/seeds/*; do cmp "$asset" "$RUNNER_TEMP/rendered/$asset"; test -x "$RUNNER_TEMP/rendered/$asset"; done
+            cd "$RUNNER_TEMP/rendered"
+            git init -b dev
+            git config user.name 'Hosted acceptance'
+            git config user.email 'test@example.invalid'
+            git remote add origin https://github.com/chrono-harness/chrono-harness-main.git
+            git add .
+            git commit -qm 'Render fixed entrance repository answers'
+          fi
+          echo "HOST_DIR=$PWD" >> "$GITHUB_ENV"
+          echo "MISE_TRUSTED_CONFIG_PATHS=$PWD" >> "$GITHUB_ENV"
+      - name: First installation with original sh entry
+        run: |
+          cd "$HOST_DIR"
+          sh .chrono-harness/ci/bootstrap.sh
+      - name: Check installation through the original sh path
+        run: |
+          cd "$HOST_DIR"
+          sh .chrono-harness/check-installation.sh
+      - name: Reinstall and check
+        run: |
+          cd "$HOST_DIR"
+          sh .chrono-harness/ci/bootstrap.sh
+          sh .chrono-harness/check-installation.sh
+      - name: Reject missing temporary directory before modifying GitHub paths
+        shell: bash
+        run: |
+          cd "$HOST_DIR"
+          before=$(wc -c < "$GITHUB_PATH")
+          if env -u RUNNER_TEMP sh .chrono-harness/ci/bootstrap.sh > /tmp/cold.out 2> /tmp/cold.err; then exit 1; else code=$?; fi
+          test "$code" -gt 0 && test ! -s /tmp/cold.out && grep -F 'RUNNER_TEMP: missing Actions temporary directory' /tmp/cold.err && test "$(wc -c < "$GITHUB_PATH")" = "$before"
