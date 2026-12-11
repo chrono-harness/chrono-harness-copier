@@ -50,7 +50,14 @@ pub fn run(mode: &str, id: usize, trial: usize) -> Result<u8, String> {
             expect(&read_message(&mut input)?, &case["request"])?;
             let mut output = io::stdout().lock();
             for call in calls {
-                send(&mut output, &call["request"])?;
+                let mut request = call["request"].clone();
+                if let Some(fields) = call["references"].as_object() {
+                    request
+                        .as_object_mut()
+                        .ok_or("invalid mock request")?
+                        .extend(fields.clone());
+                }
+                send(&mut output, &request)?;
                 expect(&read_message(&mut input)?, &call["reply"])?;
             }
             match case["result"].as_str() {
@@ -65,7 +72,7 @@ pub fn run(mode: &str, id: usize, trial: usize) -> Result<u8, String> {
                 Some("driver-error") => {
                     send(
                         &mut output,
-                        &json!({"failed_command": case["failed_command"]}),
+                        &json!({"failed_command": case["failed_command"], "error": case["error"]}),
                     )?;
                     Ok(2)
                 }
@@ -80,6 +87,22 @@ pub fn run(mode: &str, id: usize, trial: usize) -> Result<u8, String> {
             )?;
             let expected: Vec<_> = calls.iter().map(|call| &call["request"]).collect();
             expect(&observed["calls"], &json!(expected))?;
+            if let Some(milestones) = calls
+                .iter()
+                .find(|call| call["request"]["method"] == "listMilestones")
+                .and_then(|call| call["reply"]["data"].as_array())
+            {
+                let created = calls
+                    .iter()
+                    .filter(|call| {
+                        call["request"]["method"] == "createMilestone"
+                            && call["reply"].get("data").is_some()
+                    })
+                    .count();
+                let positions: Vec<_> = (milestones.len()..milestones.len() + created).collect();
+                expect(&observed["length"], &json!(milestones.len() + created))?;
+                expect(&observed["positions"], &json!(positions))?;
+            }
             if case["result"] == "driver-error" {
                 let command = case["failed_command"]
                     .as_str()

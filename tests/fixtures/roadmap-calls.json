@@ -41,6 +41,9 @@
             },
             "reply": {
               "data": []
+            },
+            "references": {
+              "result_ref": "milestones"
             }
           },
           {
@@ -104,6 +107,9 @@
             },
             "reply": {
               "data": []
+            },
+            "references": {
+              "result_ref": "milestones"
             }
           },
           {
@@ -144,6 +150,9 @@
                 "number": 1,
                 "title": "v1.3.0"
               }
+            },
+            "references": {
+              "append_result_to": "milestones"
             }
           },
           {
@@ -222,6 +231,9 @@
                   "open_issues": 0
                 }
               ]
+            },
+            "references": {
+              "result_ref": "milestones"
             }
           },
           {
@@ -339,6 +351,9 @@
                   "open_issues": 1
                 }
               ]
+            },
+            "references": {
+              "result_ref": "milestones"
             }
           },
           {
@@ -1119,6 +1134,9 @@
                   "title": "v0.0.99"
                 }
               ]
+            },
+            "references": {
+              "result_ref": "milestones"
             }
           },
           {
@@ -1159,7 +1177,19 @@
         },
         "calls": [],
         "result": "driver-error",
-        "failed_command": "roadmap-v1"
+        "failed_command": "roadmap-v1",
+        "error": {
+          "message": "Command failed: chrono-host-release roadmap-v1",
+          "status": 2,
+          "signal": null,
+          "output": [
+            null,
+            "",
+            null
+          ],
+          "stdout": "",
+          "stderr": null
+        }
       }
     ]
   },

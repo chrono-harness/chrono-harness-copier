@@ -1,9 +1,12 @@
 const childProcess = require('node:child_process')
 const { createInterface } = require('node:readline')
 
+const language = process.env.CHRONO_ROADMAP_LANGUAGE ?? ''
+
 async function run(github, request) {
   const child = childProcess.spawn('chrono-host-release', ['roadmap-client-v1'], {
     stdio: ['pipe', 'pipe', 'inherit'],
+    env: { ...process.env, CHRONO_ROADMAP_LANGUAGE: language },
   })
   let failure
   child.on('error', error => { failure = error })
@@ -16,7 +19,7 @@ async function run(github, request) {
   })
   let terminal
   let rejected
-  let milestones
+  const references = new Map()
   try {
     await send(request)
     for await (const line of lines) {
@@ -34,9 +37,8 @@ async function run(github, request) {
         const data = message.paginate
           ? await github.paginate(method, message.params)
           : (await method.call(group, message.params))?.data
-        // The caller can retain both objects returned by its Octokit client.
-        if (message.namespace === 'issues' && message.method === 'listMilestones') milestones = data
-        if (message.namespace === 'issues' && message.method === 'createMilestone') milestones.push(data)
+        if (message.result_ref) references.set(message.result_ref, data)
+        if (message.append_result_to) references.get(message.append_result_to).push(data)
         reply = { data: data ?? null }
         rejected = undefined
       } catch (error) {
@@ -51,9 +53,7 @@ async function run(github, request) {
     if (failure) throw failure
     if (terminal?.rejected && rejected && status === 2) throw rejected.error
     if (terminal?.failed_command && status === 2) {
-      throw Object.assign(new Error('Command failed: chrono-host-release ' + terminal.failed_command), {
-        status, signal: child.signalCode, output: [null, '', null], pid: child.pid, stdout: '', stderr: null,
-      })
+      throw Object.assign(new Error(terminal.error.message), terminal.error, { pid: child.pid })
     }
     if (!terminal?.done || status !== 0) throw new Error('Roadmap process ended before successful completion')
   } finally {
