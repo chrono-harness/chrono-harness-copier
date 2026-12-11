@@ -15,9 +15,6 @@ check = TestCase()
 
 # The same Python program is the fake external command and its test driver.
 # The shell under test sees the normal argv, stdin, output files and exit status.
-NEXT = 'HTTP/2 200\r\nLink: <url>; rel="next"\r\n\r\n'
-DONE = "HTTP/2 200\r\n\r\n"
-
 def pinned_tools():
     return tomllib.loads(Path(".config/mise/conf.d/chrono-harness.toml").read_text())["tools"]
 
@@ -35,28 +32,13 @@ def external(name, args):
         print(({"-s": "Darwin", "-m": "arm64"} if os.environ.get("TEST_MAC") else {"-s": "Linux", "-m": "x86_64"})[args[0]])
     elif name == "curl":
         output = Path(args[args.index("-o") + 1])
-        if "-D" not in args:
-            url = args[args.index("--location") + 1]
-            check.assertTrue(url.endswith("?request=" + output.parent.name))
-            if os.environ.get("FAULT") == "seed-bytes":
-                output.write_bytes(b"expired redirect")
-            else:
-                shutil.copyfile(state / "mock", output)
+        check.assertNotIn("-D", args)
+        url = args[args.index("--location") + 1]
+        check.assertTrue(url.endswith("?request=" + output.parent.name))
+        if os.environ.get("FAULT") == "seed-bytes":
+            output.write_bytes(b"expired redirect")
         else:
-            check.assertFalse(output.is_relative_to(Path.cwd()))
-            check.assertTrue(args[-1].startswith(f"https://api.github.com/repos/chrono-harness/{output.parent.name}/releases?"))
-            if os.environ.get("FAULT") == "api":
-                return 22
-            number = args[-1].rsplit("=", 1)[1]
-            last = int(os.environ.get("LAST_PAGE", "2"))
-            check.assertTrue(1 <= int(number) <= last)
-            headers = Path(args[args.index("-D") + 1])
-            if os.environ.get("FAULT") != "no-headers":
-                raw = NEXT if int(number) < last else DONE
-                if os.environ.get("FAULT") == "truncated":
-                    raw = "HTTP/2 200\r\n"
-                headers.write_bytes(raw.encode())
-            output.write_text(number)
+            shutil.copyfile(state / "mock", output)
     elif name in ("mv", "rm"):
         target = Path(args[-1])
         if args[:2] == ["-rf", "--"]:
@@ -82,15 +64,19 @@ def external(name, args):
         digest = os.environ["SEED_DIGEST"] if data == (state / "mock").read_bytes() else hashlib.sha256(data).hexdigest()
         print(digest, "-")
     elif name == "chrono-host-release":
-        if args[:2] == ["resolve-install-v1", "--page-state"]:
-            check.assertEqual(len(args), 3)
-            path = Path(args[2])
-            if not path.is_file():
+        if args[:2] == ["resolve-install-v1", "--download-pages"]:
+            check.assertEqual(len(args), 4)
+            directory = Path(args[3])
+            check.assertFalse(directory.exists() or directory.is_relative_to(Path.cwd()))
+            check.assertEqual(args[2], f"chrono-harness/{directory.name}")
+            fault = os.environ.get("FAULT")
+            if fault == "api":
+                return 22
+            if fault in ("no-headers", "truncated"):
                 return 2
-            states = {NEXT.encode(): "next", DONE.encode(): "done"}
-            if path.read_bytes() not in states:
-                return 2
-            print("unknown" if os.environ.get("FAULT") == "page-state" else states[path.read_bytes()])
+            directory.mkdir()
+            for number in range(1, int(os.environ.get("LAST_PAGE", "2")) + 1):
+                (directory / f"{number:020}.json").write_text(str(number))
             return 0
         operation, flag, command, repo, selector, linux, mac, *pages = args
         check.assertEqual((operation, flag), ("resolve-install-v1", "--fresh-mise-tool"))
@@ -98,9 +84,6 @@ def external(name, args):
         check.assertEqual(repo, pin_url.removeprefix("https://github.com/").split("/releases/")[0])
         check.assertEqual((linux, mac), (command + "-linux-x86_64", command + "-macos-aarch64"))
         last = int(os.environ.get("LAST_PAGE", "2"))
-        if os.environ.get("FAULT") in ("no-headers", "truncated"):
-            # A partial array is valid release JSON; the resolver cannot detect the missing page.
-            last = 1
         check.assertEqual([Path(p).read_text() for p in pages], [str(i) for i in range(1, last + 1)])
         if os.environ.get("FAULT") == "selection":
             return 2
@@ -261,7 +244,7 @@ def exercise(host, state, *, pinned, self_host=False, registered=False):
         check.assertEqual(selected["version"], "2.4.1")
         for platform, payload in [("macos-arm64", b"chrono-test-git@2.4.1-mac"), ("linux-x64", b"chrono-test-git@2.4.1")]:
             check.assertEqual(selected["platforms"][platform]["checksum"], "sha256:" + hashlib.sha256(payload).hexdigest())
-        for fault, status in [("page-state", 1), ("cache", 1), ("install", 9), ("mv", 17)]:
+        for fault, status in [("no-headers", 2), ("cache", 1), ("install", 9), ("mv", 17)]:
             run(status, CHRONO_TOOL_CHANNEL="preview", FAULT=fault)
             check.assertEqual(resolved.read_bytes(), initial)
         run(CHRONO_TOOL_CHANNEL="stable")
@@ -428,11 +411,12 @@ def exercise(host, state, *, pinned, self_host=False, registered=False):
     legacy.write_bytes(b"# previous installation\n")
     first = run(LAST_PAGE="10")
     def seed_url(calls):
-        call, = [c for c in calls if c[0] == "curl" and "-D" not in c]
+        call, = [c for c in calls if c[0] == "curl"]
         return call[call.index("--location") + 1]
     check.assertTrue(seed_url(rejected) != seed_url(first))
     check.assertFalse(legacy.exists())
-    check.assertEqual(len([c for c in first if c[0] == "curl" and "-D" in c]), 10)
+    fetches = [c for c in first if c[:3] == ["chrono-host-release", "resolve-install-v1", "--download-pages"]]
+    check.assertEqual([c[3] for c in fetches], ["chrono-harness/chrono-harness-test-git"])
     primary = "http:chrono-test-git"
     profile = "http:chrono-test-git-profile"
     check.assertEqual(versions(), {primary: "1.2.3", profile: "1.0.0-alpha.1"})

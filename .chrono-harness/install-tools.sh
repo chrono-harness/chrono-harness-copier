@@ -58,30 +58,7 @@ resolve_dynamic() {
     fi
     pages=$downloads/${repository#*/}
     if [ ! -d "$pages" ]; then
-        mkdir "$pages"
-        page=1
-        while :; do
-            set -- --disable --proto '=https' --fail --silent --show-error
-            auth=
-            if [ -n "${GITHUB_TOKEN:-}" ]; then
-                auth="Authorization: Bearer $GITHUB_TOKEN"
-                set -- "$@" -H @-
-            fi
-            # Fixed-width names preserve GitHub's order when the resolver receives the glob.
-            file=$(printf '%020d' "$page")
-            if curl "$@" -D "$pages/$file.headers" -o "$pages/$file.json" \
-                "https://api.github.com/repos/$repository/releases?per_page=100&page=$page" <<AUTH
-$auth
-AUTH
-            then :
-            else
-                fetch_status=$?
-                echo "Failed to read releases for $repository (page $page)." >&2
-                exit "$fetch_status"
-            fi
-            state=$("$seed" resolve-install-v1 --page-state "$pages/$file.headers")
-            if more_release_pages "$state"; then page=$((page + 1)); else break; fi
-        done
+        "$seed" resolve-install-v1 --download-pages "$repository" "$pages"
     fi
     "$seed" resolve-install-v1 --fresh-mise-tool "$command" "$repository" "$selector" \
         "$command-linux-x86_64" "$command-macos-aarch64" "$pages"/*.json >> "$manifest"
