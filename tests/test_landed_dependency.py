@@ -13,6 +13,7 @@ class CompatibleUpdate(unittest.TestCase):
     def setUp(self):
         data = json.loads((root / "tests/fixtures/compatible-update.json").read_text())
         self.pull, self.commit, self.update = data["pull"], data["commit"], data["update"]
+        self.samples = data["target_branch_samples"]
         self.admit = runpy.run_path(str(root / "verification/compatible_update.py"))["admit"]
 
     def test_only_an_admitted_head_produces_a_job_output(self):
@@ -48,6 +49,30 @@ class CompatibleUpdate(unittest.TestCase):
         self.update.update(packageEcosystem="npm_and_yarn", newVersion="1.2.4",
                            updateType="version-update:semver-patch")
         self.assertTrue(self.admit(self.pull, self.commit, [self.update]))
+
+    def test_explicit_target_branch_is_not_a_manifest_subdirectory(self):
+        for sample in self.samples:
+            with self.subTest(head=sample["sha"]):
+                pull = dict(self.pull, head={"sha": sample["sha"], "ref": sample["ref"]},
+                            changed_files=len(sample["paths"]))
+                files = [{"filename": path, "status": "modified"} for path in sample["paths"]]
+                commit = dict(self.commit, sha=sample["sha"], files=files,
+                              commit=dict(self.commit["commit"], message=sample["message"]))
+                update = sample["update"]
+                self.assertTrue(self.admit(pull, commit, [update]))
+                for bad in (dict(update, targetBranch="main"), dict(update, directory="/other/dev"),
+                            dict(update, directory="/dev"), dict(update, directory="/api/extra/dev")):
+                    self.assertFalse(self.admit(pull, commit, [bad]))
+                self.assertFalse(self.admit(dict(pull, base={"ref": "main"}), commit, [update]))
+                files[0]["filename"] = update["directory"] + "/unexpected.json"
+                self.assertFalse(self.admit(pull, commit, [update]))
+
+    def test_mixed_directories_or_unrelated_ref_are_rejected(self):
+        update = dict(self.update, directory="/api/dev")
+        self.assertFalse(self.admit(self.pull, self.commit, [update]))
+        self.pull["head"]["ref"] = "dependabot/cargo/api/dev/example-1.3.0"
+        self.commit["files"][1]["filename"] = "api/dev/Cargo.lock"
+        self.assertFalse(self.admit(self.pull, self.commit, [update]))
 
     def test_unknown_grouped_and_risky_updates_are_left_open(self):
         for updates in ([], [self.update, dict(self.update, newVersion="2.0.0")],
