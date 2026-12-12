@@ -1,5 +1,6 @@
 //! The Python unittest names select these cases. Only the GitHub CLI is replaced.
 use chrono_host_release::publication::{Commands, Reply};
+use chrono_host_release::verified_recipe::compatible_update::command_result;
 use chrono_host_release::verified_recipe::compatible_update::host::{admit, classify};
 use serde_json::{Value, json};
 
@@ -51,20 +52,22 @@ fn output(pull: &Value, commit: &Value, update: &Value) -> Result<(), String> {
     };
     assert!(run(&json!([update]), success(), true)?.is_empty());
     assert_eq!(run(&json!([]),success(),false)?,b"::notice::Leave this update open for agent review. Check the signed commit, versions and changed files.\n");
-    assert!(
-        run(
-            &json!([]),
-            Ok(Reply {
-                exit: 1,
-                stdout: vec![]
-            }),
-            false
-        )
-        .is_err()
+    let failure = run(
+        &json!([]),
+        Ok(Reply {
+            exit: 22,
+            stdout: vec![],
+        }),
+        false,
     );
     assert_eq!(
-        run(&json!([update]), Err("timeout".into()), false).unwrap_err(),
-        "timeout"
+        command_result(failure.map(drop)),
+        (1, Some("gh api exited with status 22".into()))
+    );
+    let timeout = run(&json!([update]), Err("timeout".into()), false);
+    assert_eq!(
+        command_result(timeout.map(drop)),
+        (1, Some("timeout".into()))
     );
     assert_eq!(std::fs::read(target).unwrap(), b"prior=1\neligible=true\n");
     Ok(())
