@@ -14,6 +14,7 @@ struct Diagnostic {
     message: String,
     frames: Vec<String>,
     json_source: Option<String>,
+    child: Option<(i32, Vec<String>)>,
 }
 
 fn function<'py>(py: Python<'py>, module: &str, name: &str) -> PyResult<Bound<'py, PyAny>> {
@@ -182,6 +183,7 @@ impl Diagnostic {
             )?;
         }
 
+        let mut message = self.message.clone();
         match self.class.as_str() {
             "KeyError"
                 if self.frames.last().is_some_and(|s| {
@@ -231,6 +233,7 @@ impl Diagnostic {
                     .ok_or_else(|| {
                         PyValueError::new_err("the original and current JSON decoders disagree")
                     })?;
+                message = error.value(py).str()?.extract()?;
                 if let Some(tb) = error.traceback(py) {
                     formatter.stack.call_method1(
                         "extend",
@@ -257,6 +260,12 @@ impl Diagnostic {
                 }
             }
             "subprocess.CalledProcessError" => {
+                if let Some((status, argv)) = &self.child {
+                    message = function(py, "subprocess", "CalledProcessError")?
+                        .call1((*status, argv))?
+                        .str()?
+                        .extract()?;
+                }
                 formatter.library("subprocess", "check_output", "return run(")?;
                 formatter.library("subprocess", "run", "raise CalledProcessError(")?;
             }
@@ -281,7 +290,7 @@ impl Diagnostic {
             _ => {}
         }
         let cls = py.import("builtins")?.getattr("Exception")?;
-        let error = cls.call1((&self.message,))?;
+        let error = cls.call1((&message,))?;
         let report =
             formatter
                 .traceback

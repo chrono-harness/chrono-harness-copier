@@ -14,7 +14,7 @@ pub fn source_columns(supported: bool, left: usize, right: usize) -> (columns: O
 
 pub fn child_exit(exit: Option<i32>, signal: Option<i32>) -> (code: i32)
     requires match signal { Some(value) => 0 <= value < 128, None => true },
-    ensures code == match exit { Some(value) => value, None => match signal {
+    ensures code as int == match exit { Some(value) => value as int, None => match signal {
         Some(value) => 128 + value, None => 1
     } },
 {
