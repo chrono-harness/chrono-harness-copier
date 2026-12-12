@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: chrono-harness/chrono-harness-host-release
-          ref: eb4948eeab8d7d81ce5acf4fb62ecd4b71c8fd02
+          ref: c4a790c57468175fbfc9daf4c8723d3c0fb60abd
           path: fixed-publisher
           persist-credentials: false
       - name: Replay both public file paths using this platform's Python and extension
