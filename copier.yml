@@ -254,6 +254,12 @@ check_landed_dependencies:
     {%- import 'render-selection.jinja' as policy -%}
     {{ policy.enable_auto_merge[not not dependabot_updates, dependabot_auto_merge] and dev_branch == 'dev' }}
   help: "{{ messages.check_landed_dependencies }}"
+landed_report_origin:
+  type: str
+  default: copier
+  choices: [copier, registration]
+  when: "{{ check_landed_dependencies }}"
+  help: "{{ messages.landed_report_origin }}"
 github_templates:
   type: bool
   help: "{{ messages.github_templates }}"

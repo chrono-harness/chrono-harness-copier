@@ -88,60 +88,6 @@ def merge_parents(commit, pair, valid_oids, repository, second_is_head):
     return True
 
 
-def artifact_path(in_state, canonical, no_parent, literal, unlinked):
-    if not in_state():
-        return False
-    if not canonical():
-        return False
-    if not no_parent():
-        return False
-    if not literal():
-        return False
-    if not unlinked():
-        return False
-    return True
-
-
-def retained_report(schema, original, no_inline, slot):
-    if not schema():
-        return False
-    if not original():
-        return False
-    if not no_inline():
-        return False
-    if not slot():
-        return False
-    return True
-
-
-def original_stream(complete, digest_matches):
-    if not complete():
-        return False
-    if not digest_matches():
-        return False
-    return True
-
-
-def report_passed(base, candidate, request, judge, publication, no_failure, joined, passed):
-    if not base():
-        return False
-    if not candidate():
-        return False
-    if not request():
-        return False
-    if not judge():
-        return False
-    if not publication():
-        return False
-    if not no_failure():
-        return False
-    if not joined():
-        return False
-    if not passed():
-        return False
-    return True
-
-
 def preview_reference(different_tag, same_series, commit, source):
     if not different_tag():
         return False
