@@ -192,6 +192,7 @@
     {"path": "verification/template_admission.rs", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}]}
   ],
   "project_edges": [
+    {"from": "environment:RUNNER_TEMP", "kind": "runtime-input", "to": "operation:prepare.check.ci"},
     {
       "from": "project:copier-template",
       "kind": "test-execution",
