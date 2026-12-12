@@ -1,0 +1,59 @@
+name: Compare the original PR host release diagnostics
+on:
+  push:
+    branches: [fixture/284-pr-release-diagnostics]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: darwin-arm64
+            asset: macos-aarch64
+            sha: b7a0d24a1ca362155ee927af997f992046a56c1bc2f79143616ec02a2f2579a2
+            library: librelease_diagnostics.dylib
+          - os: ubuntu-24.04
+            arch: linux-x86_64
+            asset: linux-x86_64
+            sha: 0cb0b23d79605b3cc84db36d0c702fe3c60263f7767ec75365a6e42b3e286845
+            library: librelease_diagnostics.so
+          - os: ubuntu-24.04-arm
+            arch: linux-aarch64
+            asset: linux-aarch64
+            sha: e185703d42b0f20d0ecd1724fc1da477717c23fedc33f5d278c508b80927b429
+            library: librelease_diagnostics.so
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the native library and compare original entries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+          ASSET: ${{ matrix.asset }}
+          SHA: ${{ matrix.sha }}
+          LIBRARY: ${{ matrix.library }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.99.1 --profile minimal --no-self-update
+          cargo +1.99.1 build --release --locked --manifest-path release-diagnostics/Cargo.toml --target-dir "$RUNNER_TEMP/target"
+          artifacts="$RUNNER_TEMP/evidence"
+          mkdir -p "$artifacts" "$RUNNER_TEMP/runtime" "fixture/new/.github/release/python/$ARCH" fixture/run
+          cp "$RUNNER_TEMP/target/release/$LIBRARY" "$artifacts/release_diagnostics.abi3.so"
+          cp "$artifacts/release_diagnostics.abi3.so" "fixture/new/.github/release/python/$ARCH/"
+          gh release download v0.1.18 --repo chrono-harness/chrono-harness-host-release --pattern "chrono-host-release-$ASSET" --output "$RUNNER_TEMP/runtime/chrono-host-release"
+          (cd "$RUNNER_TEMP/runtime" && echo "$SHA  chrono-host-release" | shasum -a 256 -c -)
+          chmod 755 "$RUNNER_TEMP/runtime/chrono-host-release"
+          python3 fixture/replay.py fixture "$RUNNER_TEMP/runtime" > "$artifacts/results.txt"
+      - uses: actions/upload-artifact@07885e54e30ed87cb27196fe9d12d383c6934a81
+        if: always()
+        with:
+          name: diagnostics-${{ matrix.arch }}
+          path: ${{ runner.temp }}/evidence
+          retention-days: 2
