@@ -13,11 +13,11 @@ linux-x64 = { url = "https://github.com/chrono-harness/chrono-harness-cache/rele
 macos-arm64 = { url = "https://github.com/chrono-harness/chrono-harness-cache/releases/download/v0.1.11/chrono-cache-macos-aarch64", checksum = "sha256:051dc2d99c0517761dc4278420881baac72e823f2fe98133379e01f5c6873e7c" }
 
 [tools."http:chrono-ci"]
-version = "0.1.26-alpha.2"
+version = "0.1.27"
 bin = "chrono-ci"
 [tools."http:chrono-ci".platforms]
-linux-x64 = { url = "https://github.com/chrono-harness/chrono-harness-ci/releases/download/v0.1.26-alpha.2/chrono-ci-linux-x86_64", checksum = "sha256:e489a9c180915b41b1d6d9646287008e8e192eca131d93236e66647268442beb" }
-macos-arm64 = { url = "https://github.com/chrono-harness/chrono-harness-ci/releases/download/v0.1.26-alpha.2/chrono-ci-macos-aarch64", checksum = "sha256:75bbc31a2fae1c1e7959be51e475bcf2b2e1b89aa16fc3259a2696c5b72af85e" }
+linux-x64 = { url = "https://github.com/chrono-harness/chrono-harness-ci/releases/download/v0.1.27/chrono-ci-linux-x86_64", checksum = "sha256:7aa0d709cd82701fd0a72521929099639d3211b80de41b11524f22fb1bebe911" }
+macos-arm64 = { url = "https://github.com/chrono-harness/chrono-harness-ci/releases/download/v0.1.27/chrono-ci-macos-aarch64", checksum = "sha256:5ab117e792de28ffd9316df5ac71325f7cc7de9e56046b4325f444fe50908099" }
 
 [tools."http:chrono-diagnostics"]
 version = "0.1.8"
@@ -154,17 +154,17 @@ macos-arm64 = { url = "https://github.com/chrono-harness/chrono-harness-worktree
 
 
 [tools.rust]
-version = "1.95.0"
+version = "1.100.1"
 profile = "minimal"
 
 
 [tools."http:verus"]
-version = "0.2026.04.24.f8e1704"
+version = "0.2026.12.06.d8ac11a"
 strip_components = 1
 bin_path = "."
 [tools."http:verus".platforms]
-linux-x64 = { url = "https://github.com/verus-lang/verus/releases/download/release/0.2026.04.24.f8e1704/verus-0.2026.04.24.f8e1704-x86-linux.zip", checksum = "sha256:36b3268ed3a70d948d0d7cb59a5397c54c52e519fc4a644311dadec02d240ce9" }
-macos-arm64 = { url = "https://github.com/verus-lang/verus/releases/download/release/0.2026.04.24.f8e1704/verus-0.2026.04.24.f8e1704-arm64-macos.zip", checksum = "sha256:023e0a6e67bb9927f43a8757ebdec318b50cbfe1fec4a1c320c53d5fd71008e7" }
+linux-x64 = { url = "https://github.com/verus-lang/verus/releases/download/release/0.2026.12.06.d8ac11a/verus-0.2026.12.06.d8ac11a-x86-linux.zip", checksum = "sha256:48b15010f46aa5a8f9bf3452dd8729643db2b99bd536dc74367310e15a156d0e" }
+macos-arm64 = { url = "https://github.com/verus-lang/verus/releases/download/release/0.2026.12.06.d8ac11a/verus-0.2026.12.06.d8ac11a-arm64-macos.zip", checksum = "sha256:b2badb8e5bed98e2b476ee1d1541c0d45a864e5f592b7eba3afa38a9b6421195" }
 
 [tasks.harness-maintain-checks]
 description = "Expire completed local check directories"
