@@ -71,9 +71,6 @@
 {% if check_landed_dependencies -%}
     ,{"path": ".github/landed_report.py", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": []}
 {% endif -%}
-{% if check_landed_dependencies or release_plan -%}
-    ,{"path": ".github/delivery_decisions.py", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": []}
-{% endif -%}
 {% if check_landed_dependencies or (release_plan.get('kind') == 'copier' and release_plan.check.get('dependency_landings')) -%}
     ,{"path": ".github/landed_dependency.py", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": []}
 {% endif -%}
