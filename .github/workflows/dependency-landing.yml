@@ -26,9 +26,13 @@ jobs:
         with:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
+      - name: Install the pinned landing selector
+        id: selector
+        uses: chrono-harness/chrono-harness-host-release@256fc322f779abcb2f3debf7908987c0a0e174fe
       - id: source
         name: Select the landed commit
         env:
+          LANDING_SELECTOR: ${{ steps.selector.outputs.executable }}
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/landed_dependency.py --pr-check .github/workflows/copier.yml
   check-landing:
@@ -42,8 +46,12 @@ jobs:
           ref: refs/heads/dev
           fetch-depth: 0
           persist-credentials: false
+      - name: Install the pinned checkout tool
+        id: checkout
+        uses: chrono-harness/chrono-harness-host-release@256fc322f779abcb2f3debf7908987c0a0e174fe
       - name: Verify the merge belongs to dev
         env:
+          LANDING_SELECTOR: ${{ steps.checkout.outputs.executable }}
           CANDIDATE: ${{ needs.source.outputs.sha }}
           BASE: ${{ needs.source.outputs.base }}
         run: python3 .github/checkout_landed.py

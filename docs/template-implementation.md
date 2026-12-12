@@ -3,9 +3,9 @@
 | 文件 | 负责方及输入 | 当前使用方与操作 | 成本 |
 | --- | --- | --- | --- |
 | `spec/catalog.json` | Copier。产品版本路线图和实际发布记录 | 开发者按稳定 ID 查找依赖与验收，入口仓读取固定提交的产品规范 | 未知 |
-| `.github/checkout_landed.py` | Copier。读取固定 dev 检出、候选合并 SHA 和已核实的第一父提交 | 本仓两个落地工作流在执行安装或业务代码前核对 Git 祖先和实际检出。测试模拟 Git，包括祖先或第一父不匹配 | 无额外网络接口，操作本地 Git 历史 |
+| `.github/checkout_landed.py` | Copier 转交给固定的 `chrono-host-release checkout-dependency-landing`。输入为受保护的 dev 检出、候选合并提交和第一父提交 | 两个落地工作流在运行已选代码前验证祖先、第一父提交和检出结果。Host Release 的 Rust 测试模拟 Git | 仅操作本地 Git 历史 |
 | `.github/workflows/dependency-landing.yml` | Copier。本仓已完成的普通 Dependabot PR 检查，调用共享选择器核对固定 head、合并记录及 Git 父提交 | 以只读权限检查合并提交。Release 用固定上下游 attempt、作业和原始 PR/commit 响应重新核对来源 | 依赖 PR 成功时调用 GitHub API，命中后运行一次本仓检查 |
-| `.github/recover_landing.py` | Copier。输入为宿主仓库、已合并 PR 编号和可选工作流文件名。使用 `.github/landed_dependency.py` 核对 GitHub 原件 | 维护者恢复依赖更新的落地检查。`tests/test_landed_dependency.py` 模拟 GitHub 命令并验证派发、复用和歧义结果 | 按一次恢复读取 PR、固定提交和相关运行，使用已有 gh 权限 |
+| `.github/recover_landing.py` | Copier 转交仓库、PR 和可选的 `--dispatch WORKFLOW` 给 `chrono-host-release recover-dependency-landing` | 固定 CodeQL 尝试后只识别、复用相同记录或派发一次。Host Release 的 Rust 测试模拟分页、历史运行和命令回执 | 使用已有 gh 权限 |
 | `verification/install_target.rs`、`verification/install_selection.rs` | Copier。整根验证渲染选项与两平台配方 | `tests/check.sh` 比对实际生成的数据并核对安装请求 | 每次检查编译一次 |
 | `.chrono-harness/install-tools.sh`、`.chrono-harness/installer/` | Copier。宿主安装入口从检出目录执行本机平台的 Distribution 程序，读取本仓工具请求 | `mise run harness-setup` 用 Rust 解析工具、核对安装字节、发布选版和绑定命令 | 检出时带入 Linux x86_64 和 macOS arm64 两份发行程序。[固定资产和 SHA256SUMS](https://github.com/chrono-harness/chrono-harness-distribution/releases/tag/v0.1.11-alpha.13) |
 | `scaffold/.chrono-harness/…install-tools.sh…jinja`、`render-installer-directory.jinja`、`…/installer/request.json` 和同目录的两个平台程序 | Copier。读取选装工具、仓库和通道 | 选装组织工具的宿主调用同一发行二进制。其余宿主直接执行 mise 安装 | 每个选装宿主一个静态请求和两个发行程序 |
@@ -39,9 +39,8 @@
 
 | 文件 | 负责方及输入 | 当前使用方与操作 | 成本 |
 | --- | --- | --- | --- |
-| `verification/delivery.rs` | Copier。program，整 crate 根 `verification/install_target.rs`，操作 `./tests/check.sh` | 使用同一编译结果运行独立预期，并以 `--delivery` 投影已证明的有序判据供落地及发行脚本使用 | 每次检查生成一次 |
-| `scaffold/.github/…delivery_decisions.py…`、`.github/delivery_decisions.py` | Copier。前者是生成投影，后者是本仓使用的相对链接。渲染只在启用落地检查或发布时分发 | 落地来源选择和发布脚本直接调用。检查比对整根输出、本仓和渲染文件 | 每个实际运行的入口导入一次 |
-| `scaffold/.github/…landed_dependency.py…`、`.github/landed_dependency.py` | Copier。后者为相对链接。读取 GitHub 的事件与固定 attempt、PR、Git 父提交 | 本仓 Copier workflow 和启用落地检查的宿主。整根证明和现有回放测试由 `./tests/check.sh` 执行 | GitHub API 读取随关联 PR 页数而变 |
+| `verification/delivery.rs` | Copier 在 `verification/install_target.rs` 证明共用的路径判断 | 模板准入调用路径判断。原 `--delivery` 命令仍可将旧判据写到标准输出 | 运行 `./tests/check.sh` 时验证 |
+| `scaffold/.github/…landed_dependency.py…`、`.github/landed_dependency.py` | Copier 的模板文件和相对链接。转交原工作流参数和诊断格式给 `chrono-host-release select-dependency-landing` | 原命令保留。Host Release 的 Rust 测试用固定事件检查来源、权限、一次受保护合并及竞争读回。`./tests/check.sh` 核对模板开关和安装器 | API 读取随 PR 页数而变 |
 | `scaffold/.github/…landed_report.py…` | Copier。转交原参数给工作流固定的 chrono-ci landed-report，读取器从宿主工作目录调用其 runner | 渲染的落地工作流与 `tests/test_landed_dependency.py`。渲染检查覆盖启用与关闭，启动器测试核对参数 | 原报告和双流读取消耗取决于登记上限 |
 | `.github/release/plan.py`、`.github/release/publish.py` 及 scaffold 中的同名入口 | Copier 分发 Python 启动文件。两个入口加载当前 Python 平台的 Rust 扩展。扩展调用已安装的 `chrono-host-release` 执行计划或发布，业务进程把实际出错位置写入调用方的私有临时文件。原入口按当前解释器的标准库格式输出异常 | 本仓及启用 release_plan 的宿主运行原 python3 命令。host-release 处理固定发布登记和来源、GitHub 请求、写入顺序、失败诊断及工作流输出 | 外部读取与写入随已选计划、分页和资产数而变 |
 | `.github/workflows/publish-component-action.yml` | Copier。读取调用仓登记的工具名、同一发行中的配套工具名和公开正式标签 | 使用调用仓的内容权限生成固定安装 Action | 每次一次发布器检出和本仓固定 Action 的校验器下载 |
@@ -51,7 +50,7 @@
 | `scaffold/.github/…/setup-component.yml` | Copier。模板固定组件名，发行分支提供平台配方 | 下游读取固定配方并校验后使用二进制。可要求将已验证的命令加入后续步骤的 PATH | 每个已登记工具一次平台资产下载 |
 | `tests/test_release.py`、`tests/checks/src/release_tests.rs`、`tests/checks/src/release_tests/` | unittest 按 `tests/fixtures/release-cases.txt` 保留原类名与方法。Rust 使用固定的 host-release 库和模拟 GitHub 请求执行发布断言 | 原单测命令及 `./tests/check.sh` 执行 45 个具名用例，覆盖工作流筛选、落地提交、采用、草稿和已发布资产 | 测试程序随三平台检查器分发 |
 | `tests/fixtures/adoption-run.json` | Copier。摘录 [#204 的示例采用运行，第 1 次尝试](https://github.com/chrono-harness/chrono-harness-example/actions/runs/46937333003/attempts/1) | `tests/test_release.py` 重放工作流列表漏项时的固定提交查询 | 一个小型 JSON fixture |
-| `tests/fixtures/landed-dependency.json` | Copier。固定 #108 的 GitHub CodeQL、关联 PR 与合并原记录投影 | `tests/test_landed_dependency.py` 与 `tests/test_release.py` 模拟 API 边界 | 一个小型 JSON fixture |
+| `tests/fixtures/landed-dependency.json` | Copier。固定 #108 的 GitHub CodeQL、关联 PR 与合并原记录投影 | `tests/test_release.py` 模拟发布来源。Host Release 的 Rust 模拟测试在负责仓持有来源样本 | 一个小型 JSON fixture |
 
 | `copier.yml` 和 `scaffold/.chrono-harness/` 中按 render-tools.jinja 的 registered_check 决定生成的 JSON | Copier。输入为宿主的工具选择、检查命令、平台和分支 | runner 读取 config、检查配置和工作树配置。registration、FILEMAP、projects、CI 和 workflow 登记共同向本地与 PR 提供实际检查 | 每次新项目渲染一次，运行按变更选择 |
 | `scaffold/.chrono-harness/` 下生成的 check-installation.sh、ci/bootstrap.sh、ci/host_adapters.rs 及生成的 harness-check.yml | Copier 与已固定的 chrono-ci。输入是工具安装、当前宿主和登记的输入事件 | 原 sh 入口调用随检出提供的 chrono-host-bootstrap。ubuntu-packages.json 声明 Ubuntu 包与源，installation-checks.json 声明链接、命令与输出去向。Rust 按顺序安装、绑定并检查宿主，Verus 验证执行顺序和首次失败停止 | 每次选中安装检查时发生，耗时随平台变化 |
