@@ -217,7 +217,7 @@ class LandedReports(unittest.TestCase):
                 execute.assert_called_once_with(reader, [
                     reader, "landed-report-python-trace", "{{ landed_report_origin }}", str(script),
                     Path.read_bytes.__code__.co_filename, sys.version,
-                    f"{int(ranges)}/{getattr(sys, 'get_int_max_str_digits', lambda: 0)()}",
+                    f"{int(ranges)}/{getattr(sys, 'get_int_max_str_digits', lambda: 0)()}/{sys.getrecursionlimit()}",
                     os.environ.__getitem__.__code__.co_filename, "color" if color else "plain",
                     "base", "candidate",
                 ])

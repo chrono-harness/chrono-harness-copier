@@ -15,7 +15,7 @@ if __name__ == "__main__":
     os.execvp(reader, [
         reader, "landed-report-python-trace", "{{ landed_report_origin }}", __file__,
         Path.read_bytes.__code__.co_filename, sys.version,
-        f"{int(ranges)}/{integer_limit}",
+        f"{int(ranges)}/{integer_limit}/{sys.getrecursionlimit()}",
         os.environ.__getitem__.__code__.co_filename, "color" if color else "plain",
         *sys.argv[1:],
     ])
