@@ -116,11 +116,7 @@
           "attempt": 1,
           "artifact_id": 16612346843,
           "archive_sha256": "2bd426e8b39de158110a2c7550a969066ecde1273af0253ed3b78731906275b1",
-          "download_action": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
-          "detector_artifact": {
-            "artifact_id": 16611874834,
-            "archive_sha256": "eb8a19331e6622162f7380cb4cf58c34efe1a81a7aa818fdc0513e9879870738"
-          }
+          "download_action": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
         },
         "copier": {
           "branch": "dev",
@@ -129,11 +125,7 @@
           "attempt": 1,
           "artifact_id": 16612681211,
           "archive_sha256": "409111e9b04f77fe7fcabc55dc4afb4a979c374953c50d68b683281479828ea2",
-          "download_action": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
-          "detector_artifact": {
-            "artifact_id": 16611874834,
-            "archive_sha256": "eb8a19331e6622162f7380cb4cf58c34efe1a81a7aa818fdc0513e9879870738"
-          }
+          "download_action": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
         }
       }
     }
