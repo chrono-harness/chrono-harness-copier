@@ -360,6 +360,53 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     run(Command::new("cmp")
         .arg(".github/workflows/dependabot-auto-merge.yml")
         .arg(stage.join("selected/.github/workflows/dependabot-auto-merge.yml")))?;
+    let restricted = stage.join("compatible-dependabot");
+    run(copier(root)
+        .args([
+            "copy",
+            "--defaults",
+            "--vcs-ref",
+            "HEAD",
+            "-d",
+            "repository=sample/compatible",
+            "-d",
+            "dependabot_compatible_only=true",
+            ".",
+        ])
+        .arg(&restricted))?;
+    let yaml = fs::read(restricted.join(".github/workflows/dependabot-auto-merge.yml"))?;
+    let workflow: Value =
+        serde_yaml_ng::from_slice(&yaml).map_err(|e| Failure::Native(e.into()))?;
+    let classify = &workflow["jobs"]["classify"];
+    let write = &workflow["jobs"]["auto-merge"];
+    let steps = &classify["steps"];
+    let prefix = "chrono-harness/chrono-harness-host-release@";
+    let pin = steps[1]["uses"]
+        .as_str()
+        .and_then(|s| s.strip_prefix(prefix))
+        .unwrap_or("");
+    if classify["permissions"] != serde_json::json!({"contents":"read","pull-requests":"read"})
+        || steps.as_array().map(Vec::len) != Some(3)
+        || steps[0]["id"] != "metadata"
+        || steps[1]["id"] != "classifier"
+        || pin.len() != 40
+        || !pin.bytes().all(|c| c.is_ascii_hexdigit())
+        || steps[2]["env"]["UPDATE_CLASSIFIER"] != "${{ steps.classifier.outputs.executable }}"
+        || steps[2]["env"]["UPDATES"] != "${{ steps.metadata.outputs.updated-dependencies-json }}"
+        || steps[2]["id"] != "classify"
+        || steps[2]["shell"] != "python"
+        || steps[2]["run"].as_str().map(str::trim)
+            != Some(include_str!("../../../verification/compatible_update.py").trim())
+        || classify["outputs"]["eligible"] != "${{ steps.classify.outputs.eligible }}"
+        || write["needs"] != "classify"
+        || write["if"] != "needs.classify.outputs.eligible == 'true'"
+        || write["steps"][0]["env"]["HEAD_SHA"] != "${{ github.event.pull_request.head.sha }}"
+        || !write["steps"][0]["run"]
+            .as_str()
+            .is_some_and(|s| s.contains("expectedHeadOid: $head"))
+    {
+        return say("Dependabot classification must precede the separate head-bound write job");
+    }
     run(copier(root)
         .args([
             "copy",

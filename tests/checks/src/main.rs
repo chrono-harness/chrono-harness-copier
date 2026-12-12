@@ -1,5 +1,6 @@
 mod cases;
 mod checkout;
+mod compatible;
 mod policy;
 mod release_tests;
 mod render;
@@ -22,6 +23,19 @@ fn main() -> ExitCode {
     if first.as_deref() == Some(std::ffi::OsStr::new("release-cases")) {
         print!("{}", release_tests::CASES);
         return ExitCode::SUCCESS;
+    }
+    if first.as_deref() == Some(std::ffi::OsStr::new("compatible-case")) {
+        let name = arguments
+            .next()
+            .and_then(|arg| arg.into_string().ok())
+            .unwrap_or_default();
+        return match compatible::run(&name) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        };
     }
     if first.as_deref() == Some(std::ffi::OsStr::new("release-case")) {
         let name = arguments
