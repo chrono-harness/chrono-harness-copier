@@ -922,7 +922,7 @@
         "id": "chrono-host-bootstrap",
         "location": ".chrono-harness/bin/chrono-host-bootstrap",
         "presence": "present",
-        "sha256": "d81fac955cf55f2e3cfa7d922d4f74bd9e105793c1295d014217180da2eae7ce"
+        "sha256": "c1102dde5f37ac1fbf186d6f79fd5b75e79b2fcd49ff335dfabad41624891b51"
       },
       {
         "id": "mise",
@@ -1427,7 +1427,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-host-bootstrap 0.1.21"
+      "expected_version": "chrono-host-bootstrap 0.1.23"
     }
   ],
   "semantic_fields": [],
