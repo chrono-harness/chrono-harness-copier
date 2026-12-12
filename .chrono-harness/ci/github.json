@@ -102,7 +102,12 @@
       "copier": ".chrono-harness/state/copier/full-context.json"
     },
     "worktree_origin": {
-      "retained_inputs": ".chrono-harness/state/inputs/retained.json"
+      "source": "github-branch-publication",
+      "retained_inputs": ".chrono-harness/state/inputs/retained.json",
+      "promotions": {
+        "main": "dev"
+      },
+      "baseline_tool_recipe": ".config/mise/conf.d/chrono-harness.toml"
     }
   },
   "requirements_program": ".chrono-harness/bin/chrono-judge-ci",
