@@ -4,4 +4,6 @@ case "$(/usr/bin/uname -sm)" in
     'Darwin arm64') asset=chrono-distribution-macos-aarch64 ;;
     *) echo 'Unsupported installation platform.' >&2; exit 1 ;;
 esac
-CHRONO_PUBLIC_SH_ENTRY=$0 exec ".chrono-harness/installer/$asset" install-mise --host-root . --request .chrono-harness/installer/request.json
+entry=$(command -p realpath -- "$0") || exit $?
+installer=${entry%/*}/installer
+CHRONO_PUBLIC_SH_ENTRY=$0 exec "$installer/$asset" install-mise --host-root . --request-root "$installer" --request request.json
