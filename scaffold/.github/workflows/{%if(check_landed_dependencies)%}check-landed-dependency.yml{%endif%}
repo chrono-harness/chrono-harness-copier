@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
       - name: Install the pinned landing selector
         id: selector
-        uses: chrono-harness/chrono-harness-host-release@256fc322f779abcb2f3debf7908987c0a0e174fe
+        uses: chrono-harness/chrono-harness-host-release@c603b7e13b1e68783812dbf737283adb542428b3
       - id: source
         env:
           LANDING_SELECTOR: ${{ steps.selector.outputs.executable }}
@@ -59,7 +59,7 @@ jobs:
           persist-credentials: false
       - name: Install the pinned landing selector
         id: selector
-        uses: chrono-harness/chrono-harness-host-release@256fc322f779abcb2f3debf7908987c0a0e174fe
+        uses: chrono-harness/chrono-harness-host-release@c603b7e13b1e68783812dbf737283adb542428b3
       - id: merge
         env:
           LANDING_SELECTOR: ${{ steps.selector.outputs.executable }}
