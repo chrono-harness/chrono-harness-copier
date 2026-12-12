@@ -4,8 +4,8 @@
   "enforcement": "enabled",
   "runner": {
     "path": ".chrono-harness/bin/chrono-harness",
-    "version": "0.1.41",
-    "sha256": "5110fb06bb17dd91c4334e02052e7fa76a3afa231d534cffc39cd34ef8856502"
+    "version": "0.1.42",
+    "sha256": "3e4ba3a7531816c205488ff73dc96a7cf1fe6eeb3170faed054dbe5a22d270d6"
   },
   "registries": {
     "judges": ".chrono-harness/judges-macos-aarch64.json",
@@ -244,13 +244,13 @@
         "id": "chrono-harness",
         "location": ".chrono-harness/bin/chrono-harness",
         "presence": "present",
-        "sha256": "5110fb06bb17dd91c4334e02052e7fa76a3afa231d534cffc39cd34ef8856502"
+        "sha256": "3e4ba3a7531816c205488ff73dc96a7cf1fe6eeb3170faed054dbe5a22d270d6"
       },
       {
         "id": "chrono-judge-ci",
         "location": ".chrono-harness/bin/chrono-judge-ci",
         "presence": "present",
-        "sha256": "cefb5aed689c75d3052a13489cb3a020f95e6d647827dd2ebe5f128c0fafdd65"
+        "sha256": "13e0a2a2c68fae3eb4d4d4a5dd0f2f2f1786847f06c055daead212b7cfb25b2f"
       },
       {
         "id": "chrono-ci",
@@ -1326,7 +1326,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-harness 0.1.41"
+      "expected_version": "chrono-harness 0.1.42"
     },
     {
       "id": "chrono-judge-ci",
@@ -1335,7 +1335,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-judge-ci 0.1.21"
+      "expected_version": "chrono-judge-ci 0.1.25"
     },
     {
       "id": "chrono-ci",
