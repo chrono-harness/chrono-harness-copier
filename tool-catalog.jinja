@@ -4,7 +4,7 @@
 {%- set retention_setup_command = 'mise -C .chrono-harness/retention-setup exec http:chrono-retention-setup -- chrono-retention-setup retention --host-root ../.. --install-default .chrono-harness/default-retention.json' -%}
 {%- set catalog = {
     'chrono-cache': ('chrono-harness/chrono-harness-cache', '0.1.11', '02ec8f4d0eeb304d66caa7edb7b73c3ca3a518a9c808a954f33c81be0d33951a', '051dc2d99c0517761dc4278420881baac72e823f2fe98133379e01f5c6873e7c'),
-    'chrono-ci': ('chrono-harness/chrono-harness-ci', '0.1.26-alpha.2', 'e489a9c180915b41b1d6d9646287008e8e192eca131d93236e66647268442beb', '75bbc31a2fae1c1e7959be51e475bcf2b2e1b89aa16fc3259a2696c5b72af85e'),
+    'chrono-ci': ('chrono-harness/chrono-harness-ci', '0.1.27', '7aa0d709cd82701fd0a72521929099639d3211b80de41b11524f22fb1bebe911', '5ab117e792de28ffd9316df5ac71325f7cc7de9e56046b4325f444fe50908099'),
     'chrono-diagnostics': ('chrono-harness/chrono-harness-diagnostics', '0.1.8', '6cc54c1d1f0db1b979d17aaa4d0244f882cbe29683fd5c30f3eb52f1d9d65a9a', 'a1243328e5ace46f71b2862919effea025df68bae395a82edcb6cd1332ccd2bb'),
     'chrono-distribution': ('chrono-harness/chrono-harness-distribution', '0.1.10', '3d8fdfadd0a70b4b148f67666a0ea0294a57383a83303adfc2f14d523f91e89b', '0be7eb2da3676d554cee2c424c687a7d2716454f18a93bbe4ca521f910518b79'),
     'chrono-harness': ('chrono-harness/chrono-harness-runner',) + runner_release,

@@ -766,7 +766,7 @@ fn tools(samples: &Samples) -> Result<()> {
     );
     ensure!(
         *tools == toml(Path::new("."), MANIFEST)?["tools"]
-            && tools["rust"] == json!({"version":"1.95.0","profile":"minimal"})
+            && tools["rust"] == json!({"version":"1.100.1","profile":"minimal"})
     );
     let mut expected = set(&[
         "http:chrono-cache",

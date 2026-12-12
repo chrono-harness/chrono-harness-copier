@@ -25,8 +25,8 @@
 
 本地与 Copier CI 使用 `./tests/check.sh`。证明在该入口运行
 `mise exec -- verus --no-cheating --no-external-by-default --compile --edition=2021`，
-输出写入该次检查的临时目录。mise 配方固定 Rust 1.95.0 及 Verus、随附 vstd 和宏
-`0.2026.04.24.f8e1704`。此仓检查入口直接执行证明、对照生成物并验证渲染行为，失败即退出。
+输出写入该次检查的临时目录。mise 配方固定 Rust 1.100.1 及 Verus、随附 vstd 和宏
+`0.2026.12.06.d8ac11a`。此仓检查入口直接执行证明、对照生成物并验证渲染行为，失败即退出。
 
 安装事务、目录与普通文件准入、校验后提交及外部命令失败恢复由 chrono-harness-distribution 的 Rust 实现、Verus 判据和命令替身回归覆盖。Copier 的实际渲染检查逐项比对宿主配方、请求和公开入口。
 
