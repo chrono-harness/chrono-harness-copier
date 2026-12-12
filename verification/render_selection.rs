@@ -173,7 +173,7 @@ fn fixed_action_oid(bytes: &[u8]) -> (valid: bool)
 
 #[verifier::external]
 fn check_installed_release_action() {
-    let producer_template = include_str!("../scaffold/.github/workflows/{% if release_plan %}release.yml{% endif %}.jinja");
+    let producer_template = include_str!("../scaffold/.github/workflows/{%if(release_plan)%}release.yml{%endif%}.jinja");
     let installation_step = "{% include 'release-tool-step.jinja' %}";
     assert_eq!(producer_template.matches(installation_step).count(), 2,
                "both template release jobs must install the selected publisher");
@@ -225,7 +225,9 @@ fn check_repository_validator() {
     let loader = include_str!("../tests/check.sh");
     assert!(loader.contains("tests/checks/bin/$platform"));
     let samples = include_str!("../tests/check_render.py");
-    assert_eq!(samples, include_str!("../tests/check_update.py"));
+    let update = include_str!("../tests/check_update.py");
+    assert!(update.contains("from check_render import run"));
+    assert!(update.contains("run(__file__)"));
     assert!(samples.contains("os.execv"));
     let cases = include_str!("../tests/checks/src/cases.rs");
     assert!(cases.contains("repository=sample/.github"));
@@ -237,7 +239,7 @@ fn check_repository_validator() {
 
 #[verifier::external]
 fn check_landing_reader() {
-    let workflow = include_str!("../scaffold/.github/workflows/{% if check_landed_dependencies %}check-landed-dependency.yml{% endif %}");
+    let workflow = include_str!("../scaffold/.github/workflows/{%if(check_landed_dependencies)%}check-landed-dependency.yml{%endif%}");
     let (checkout, choice) = workflow.split_once("id: report-reader\n        uses: chrono-harness/chrono-harness-ci@")
         .expect("missing pinned landing reader");
     let (revision, steps) = choice.split_once('\n').expect("missing landing check steps");
@@ -247,7 +249,7 @@ fn check_landing_reader() {
     let (_, output) = reader.split_once(r#"run: python3 ../workflow/.github/landed_report.py "$BASE" "$CANDIDATE""#)
         .expect("landing reader must use the selected host and its runner");
     assert!(reader.contains("REPORT_READER: ${{ steps.report-reader.outputs.executable }}"));
-    let launcher = include_str!("../scaffold/.github/{% if check_landed_dependencies %}landed_report.py{% endif %}.jinja");
+    let launcher = include_str!("../scaffold/.github/{%if(check_landed_dependencies)%}landed_report.py{%endif%}.jinja");
     assert!(launcher.contains(r#"reader = os.environ.get("REPORT_READER", "chrono-ci")"#));
     assert!(launcher.contains(r#"reader, "landed-report-python-trace", "{{ landed_report_origin }}", __file__"#));
     let integration = include_str!("../tests/test_landed_dependency.py");
@@ -256,8 +258,46 @@ fn check_landing_reader() {
     assert!(output.contains("path: ${{ steps.landing.outputs.paths || 'host/.chrono-harness/state/collection/' }}"));
 }
 
+// The render and release samples run from the template checkout. Bind the files
+// they exercise to the same immutable bytes the compiler reports for this root.
+#[verifier::external]
+fn check_sample_inputs() {
+    macro_rules! check_file {
+        ($path:literal) => {{
+            let bytes = std::fs::read($path).expect(concat!("read sample input ", $path));
+            assert!(
+                bytes.as_slice() == include_bytes!(concat!("../", $path)).as_slice(),
+                "sample input differs from the compiled source: {}", $path
+            );
+        }};
+    }
+
+    check_file!(".github/workflows/dependabot-auto-merge.yml");
+    check_file!(".github/roadmap.cjs");
+    check_file!("render-auto-merge-filename.jinja");
+    check_file!("scaffold/.github/{%if(manage_roadmap)%}roadmap.cjs{%endif%}");
+    check_file!("scaffold/.github/workflows/{%include'render-auto-merge-filename.jinja'%}.jinja");
+    check_file!("scaffold/.github/{%if(check_landed_dependencies)or(release_plan)%}delivery_decisions.py{%endif%}");
+    check_file!("scaffold/.github/{%if(release_plan)%}release{%endif%}/plan.py");
+    check_file!("scaffold/.github/{%if(release_plan)%}release{%endif%}/publish.py");
+    check_file!("release-diagnostics/build.rs");
+    check_file!("release-diagnostics/src/frames.rs");
+    check_file!("release-diagnostics/src/lib.rs");
+    check_file!("scaffold/.github/{%if(release_plan)%}release{%endif%}/python/darwin-arm64/release_diagnostics.abi3.so");
+    check_file!("scaffold/.github/{%if(release_plan)%}release{%endif%}/python/linux-aarch64/release_diagnostics.abi3.so");
+    check_file!("scaffold/.github/{%if(release_plan)%}release{%endif%}/python/linux-x86_64/release_diagnostics.abi3.so");
+    check_file!("tests/roadmap/src/main.rs");
+    check_file!("tests/roadmap/contract.wasm");
+    check_file!("tests/roadmap.test.cjs");
+    check_file!("tests/test_release.py");
+    check_file!("tests/checks/src/release_tests.rs");
+    check_file!("tests/checks/src/release_tests/landings.rs");
+    check_file!("tests/checks/src/release_tests/binaries.rs");
+}
+
 #[verifier::external]
 pub fn emit() {
+    check_sample_inputs();
     boundary_expectations();
     check_roadmap_locale();
     check_installed_release_action();
