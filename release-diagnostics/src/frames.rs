@@ -3,6 +3,13 @@ pub type OriginalFrame = (&'static str, &'static str, usize, usize, usize, usize
 
 pub fn original(site: &str) -> Option<OriginalFrame> {
     Some(match site {
+        "config.require" => (r##"plan"##, r##"config_at"##, 32, 32, 4, 87),
+        "require.raise" => (r##"plan"##, r##"require"##, 19, 19, 8, 33),
+        "event.route" => (r##"plan"##, r##"event_plan"##, 335, 335, 12, 54),
+        "route.judge" => (r##"plan"##, r##"event_route"##, 256, 260, 22, 6),
+        "judge.raise" => (r##"plan"##, r##"judge"##, 41, 41, 8, 90),
+        "route.repository_get" => (r##"plan"##, r##"event_route"##, 258, 258, 32, 41),
+        "route.branch_get" => (r##"plan"##, r##"event_route"##, 259, 259, 50, 83),
         "plan.repository" => (r##"plan"##, r##"<module>"##, 359, 359, 24, 55),
         "plan.event_path" => (r##"plan"##, r##"<module>"##, 359, 359, 73, 104),
         "plan.event_name" => (r##"plan"##, r##"<module>"##, 360, 360, 24, 55),
@@ -61,13 +68,43 @@ pub fn original(site: &str) -> Option<OriginalFrame> {
 pub fn excerpts(script: &str) -> &'static [(usize, &'static str)] {
     match script {
         "plan" => &[
+            (19, r##"        raise ValueError(message)"##),
             (
                 23,
                 r##"    return json.loads(subprocess.check_output(["gh", "api", path]))"##,
             ),
             (
+                32,
+                r##"    require(re.fullmatch(r"[0-9a-f]{40}", sha), "release config requires a commit SHA")"##,
+            ),
+            (
                 33,
                 r##"    doc = api(f"repos/{repository}/contents/.chrono-harness/release.json?ref={sha}")"##,
+            ),
+            (
+                41,
+                r##"        raise ValueError(result.stderr.strip() or f"{command} exited {result.returncode}")"##,
+            ),
+            (
+                256,
+                r##"    return json.loads(judge("template-promotion-v1", {"##,
+            ),
+            (
+                257,
+                r##"        "kind": "event", "repository": repository, "event_name": event_name,"##,
+            ),
+            (
+                258,
+                r##"        "event": {"repository": event.get("repository"), "ref": event.get("ref"),"##,
+            ),
+            (
+                259,
+                r##"                  "workflow_run": {"head_branch": event.get("workflow_run", {}).get("head_branch")}}"##,
+            ),
+            (260, r##"    }))"##),
+            (
+                335,
+                r##"    route = event_route(repository, event, event_name)"##,
             ),
             (
                 338,

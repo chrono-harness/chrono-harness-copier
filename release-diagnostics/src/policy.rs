@@ -5,11 +5,11 @@ use verus_builtin_macros::verus;
 use vstd::prelude::*;
 
 verus! {
-pub fn source_columns(supported: bool, left: usize, right: usize) -> (columns: Option<(usize, usize)>)
+pub fn source_columns(supported: bool, multiline: bool, left: usize, right: usize) -> (columns: Option<(usize, usize)>)
     ensures
-        columns == if supported && left <= right { Some((left, right)) } else { None },
+        columns == if supported && (multiline || left <= right) { Some((left, right)) } else { None },
 {
-    if supported && left <= right { Some((left, right)) } else { None }
+    if supported && (multiline || left <= right) { Some((left, right)) } else { None }
 }
 
 pub fn child_exit(exit: Option<i32>, signal: Option<i32>) -> (code: i32)
