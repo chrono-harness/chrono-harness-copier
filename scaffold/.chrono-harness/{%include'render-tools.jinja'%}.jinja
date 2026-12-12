@@ -1,7 +1,7 @@
-#!/bin/sh
-{%- import 'tool-catalog.jinja' as tools with context %}
+{%- import 'tool-catalog.jinja' as tools with context -%}
 {% if tools.selected_tools | select('in', tools.catalog) | list -%}
-exec mise -C .chrono-harness/installer exec http:chrono-mise-install -- chrono-mise-install install-mise --host-root ../.. --request .chrono-harness/installer/request.json
+{% include ".chrono-harness/install-tools.sh" -%}
 {% else -%}
+#!/bin/sh
 exec mise install
 {% endif -%}

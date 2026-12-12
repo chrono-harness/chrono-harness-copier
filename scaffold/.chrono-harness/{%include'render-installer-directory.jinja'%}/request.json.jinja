@@ -1,5 +1,6 @@
 {%- import 'render-tools.jinja' as render with context -%}
 {%- import 'tool-catalog.jinja' as tools with context -%}
+{%- set tool_count = tools.selected_tools | select('in', tools.catalog) | list | length -%}
 {
   "tools": [
 {% for command in tools.selected_tools | select('in', tools.catalog) | sort -%}
@@ -7,6 +8,47 @@
 {% endfor -%}
   ],
   "selection": "receipt",
+  "command_lines": {
+    "channel": 11,
+{% if render.registered_check -%}
+    "bin": {{ tool_count + 242 }},
+{% endif -%}
+{% if render.registered_check -%}
+    "binding_which": 81,
+{% endif -%}
+    "checksum": {{ 209 if render.registered_check else 191 }},
+    "cleanup_downloads": {{ 124 if render.registered_check else 106 }},
+    "cleanup_work": {{ 123 if render.registered_check else 105 }},
+    "digest_sha256sum": {{ 115 if render.registered_check else 97 }},
+    "digest_shasum": {{ 116 if render.registered_check else 98 }},
+    "download_seed": {{ 190 if render.registered_check else 172 }},
+    "downloads": {{ 188 if render.registered_check else 170 }},
+    "executable": {{ 193 if render.registered_check else 175 }},
+    "fixed_pins": {{ 131 if render.registered_check else 113 }},
+    "fixed_table": 39,
+    "install_remaining": {{ tool_count + (222 if render.registered_check else 204) }},
+    "install_selected": {{ tool_count + (220 if render.registered_check else 202) }},
+    "installed_which": {{ tool_count + (224 if render.registered_check else 206) }},
+{% if render.registered_check -%}
+    "link": {{ tool_count + 251 }},
+{% endif -%}
+    "other_checksum": {{ 211 if render.registered_check else 193 }},
+    "platform": 95,
+    "publish": 88,
+    "remove_empty": 90,
+    "remove_legacy": {{ tool_count + (234 if render.registered_check else 215) }},
+    "resolve": {{ 199 if render.registered_check else 181 }},
+    "selection": {{ tool_count + (230 if render.registered_check else 211) }},
+{% if render.registered_check -%}
+    "verified_path": 79,
+{% endif -%}
+    "version": {{ 208 if render.registered_check else 190 }},
+    "work": {{ 120 if render.registered_check else 102 }}
+  },
+  "mise_settings_line": {{ 132 if render.registered_check else 114 }},
+{% if render.registered_check -%}
+  "registry_commands": {"selector_linux": 98, "selector_macos": 105, "programs": 113},
+{% endif -%}
   "bind_registered": {{ render.registered_check | to_json }},
   "resolver": {{ install_resolver_artifact | to_json }}
 }
