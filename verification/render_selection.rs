@@ -175,8 +175,15 @@ fn fixed_action_oid(bytes: &[u8]) -> (valid: bool)
 fn check_installed_release_action() {
     let producer_template = include_str!("../scaffold/.github/workflows/{%if(release_plan)%}release.yml{%endif%}.jinja");
     let installation_step = "{% include 'release-tool-step.jinja' %}";
-    assert_eq!(producer_template.matches(installation_step).count(), 2,
-               "both template release jobs must install the selected publisher");
+    let (source, rest) = producer_template.split_once("  build:\n").expect("binary build job");
+    let (build, publish) = rest.split_once("  publish:\n").expect("publish job");
+    for job in [source, build, publish] {
+        assert_eq!(job.matches(installation_step).count(), 1,
+                   "each template release job must install the selected publisher");
+    }
+    let (bootstrap, _) = build.split_once("run: chrono-host-release bind-template-source")
+        .expect("binary source binding");
+    assert!(bootstrap.contains(installation_step), "install the publisher before binding the source");
     let workflows = [
         include_str!("../.github/workflows/issue-roadmap.yml"),
         include_str!("../.github/workflows/release.yml"),
