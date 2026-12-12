@@ -173,7 +173,7 @@ fn fixed_action_oid(bytes: &[u8]) -> (valid: bool)
 
 #[verifier::external]
 fn check_installed_release_action() {
-    let producer_template = include_str!("../scaffold/.github/workflows/{% if release_plan %}release.yml{% endif %}.jinja");
+    let producer_template = include_str!("../scaffold/.github/workflows/{%if(release_plan)%}release.yml{%endif%}.jinja");
     let installation_step = "{% include 'release-tool-step.jinja' %}";
     assert_eq!(producer_template.matches(installation_step).count(), 2,
                "both template release jobs must install the selected publisher");
@@ -225,7 +225,9 @@ fn check_repository_validator() {
     let loader = include_str!("../tests/check.sh");
     assert!(loader.contains("tests/checks/bin/$platform"));
     let samples = include_str!("../tests/check_render.py");
-    assert_eq!(samples, include_str!("../tests/check_update.py"));
+    let update = include_str!("../tests/check_update.py");
+    assert!(update.contains("from check_render import run"));
+    assert!(update.contains("run(__file__)"));
     assert!(samples.contains("os.execv"));
     let cases = include_str!("../tests/checks/src/cases.rs");
     assert!(cases.contains("repository=sample/.github"));
@@ -237,7 +239,7 @@ fn check_repository_validator() {
 
 #[verifier::external]
 fn check_landing_reader() {
-    let workflow = include_str!("../scaffold/.github/workflows/{% if check_landed_dependencies %}check-landed-dependency.yml{% endif %}");
+    let workflow = include_str!("../scaffold/.github/workflows/{%if(check_landed_dependencies)%}check-landed-dependency.yml{%endif%}");
     let (checkout, choice) = workflow.split_once("id: report-reader\n        uses: chrono-harness/chrono-harness-ci@")
         .expect("missing pinned landing reader");
     let (revision, steps) = choice.split_once('\n').expect("missing landing check steps");
@@ -247,7 +249,7 @@ fn check_landing_reader() {
     let (_, output) = reader.split_once(r#"run: python3 ../workflow/.github/landed_report.py "$BASE" "$CANDIDATE""#)
         .expect("landing reader must use the selected host and its runner");
     assert!(reader.contains("REPORT_READER: ${{ steps.report-reader.outputs.executable }}"));
-    let launcher = include_str!("../scaffold/.github/{% if check_landed_dependencies %}landed_report.py{% endif %}.jinja");
+    let launcher = include_str!("../scaffold/.github/{%if(check_landed_dependencies)%}landed_report.py{%endif%}.jinja");
     assert!(launcher.contains(r#"reader = os.environ.get("REPORT_READER", "chrono-ci")"#));
     assert!(launcher.contains(r#"reader, "landed-report-python-trace", "{{ landed_report_origin }}", __file__"#));
     let integration = include_str!("../tests/test_landed_dependency.py");
