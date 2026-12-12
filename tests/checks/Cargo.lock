@@ -38,6 +38,7 @@ dependencies = [
  "diffy",
  "semver",
  "serde_json",
+ "serde_yaml_ng",
  "sha2",
  "tempfile",
  "toml",
@@ -46,8 +47,8 @@ dependencies = [
 
 [[package]]
 name = "chrono-host-release"
-version = "0.1.20"
-source = "git+https://github.com/chrono-harness/chrono-harness-host-release?rev=b80345c4c80eb20ae584235d8a0b2f2f5b5a9bb6#b80345c4c80eb20ae584235d8a0b2f2f5b5a9bb6"
+version = "0.1.25"
+source = "git+https://github.com/chrono-harness/chrono-harness-host-release?rev=69779858ec81ddbaa6ce3e7a6a66d64552db2b68#69779858ec81ddbaa6ce3e7a6a66d64552db2b68"
 dependencies = [
  "base64",
  "httpdate",

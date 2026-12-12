@@ -20,8 +20,11 @@ jobs:
     steps:
       - id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - id: classifier
+        uses: chrono-harness/chrono-harness-host-release@1fb72dc7e6cc7f9b86092d27075c97ff74c63cd8
       - id: classify
         env:
+          UPDATE_CLASSIFIER: ${{ steps.classifier.outputs.executable }}
           GH_TOKEN: ${{ github.token }}
           UPDATES: ${{ steps.metadata.outputs.updated-dependencies-json }}
         shell: python

@@ -19,9 +19,9 @@ host_release_artifact:
   type: yaml
   when: false
   default:
-    version: "0.1.22"
-    linux_sha256: "629ee5591f40505eb66a1b55ec4a64177b9ca026e2851e99005bf454612afbde"
-    macos_sha256: "5fed595ddea421b89b4666bd2238b86f8d3d447b390e62bf1df2bfb7bad1ce27"
+    version: "0.1.25"
+    linux_sha256: "be855bc7edc287e6c5e23482f5aa3d3fce0d0d3a5aec4522d7f84ffcd74f170d"
+    macos_sha256: "8c97733a326165cea5bb42f882edb2b9bbbb2e548ff9be0080f9218cdf506253"
 install_resolver_artifact:
   type: yaml
   when: false
