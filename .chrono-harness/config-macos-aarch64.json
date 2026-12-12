@@ -105,7 +105,8 @@
       "RUSTUP_HOME",
       "RUSTUP_TOOLCHAIN",
       "TMPDIR",
-      "UV_CACHE_DIR"
+      "UV_CACHE_DIR",
+      "RUNNER_TEMP"
     ],
     "values": {},
     "credential_environment": [
@@ -1047,7 +1048,8 @@
           "environment:GITHUB_RUN_ID",
           "environment:GITHUB_RUN_ATTEMPT",
           "environment:GITHUB_JOB",
-          "environment:GH_TOKEN"
+          "environment:GH_TOKEN",
+          "environment:RUNNER_TEMP"
         ]
       },
       {
