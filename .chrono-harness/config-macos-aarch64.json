@@ -257,7 +257,7 @@
         "id": "chrono-ci",
         "location": ".chrono-harness/bin/chrono-ci",
         "presence": "present",
-        "sha256": "e0b70f9428a044f5662a3d9ba91a3b14ebf60d7210996b93104f8c5534e6fa51"
+        "sha256": "59e1ecdd965e2f2d76d66348c8f34a19ec0ca0e8f11754a8e6604416c3f2ee6b"
       },
       {
         "id": "chrono-worktree",
@@ -1346,7 +1346,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-ci 0.1.28"
+      "expected_version": "chrono-ci 0.1.30"
     },
     {
       "id": "chrono-worktree",
