@@ -11,7 +11,8 @@ with tempfile.TemporaryDirectory() as temp:
     physical=host/"scaffold"/".github"/"release"
     physical.mkdir(parents=True)
     directory.symlink_to(physical)
-    shutil.copytree(candidate/"python",directory/"python")
+    platform=sys.argv[1]
+    shutil.copytree(workspace/"release-product"/platform,directory/"python"/platform)
     for name in ["delivery_decisions.py","landed_dependency.py"]:
         shutil.copyfile(original.parent/name,logical/name)
     event=host/"event.json"

@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: chrono-harness/chrono-harness-host-release
-          ref: 86491c4190360657f5bbbefe5202804af3568489
+          ref: eb4948eeab8d7d81ce5acf4fb62ecd4b71c8fd02
           path: fixed-publisher
           persist-credentials: false
       - name: Replay both public file paths using this platform's Python and extension
@@ -52,7 +52,7 @@ jobs:
         run: |
           cargo build --locked --manifest-path fixed-publisher/crates/host-release/Cargo.toml
           export PATH="$CARGO_TARGET_DIR/debug:$PATH"
-          python3 -B .github/trace-fixture.py
+          python3 -B .github/trace-fixture.py "${{ matrix.platform }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: release-diagnostics-${{ matrix.platform }}
