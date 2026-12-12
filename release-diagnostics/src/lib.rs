@@ -15,6 +15,7 @@ struct Diagnostic {
     frames: Vec<String>,
     json_source: Option<String>,
     child: Option<(i32, Vec<String>)>,
+    undecodable: Option<Vec<u8>>,
 }
 
 fn function<'py>(py: Python<'py>, module: &str, name: &str) -> PyResult<Bound<'py, PyAny>> {
@@ -179,7 +180,7 @@ impl Diagnostic {
                 name,
                 start,
                 end,
-                policy::source_columns(positions, left, right),
+                policy::source_columns(positions, start < end, left, right),
             )?;
         }
 
@@ -233,6 +234,33 @@ impl Diagnostic {
                     .ok_or_else(|| {
                         PyValueError::new_err("the original and current JSON decoders disagree")
                     })?;
+                message = error.value(py).str()?.extract()?;
+                if let Some(tb) = error.traceback(py) {
+                    formatter.stack.call_method1(
+                        "extend",
+                        (formatter.traceback.call_method1("extract_tb", (tb,))?,),
+                    )?;
+                }
+            }
+            "UnicodeDecodeError" if self.undecodable.is_some() => {
+                if version == 13 {
+                    formatter.library("pathlib", "Path.read_text", "return PathBase.read_text(")?;
+                    formatter.library("pathlib._abc", "PathBase.read_text", "return f.read(")?;
+                } else {
+                    formatter.library("pathlib", "Path.read_text", "return f.read(")?;
+                }
+                let io = py.import("io")?;
+                let source = io.call_method1(
+                    "BytesIO",
+                    (pyo3::types::PyBytes::new(
+                        py,
+                        self.undecodable.as_deref().unwrap(),
+                    ),),
+                )?;
+                let stream = io.call_method1("TextIOWrapper", (source, "utf-8"))?;
+                let error = stream.call_method0("read").err().ok_or_else(|| {
+                    PyValueError::new_err("the original and current UTF-8 decoders disagree")
+                })?;
                 message = error.value(py).str()?.extract()?;
                 if let Some(tb) = error.traceback(py) {
                     formatter.stack.call_method1(
