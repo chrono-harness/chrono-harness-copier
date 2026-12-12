@@ -275,7 +275,7 @@
         "id": "chrono-instructions",
         "location": ".chrono-harness/bin/chrono-instructions",
         "presence": "present",
-        "sha256": "e495caa42afb0dc13264d971711fdeb57fcdaf14cbee56abda31b830b7f9fa43"
+        "sha256": "a976a762415f10d6da9a6cb6654efcafc1f3ac51b78186f8709289de190dacb2"
       },
       {
         "id": "chrono-pr",
@@ -1373,7 +1373,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-instructions 0.1.17"
+      "expected_version": "chrono-instructions 0.1.18"
     },
     {
       "id": "chrono-pr",
