@@ -46,7 +46,7 @@
 | `.github/workflows/publish-component-action.yml` | Copier。读取调用仓登记的工具名、同一发行中的配套工具名和公开正式标签 | 使用调用仓的内容权限生成固定安装 Action | 每次一次发布器检出和本仓固定 Action 的校验器下载 |
 | `scaffold/.github/…/publish_pin.py` | Copier 保留当前 Python 解释器的 argparse 帮助与错误输出，再把已解析的选项和启动文件路径交给已安装的 chrono-host-release。Rust 读取标签、源码及资产，选择平台并更新固定安装 Action | 发布方提交本仓稳定分支的安装配方。Judge Projects 的三平台发布作业消费 Runner 和 Judge Registration 的固定配方 | 每个新正式版一次 Git 数据写入。每个 ARM64 命令多一次本地资产解析 |
 | `tests/test_publish_pin.py` | Copier。模拟 Rust 发布器的进程边界 | 检查参数、模板位置、帮助与首个参数错误。GitHub 请求、并发和资产重放在 Host Release 的 Rust 测试中验证 | 按用例执行 |
-| `scaffold/.github/workflows/…release.yml…jinja` | Copier。读取 dependabot_pin 配置 | 选装的二进制发布作业在正式发行后提交已验证安装配方 | 一次进程调用 |
+| `scaffold/.github/workflows/…release.yml…jinja` | Copier。二进制作业用 `release-tool-step.jinja` 安装固定的 Host Release，读取已验提交、宿主构建配置和归档标识 | 两平台依次绑定提交、构建、上传并写入回执。发布作业按回执核对文件，正式发行后按 dependabot_pin 提交已验证安装配方 | 每个平台调用三个 Rust 命令，构建成本未知 |
 | `scaffold/.github/…/setup-component.yml` | Copier。模板固定组件名，发行分支提供平台配方 | 下游读取固定配方并校验后使用二进制。可要求将已验证的命令加入后续步骤的 PATH | 每个已登记工具一次平台资产下载 |
 | `tests/test_release.py`、`tests/checks/src/release_tests.rs`、`tests/checks/src/release_tests/` | unittest 按 `tests/fixtures/release-cases.txt` 保留原类名与方法。Rust 使用固定的 host-release 库和模拟 GitHub 请求执行发布断言 | 原单测命令及 `./tests/check.sh` 执行 45 个具名用例，覆盖工作流筛选、落地提交、采用、草稿和已发布资产 | 测试程序随三平台检查器分发 |
 | `tests/fixtures/adoption-run.json` | Copier。摘录 [#204 的示例采用运行，第 1 次尝试](https://github.com/chrono-harness/chrono-harness-example/actions/runs/46937333003/attempts/1) | `tests/test_release.py` 重放工作流列表漏项时的固定提交查询 | 一个小型 JSON fixture |
