@@ -247,6 +247,10 @@ fn check_repository_validator() {
 #[verifier::external]
 fn check_landing_reader() {
     let workflow = include_str!("../scaffold/.github/workflows/{%if(check_landed_dependencies)%}check-landed-dependency.yml{%endif%}");
+    let selectors: Vec<_> = workflow.lines().filter_map(|line|
+        line.trim().strip_prefix("uses: chrono-harness/chrono-harness-host-release@")).collect();
+    assert_eq!(selectors.len(), 2);
+    assert!(selectors[0] == selectors[1] && fixed_action_oid(selectors[0].as_bytes()));
     let (checkout, choice) = workflow.split_once("id: report-reader\n        uses: chrono-harness/chrono-harness-ci@")
         .expect("missing pinned landing reader");
     let (revision, steps) = choice.split_once('\n').expect("missing landing check steps");
@@ -286,7 +290,6 @@ fn check_sample_inputs() {
     check_file!("tests/fixtures/compatible-update.json");
     check_file!("scaffold/.github/{%if(manage_roadmap)%}roadmap.cjs{%endif%}");
     check_file!("scaffold/.github/workflows/{%include'render-auto-merge-filename.jinja'%}.jinja");
-    check_file!("scaffold/.github/{%if(check_landed_dependencies)or(release_plan)%}delivery_decisions.py{%endif%}");
     check_file!("scaffold/.github/{%if(release_plan)%}release{%endif%}/plan.py");
     check_file!("scaffold/.github/{%if(release_plan)%}release{%endif%}/publish.py");
     check_file!("release-diagnostics/build.rs");

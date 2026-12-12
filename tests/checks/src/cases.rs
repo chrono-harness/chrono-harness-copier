@@ -23,24 +23,13 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         ])
         .arg(&verifier)
         .arg("verification/install_target.rs"))?;
-    for (mode, output, original) in [
-        (
-            "--render-selection",
-            "render-selection.jinja",
-            "render-selection.jinja",
-        ),
-        (
-            "--delivery",
-            "delivery_decisions.py",
-            ".github/delivery_decisions.py",
-        ),
-    ] {
-        let output = stage.join(output);
-        run(Command::new(&verifier)
-            .arg(mode)
-            .stdout(File::create(&output)?))?;
-        run(Command::new("diff").arg("-u").arg(original).arg(output))?;
-    }
+    let output = stage.join("render-selection.jinja");
+    run(Command::new(&verifier)
+        .arg("--render-selection")
+        .stdout(File::create(&output)?))?;
+    run(Command::new("diff")
+        .args(["-u", "render-selection.jinja"])
+        .arg(output))?;
     run(Command::new("node").args(["--test", "tests/roadmap.test.cjs"]))?;
     run(Command::new("python3")
         .env("PYTHONDONTWRITEBYTECODE", "1")
@@ -464,9 +453,6 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         run(Command::new("cmp")
             .arg(".github/release/publish.py")
             .arg(stage.join(kind).join(".github/release/publish.py")))?;
-        run(Command::new("cmp")
-            .arg(".github/delivery_decisions.py")
-            .arg(stage.join(kind).join(".github/delivery_decisions.py")))?;
     }
     // The setup-owned retention policy is part of the combined host's first commit.
     run(copier(root)
@@ -662,9 +648,7 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     require(!stage.join("empty/.github/workflows/release.yml").exists())?;
     require(!stage.join("empty/.github/release").exists())?;
     require(!stage.join("empty/.github/delivery_decisions.py").exists())?;
-    run(Command::new("cmp")
-        .arg(".github/delivery_decisions.py")
-        .arg(stage.join("selected/.github/delivery_decisions.py")))?;
+    require(!stage.join("selected/.github/delivery_decisions.py").exists())?;
     for tool in [
         "instructions",
         "cache",
