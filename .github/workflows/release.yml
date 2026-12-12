@@ -5,6 +5,11 @@ on:
     types: [completed]
     branches: [dev, main]
   workflow_dispatch:
+    inputs:
+      adoption:
+        description: Fixed downstream adoption JSON (repository, workflow, run, attempt, commit, preview)
+        required: false
+        type: string
 permissions:
   contents: read
   actions: read
@@ -31,7 +36,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the release verifier
-        uses: chrono-harness/chrono-harness-host-release@c4b380cb9e722e18c121a0f53ae2eb5527ad461b
+        uses: chrono-harness/chrono-harness-host-release@531e01eef6b09eea3406bf06dd464554a739b30b
         with:
           add-to-path: 'true'
 
@@ -55,7 +60,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the release verifier
-        uses: chrono-harness/chrono-harness-host-release@c4b380cb9e722e18c121a0f53ae2eb5527ad461b
+        uses: chrono-harness/chrono-harness-host-release@531e01eef6b09eea3406bf06dd464554a739b30b
         with:
           add-to-path: 'true'
 
