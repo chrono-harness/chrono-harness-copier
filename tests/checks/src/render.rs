@@ -309,11 +309,16 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
             "contents: write",
             "pull-requests: write",
             "github.event.pull_request.head.sha",
-            r#"gh pr merge --auto --merge --match-head-commit "$HEAD_SHA" "$PR_URL""#,
+            "github.event.pull_request.node_id",
+            "gh api graphql",
+            "enablePullRequestAutoMerge(input:",
+            "pullRequestId: $pr, expectedHeadOid: $head, mergeMethod: MERGE",
+            r#"-f pr="$PR_ID" -f head="$HEAD_SHA""#,
         ],
     )?;
     ensure!(
-        !merge.contains("branches:")
+        !merge.contains("gh pr merge")
+            && !merge.contains("branches:")
             && !merge.contains("uses:")
             && merge.matches("run:").count() == 1
     );
