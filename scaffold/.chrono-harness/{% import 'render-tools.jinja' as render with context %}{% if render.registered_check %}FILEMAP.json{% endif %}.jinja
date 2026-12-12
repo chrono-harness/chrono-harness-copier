@@ -87,6 +87,9 @@
 {% endif -%}
 {% if release_plan -%}
     ,{"path": ".github/release/publish.py", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": []}
+{% for platform in ("darwin-arm64", "linux-aarch64", "linux-x86_64") -%}
+    ,{"path": ".github/release/python/{{ platform }}/release_diagnostics.abi3.so", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": []}
+{% endfor -%}
 {% endif -%}
 {% if release_plan -%}
     ,{"path": ".github/release/publish_pin.py", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": []}
