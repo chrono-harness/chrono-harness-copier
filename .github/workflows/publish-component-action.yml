@@ -17,13 +17,13 @@ jobs:
   publish:
     runs-on: ubuntu-24.04
     steps:
-      - name: Check out the fixed installation Action publisher
+      - name: Check out the fixed installation Action template
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
-      - name: Install the fixed release verifier
+      - name: Install the fixed component publisher
         uses: chrono-harness/chrono-harness-host-release@d9b8dafd88d838d21dab8b71cba8683db0098a8c
         with:
           add-to-path: 'true'
@@ -34,19 +34,4 @@ jobs:
           TAG: ${{ inputs.tag }}
           BINARY: ${{ inputs.binary }}
           COMPANION: ${{ inputs.companion }}
-        run: |
-          set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
-          source=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            test "$source" = "$GITHUB_SHA"
-          fi
-          binaries=(--binary "$BINARY")
-          if [[ -n "$COMPANION" ]]; then
-            binaries+=(--companion "$COMPANION")
-          fi
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            binaries+=(--refresh-action)
-          fi
-          python3 .github/release/publish_pin.py \
-            --repository "$GITHUB_REPOSITORY" --source-sha "$source" --tag "$TAG" "${binaries[@]}"
+        run: chrono-host-release publish-component-action --workflow .github/release/setup-component.yml --refresh-on-dispatch
