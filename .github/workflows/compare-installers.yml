@@ -1,0 +1,47 @@
+name: Compare public installer entry points
+on:
+  push:
+    branches: [fixture/301-call-directory]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 86bed8bd55ce8497ae9d56e3b6e4f828468b8d95
+          path: old301
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 3d6c87c78ca5e7b6184146b08e0affe45cb7e278
+          path: copier301
+          persist-credentials: false
+      - run: pipx install uv
+      - name: Render the original and the candidate with the same answers
+        run: |
+          uvx --from copier==9.19.1 copier copy --defaults --vcs-ref HEAD -d repository=sample/example old301 old301-default
+          uvx --from copier==9.19.1 copier copy --defaults --vcs-ref HEAD -d repository=sample/example -d 'features=["instructions"]' -d generate_check=false old301 old301-selected
+          uvx --from copier==9.19.1 copier copy --defaults --vcs-ref HEAD -d repository=sample/example -d 'features=[]' -d generate_check=true -d 'check_command=python3 check.py' -d 'dependabot_updates=[]' -d github_templates=false -d manage_roadmap=false old301 old301-empty
+          uvx --from copier==9.19.1 copier copy --defaults --vcs-ref HEAD -d repository=sample/example copier301 copier301-default
+          uvx --from copier==9.19.1 copier copy --defaults --vcs-ref HEAD -d repository=sample/example -d 'features=["instructions"]' -d generate_check=false copier301 copier301-selected
+          uvx --from copier==9.19.1 copier copy --defaults --vcs-ref HEAD -d repository=sample/example -d 'features=[]' -d generate_check=true -d 'check_command=python3 check.py' -d 'dependabot_updates=[]' -d github_templates=false -d manage_roadmap=false copier301 copier301-empty
+      - name: Compare first error, status, stdout, stderr and writes
+        run: |
+          rustc --edition 2024 qualification.rs -o "$RUNNER_TEMP/qualify"
+          "$RUNNER_TEMP/qualify" > cases.txt 2> errors.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: compare-${{ matrix.os }}
+          path: |
+            cases.txt
+            errors.txt
+          retention-days: 7
