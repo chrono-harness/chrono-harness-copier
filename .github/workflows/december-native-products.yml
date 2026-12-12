@@ -1,0 +1,101 @@
+name: Build and exercise the December native products
+on:
+  push:
+    branches: [fixture/167-december-native-products]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux-x86_64
+          - runner: ubuntu-24.04-arm
+            platform: linux-aarch64
+          - runner: macos-15
+            platform: darwin-arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build and import the Rust extension
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          CARGO_TARGET_DIR: ${{ runner.temp }}/compiler
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          cargo +1.100.1 build --release --locked --manifest-path release-diagnostics/Cargo.toml
+          suffix=so
+          if test "$RUNNER_OS" = macOS; then suffix=dylib; fi
+          mkdir -p "release-product/$PLATFORM"
+          cp "$CARGO_TARGET_DIR/release/librelease_diagnostics.$suffix" "release-product/$PLATFORM/release_diagnostics.abi3.so"
+          PYTHONPATH="release-product/$PLATFORM" python3 -c 'import release_diagnostics; assert callable(release_diagnostics.run)'
+      - name: Check out the fixed original release entrypoints
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 6bf4b968159358f27589c63893b06c1168348043
+          path: fixed-original
+          persist-credentials: false
+      - name: Replay both public file paths using this platform's Python and extension
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          case "$PLATFORM" in
+            darwin-arm64) asset=chrono-host-release-macos-aarch64; digest=b7a0d24a1ca362155ee927af997f992046a56c1bc2f79143616ec02a2f2579a2 ;;
+            linux-aarch64) asset=chrono-host-release-linux-aarch64; digest=e185703d42b0f20d0ecd1724fc1da477717c23fedc33f5d278c508b80927b429 ;;
+            linux-x86_64) asset=chrono-host-release-linux-x86_64; digest=0cb0b23d79605b3cc84db36d0c702fe3c60263f7767ec75365a6e42b3e286845 ;;
+          esac
+          mkdir -p "$RUNNER_TEMP/release"
+          curl --fail --silent --show-error --location "https://github.com/chrono-harness/chrono-harness-host-release/releases/download/v0.1.18-alpha.3/$asset" --output "$RUNNER_TEMP/release/chrono-host-release"
+          (cd "$RUNNER_TEMP/release" && echo "$digest  chrono-host-release" | shasum -a 256 --check)
+          chmod 755 "$RUNNER_TEMP/release/chrono-host-release"
+          export TRACE_PUBLIC_RUNTIME="$RUNNER_TEMP/release"
+          export PATH="$TRACE_PUBLIC_RUNTIME:$PATH"
+          python3 -B .github/trace-fixture.py "$PLATFORM"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-diagnostics-${{ matrix.platform }}
+          path: release-product/${{ matrix.platform }}/release_diagnostics.abi3.so
+          if-no-files-found: error
+      - name: Compile the source and exercise the original checkout entry
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform == 'darwin-arm64' && 'macos-aarch64' || matrix.platform }}
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal
+          cargo +1.100.1 build --release --locked --manifest-path tests/checks/Cargo.toml --target-dir "$RUNNER_TEMP/build"
+          mkdir -p tests/checks/bin
+          cp "$RUNNER_TEMP/build/release/chrono-copier-checks" "tests/checks/bin/$PLATFORM"
+          for entry in direct registered; do
+            if test "$entry" = direct; then invocation=(./tests/check.sh); else invocation=(bash tests/check.sh); fi
+            status=0
+            env -i PATH=/usr/bin:/bin "${invocation[@]}" > "$RUNNER_TEMP/stdout" 2> "$RUNNER_TEMP/stderr" || status=$?
+            test "$status" = 127
+            test ! -s "$RUNNER_TEMP/stdout"
+            grep -F 'exec: chrono-host-bootstrap: not found' "$RUNNER_TEMP/stderr"
+          done
+      - name: Exercise the existing landing command and argument forwarding
+        run: python3 -B tests/test_landed_dependency.py -v
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: checker-${{ matrix.platform == 'darwin-arm64' && 'macos-aarch64' || matrix.platform }}
+          path: tests/checks/bin/${{ matrix.platform == 'darwin-arm64' && 'macos-aarch64' || matrix.platform }}
+          if-no-files-found: error
+      - name: Rebuild the registered roadmap check and run its original Node entry
+        if: matrix.platform == 'linux-x86_64'
+        run: |
+          rustup target add --toolchain 1.100.1 wasm32-wasip1
+          cargo +1.100.1 build --locked --release --manifest-path tests/roadmap/Cargo.toml --target wasm32-wasip1 --target-dir "$RUNNER_TEMP/roadmap"
+          cp "$RUNNER_TEMP/roadmap/wasm32-wasip1/release/chrono-copier-roadmap-test.wasm" tests/roadmap/contract.wasm
+          node --test tests/roadmap.test.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.platform == 'linux-x86_64'
+        with:
+          name: roadmap-contract
+          path: tests/roadmap/contract.wasm
+          if-no-files-found: error
