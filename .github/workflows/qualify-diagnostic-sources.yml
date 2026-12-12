@@ -51,7 +51,7 @@ jobs:
           (cd "$RUNNER_TEMP/runtime" && echo "$SHA  chrono-host-release" | shasum -a 256 -c -)
           chmod 755 "$RUNNER_TEMP/runtime/chrono-host-release"
           python3 fixture/replay.py fixture "$RUNNER_TEMP/runtime" > "$artifacts/results.txt"
-      - uses: actions/upload-artifact@07885e54e30ed87cb27196fe9d12d383c6934a81
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: diagnostics-${{ matrix.arch }}
