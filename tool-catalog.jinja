@@ -4,7 +4,7 @@
 {%- set retention_setup_command = 'mise -C .chrono-harness/retention-setup exec http:chrono-retention-setup -- chrono-retention-setup retention --host-root ../.. --install-default .chrono-harness/default-retention.json' -%}
 {%- set catalog = {
     'chrono-cache': ('chrono-harness/chrono-harness-cache', '0.1.12', '4df00852f8d8d368bbcdac697eb0c308b8632f3e4ae3355db866d65ced1eb9ce', 'eac367d8764b49056db04d90b2b9a6c66fff7df4b0441886266be293e8c066b8'),
-    'chrono-ci': ('chrono-harness/chrono-harness-ci', '0.1.30-alpha.1', '9d047b9537ca446f1c7af2f970fc365f6905814d4c5e03b58dd9e32f10aa8fd3', '59e1ecdd965e2f2d76d66348c8f34a19ec0ca0e8f11754a8e6604416c3f2ee6b'),
+    'chrono-ci': ('chrono-harness/chrono-harness-ci', '0.1.30', '9d047b9537ca446f1c7af2f970fc365f6905814d4c5e03b58dd9e32f10aa8fd3', '59e1ecdd965e2f2d76d66348c8f34a19ec0ca0e8f11754a8e6604416c3f2ee6b'),
     'chrono-diagnostics': ('chrono-harness/chrono-harness-diagnostics', '0.1.9', 'ea85af8c761de0424eb2fe186ddaca28ec77615849eae37bb56cab4c9d7835ed', '0be4db7667a261f43af920eff0ba12056473c734b3e0fb6f37abdd9553a7bbc5'),
     'chrono-distribution': ('chrono-harness/chrono-harness-distribution', '0.1.12', '43864006d00bffad6baeb652a92b9712e87429785d3e8a776de31d0dd6b1e2c2', '78eb14e01a8163eda38d1e20439e3d505bf19b97378569991a75ece6b37988c5'),
     'chrono-harness': ('chrono-harness/chrono-harness-runner',) + runner_release,
@@ -27,10 +27,10 @@
 } -%}
 {# These public recipe commits seed the host workflow. Dependabot owns subsequent host updates. #}
 {%- set component_actions = {
-    'chrono-ci': 'df348e3b9f4bca64a19ddf4d2a7c47d72e2ae854',
-    'chrono-host-bootstrap': 'b1acc3bd20e6baca32f9565ba4a495be40aef7ad',
+    'chrono-ci': '81df7a8f36047d7506aa17bc66c8b0c63320e315',
+    'chrono-host-bootstrap': '8fcc723f90dccfc021d600b77287b8d4f3505426',
     'chrono-instructions': 'efcf371d4efb8e8b2df21d9f94f1057d9258b583',
-    'chrono-pr': '7c4f8abc13851d498d10a5f54f3ceae07cc13d3c',
+    'chrono-pr': 'bf97a9d64eae45cae716ee11c17799cd1a8ff42c',
 } -%}
 {# The installed selection contains [version, Linux SHA-256, macOS SHA-256]. #}
 {%- set release_platforms = [('linux-x64', 'linux-x86_64', 1), ('macos-arm64', 'macos-aarch64', 2)] -%}

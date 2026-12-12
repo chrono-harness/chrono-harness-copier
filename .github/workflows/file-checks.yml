@@ -74,24 +74,24 @@ jobs:
         run: |
           'sh' '-ec' 'sh .chrono-harness/ci/bootstrap.sh'
       - name: Download measured copier baseline inputs
-        if: ${{ fromJSON(needs.detect.outputs.detection).base == 'ce0ed3b2d9e342d24cf5caf1b38d68076b46fd1b' }}
+        if: ${{ fromJSON(needs.detect.outputs.detection).base == 'fb7c977967f810257cd60378d65c6ad145c6218e' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          artifact-ids: 16611077107
+          artifact-ids: 16612681211
           merge-multiple: true
-          run-id: 48961076641
+          run-id: 48963753191
           github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/chrono-baseline-16611077107
+          path: ${{ runner.temp }}/chrono-baseline-16612681211
           digest-mismatch: error
       - name: Download shared baseline detector inputs
-        if: ${{ fromJSON(needs.detect.outputs.detection).base == 'ce0ed3b2d9e342d24cf5caf1b38d68076b46fd1b' }}
+        if: ${{ fromJSON(needs.detect.outputs.detection).base == 'fb7c977967f810257cd60378d65c6ad145c6218e' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          artifact-ids: 16610927025
+          artifact-ids: 16611874834
           merge-multiple: true
-          run-id: 48961076641
+          run-id: 48963753191
           github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/chrono-baseline-16610927025
+          path: ${{ runner.temp }}/chrono-baseline-16611874834
           digest-mismatch: error
       - name: Canonical harness check
         shell: bash
@@ -136,24 +136,24 @@ jobs:
         run: |
           'sh' '-ec' 'sh .chrono-harness/ci/bootstrap.sh'
       - name: Download measured setup baseline inputs
-        if: ${{ fromJSON(needs.detect.outputs.detection).base == 'ce0ed3b2d9e342d24cf5caf1b38d68076b46fd1b' }}
+        if: ${{ fromJSON(needs.detect.outputs.detection).base == 'fb7c977967f810257cd60378d65c6ad145c6218e' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          artifact-ids: 16610654974
+          artifact-ids: 16612346843
           merge-multiple: true
-          run-id: 48961076641
+          run-id: 48963753191
           github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/chrono-baseline-16610654974
+          path: ${{ runner.temp }}/chrono-baseline-16612346843
           digest-mismatch: error
       - name: Download shared baseline detector inputs
-        if: ${{ fromJSON(needs.detect.outputs.detection).base == 'ce0ed3b2d9e342d24cf5caf1b38d68076b46fd1b' }}
+        if: ${{ fromJSON(needs.detect.outputs.detection).base == 'fb7c977967f810257cd60378d65c6ad145c6218e' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          artifact-ids: 16610927025
+          artifact-ids: 16611874834
           merge-multiple: true
-          run-id: 48961076641
+          run-id: 48963753191
           github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/chrono-baseline-16610927025
+          path: ${{ runner.temp }}/chrono-baseline-16611874834
           digest-mismatch: error
       - name: Canonical harness check
         shell: bash
