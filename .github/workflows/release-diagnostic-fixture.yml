@@ -32,6 +32,27 @@ jobs:
           mkdir -p "release-product/$PLATFORM"
           cp "$CARGO_TARGET_DIR/release/librelease_diagnostics.$suffix" "release-product/$PLATFORM/release_diagnostics.abi3.so"
           PYTHONPATH="release-product/$PLATFORM" python3 -c 'import release_diagnostics; assert callable(release_diagnostics.run)'
+      - name: Check out the fixed original release entrypoints
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 6bf4b968159358f27589c63893b06c1168348043
+          path: fixed-original
+          persist-credentials: false
+      - name: Check out the fixed Rust release implementation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: chrono-harness/chrono-harness-host-release
+          ref: 86491c4190360657f5bbbefe5202804af3568489
+          path: fixed-publisher
+          persist-credentials: false
+      - name: Replay both public file paths using this platform's Python and extension
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/publisher
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cargo build --locked --manifest-path fixed-publisher/crates/host-release/Cargo.toml
+          export PATH="$CARGO_TARGET_DIR/debug:$PATH"
+          python3 -B .github/trace-fixture.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: release-diagnostics-${{ matrix.platform }}
