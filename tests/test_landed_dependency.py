@@ -13,6 +13,75 @@ from landed_dependency import bind, pr_check_landing
 from recover_landing import recover
 
 
+class CompatibleUpdate(unittest.TestCase):
+    def setUp(self):
+        data = json.loads((root / "tests/fixtures/compatible-update.json").read_text())
+        self.pull, self.commit, self.update = data["pull"], data["commit"], data["update"]
+        self.admit = runpy.run_path(str(root / "verification/compatible_update.py"))["admit"]
+
+    def test_only_an_admitted_head_produces_a_job_output(self):
+        import io
+        from subprocess import CalledProcessError
+        from unittest.mock import mock_open
+        env = {"GITHUB_EVENT_PATH": "event.json", "UPDATES": json.dumps([self.update]),
+               "GITHUB_REPOSITORY": "org/repo", "GITHUB_OUTPUT": "job-output"}
+        main = runpy.run_path(str(root / "verification/compatible_update.py"))["main"]
+        with patch.dict(os.environ, env), patch.object(Path, "read_text",
+                return_value=json.dumps({"pull_request": self.pull})), \
+                patch("subprocess.check_output", return_value=json.dumps(self.commit)) as gh, \
+                patch("builtins.open", mock_open()) as output, patch("sys.stdout", io.StringIO()):
+            main()
+            gh.assert_called_once_with(["gh", "api", "repos/org/repo/commits/" + "a"*40], timeout=30)
+            output.assert_called_once_with("job-output", "a")
+            output().write.assert_any_call("eligible=true")
+            output.reset_mock()
+            os.environ["UPDATES"] = "[]"
+            main()
+            gh.side_effect = CalledProcessError(1, "gh")
+            with self.assertRaises(CalledProcessError):
+                main()
+            output.assert_not_called()
+
+    def test_signed_cargo_minor_and_npm_patch(self):
+        self.assertTrue(self.admit(self.pull, self.commit, [self.update]))
+        self.pull["head"]["ref"] = "dependabot/npm_and_yarn/api/example-1.2.4"
+        self.commit["files"][0]["filename"] = "api/package.json"
+        self.commit["files"][1]["filename"] = "api/package-lock.json"
+        self.commit["commit"]["message"] = self.commit["commit"]["message"].replace(
+            "1.3.0", "1.2.4").replace("semver-minor", "semver-patch")
+        self.update.update(packageEcosystem="npm_and_yarn", newVersion="1.2.4",
+                           updateType="version-update:semver-patch")
+        self.assertTrue(self.admit(self.pull, self.commit, [self.update]))
+
+    def test_unknown_grouped_and_risky_updates_are_left_open(self):
+        for updates in ([], [self.update, dict(self.update, newVersion="2.0.0")],
+                        [{}], [dict(self.update, dependencyGroup="runtime")],
+                        [dict(self.update, maintainerChanges=True)],
+                        [dict(self.update, packageEcosystem="github_actions")],
+                        [dict(self.update, updateType="version-update:semver-major")]):
+            with self.subTest(updates=updates):
+                self.assertFalse(self.admit(self.pull, self.commit, updates))
+
+    def test_versions_require_stable_forward_compatible_changes(self):
+        for old, new in (("0.20.0", "0.21.0"), ("0.10.0", "0.12.2"), ("1.0.0", "2.0.0"),
+                         ("1.2.0", "1.3.0-beta"), ("1.2.3", "1.1.0"), ("1.2.3", "1.2.3"),
+                         ("v1", "v2"), ("", "")):
+            with self.subTest(old=old, new=new):
+                message = self.commit["commit"]["message"].replace("1.2.3", old).replace("1.3.0", new)
+                commit = dict(self.commit, commit=dict(self.commit["commit"], message=message))
+                self.assertFalse(self.admit(self.pull, commit,
+                                            [dict(self.update, prevVersion=old, newVersion=new)]))
+
+    def test_rejects_stale_or_unsigned_evidence_and_non_manifest_changes(self):
+        for bad in (dict(self.commit, sha="b"*40), dict(self.commit, author=None),
+                    dict(self.commit, commit={"verification": {"verified": False}}),
+                    dict(self.commit, files=self.commit["files"][:1])):
+            self.assertFalse(self.admit(self.pull, bad, [self.update]))
+        self.assertFalse(self.admit(dict(self.pull, commits=2), self.commit, [self.update]))
+        self.commit["files"][1]["filename"] = ".github/workflows/check.yml"
+        self.assertFalse(self.admit(self.pull, self.commit, [self.update]))
+
+
 class GitHubRead(unittest.TestCase):
     def test_token_uses_authenticated_gh_and_surfaces_its_error(self):
         import landed_dependency

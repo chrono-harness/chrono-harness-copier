@@ -24,6 +24,8 @@ dependabot_updates:
 
 选装后默认启用 `dependabot_auto_merge`。在 GitHub 仓库设置打开 **Allow auto-merge**，并为开发分支登记实际 PR 检查为必需状态检查。GitHub 在这些要求满足后合并同仓 Dependabot PR。把 `dependabot_auto_merge` 设为 `false` 可保留更新、改用人工合并。生成的路线图和发布作业使用固定的 chrono-host-release 安装 Action。新仓以 Copier 本身的固定版本为起点，各使用仓随后由自己的 Dependabot 独立维护。新项目的默认配置为 Chrono Action 保留单组件 PR。开发环境仍可用 `tool_versions` 选择安装通道。
 
+启用自动合并后，可选 `dependabot_compatible_only=true`。默认值为 false，保留已有的全部合格机器人 PR 自动合并策略。受限模式只为单次签名提交、单个直接 npm 或 Cargo 依赖申请合并，限主版本至少为 1 的稳定同主版本次版本和补丁升级。只读作业用固定的 Dependabot 元数据工具和事件提交核对版本及清单、锁文件路径。分组、0.x、预发行版、Actions、维护者变化和缺证都留给 Agent，读取失败时先查原始错误。只有申请固定提交自动合并的作业需要 contents 和 pull requests 写权限，两个作业均不检出 PR。保留目标分支的必需检查。策略只管新申请，切换时另核对已有待合并申请。
+
 本仓开发 Chrono Harness 的 Copier 源模板。已有仓库可以按需安装组件并在后续升级时保留本地配置。新建 GitHub 仓库可用 [chrono-harness-template 的 Use this template](https://github.com/chrono-harness/chrono-harness-template/generate)。
 
 在已有仓库的根目录运行 Copier。默认勾选全部可安装组件和 Verus。`test-git` 提供两个测试命令 `chrono-test-git` 和 `chrono-test-git-profile`。用空格取消任意工具，也可以全部取消。工具从各自版本固定的发行下载，mise 按 SHA-256 校验，安装在工作树外。选中 Verus 会一并安装其依赖的 Rust 1.100.1。

@@ -37,6 +37,8 @@ The template can generate four issue forms and a PR template. Set `github_templa
 
 Set `dependabot_updates` to a native v2 updates list with the ecosystem, directories and schedule. An empty list disables scheduled updates. Set `dependabot_auto_merge=false` to merge updates manually. Configure required checks and **Allow auto-merge** in GitHub for automatic merging.
 
+With automatic merging enabled, set `dependabot_compatible_only=true` to restrict requests to single, verified Dependabot commits updating one direct, stable npm or Cargo dependency within its major version (1 or later). The default is false and keeps the existing policy for all eligible bot PRs. A read-only job uses pinned Dependabot metadata and checks the exact commit, versions and manifest or lockfile paths. Groups, 0.x, prereleases, Actions, maintainer changes and insufficient evidence leave the PR for an agent. Inspect failed metadata requests before retrying. Only the job requesting GitHub auto-merge for the event head needs contents and pull request write access. Neither job checks out the PR. Keep the target branch's required checks enabled. Review pending auto-merge requests when changing policies because the new workflow only governs new requests.
+
 ## Template development
 
 Develop on `dev`. Edit the questions in `copier.yml`, localized text in `locales/` and rendered files in `scaffold/`. Run `mise exec -- ./tests/check.sh` to check rendering, updates, tool selection, roadmap behavior and release logic. See the [implementation guide](docs/template-implementation.md) and [product requirements](spec/catalog.json).
