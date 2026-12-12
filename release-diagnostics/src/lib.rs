@@ -447,17 +447,27 @@ fn run(py: Python<'_>, command: &str, entry: PathBuf, sources: Option<PathBuf>) 
     use std::os::unix::process::ExitStatusExt;
     let code = policy::child_exit(status.code(), status.signal());
     if file.as_file().metadata()?.len() > 0 {
-        let diagnostic: Diagnostic = serde_json::from_reader(file.as_file())
-            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
-        let host = sources
-            .map(|path| -> PyResult<HostSources> {
-                let file = std::fs::File::open(path)?;
-                serde_json::from_reader(file).map_err(|e| PyValueError::new_err(e.to_string()))
-            })
-            .transpose()?;
-        diagnostic.display(py, &entry, host.as_ref())?;
+        display_receipt(py, &entry, sources.as_deref(), file.as_file())?;
     }
     Ok(code)
+}
+
+/// Format a receipt from a Host Release library call in the invoking Python interpreter.
+pub fn display_receipt(
+    py: Python<'_>,
+    entry: &Path,
+    sources: Option<&Path>,
+    receipt: &std::fs::File,
+) -> PyResult<()> {
+    let diagnostic: Diagnostic =
+        serde_json::from_reader(receipt).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+    let host = sources
+        .map(|path| -> PyResult<HostSources> {
+            let file = std::fs::File::open(path)?;
+            serde_json::from_reader(file).map_err(|e| PyValueError::new_err(e.to_string()))
+        })
+        .transpose()?;
+    diagnostic.display(py, entry, host.as_ref())
 }
 
 #[pymodule]
