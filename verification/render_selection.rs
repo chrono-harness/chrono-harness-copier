@@ -247,10 +247,20 @@ fn check_repository_validator() {
 #[verifier::external]
 fn check_landing_reader() {
     let workflow = include_str!("../scaffold/.github/workflows/{%if(check_landed_dependencies)%}check-landed-dependency.yml{%endif%}");
-    let selectors: Vec<_> = workflow.lines().filter_map(|line|
-        line.trim().strip_prefix("uses: chrono-harness/chrono-harness-host-release@")).collect();
-    assert_eq!(selectors.len(), 2);
-    assert!(selectors[0] == selectors[1] && fixed_action_oid(selectors[0].as_bytes()));
+    let mut selector = None;
+    for source in [
+        workflow,
+        include_str!("../.github/workflows/copier.yml"),
+        include_str!("../.github/workflows/dependency-landing.yml"),
+    ] {
+        let actions = source.lines().filter_map(|line|
+            line.trim().strip_prefix("uses: chrono-harness/chrono-harness-host-release@"));
+        assert_eq!(actions.clone().count(), 2);
+        for action in actions {
+            assert!(fixed_action_oid(action.as_bytes()));
+            assert_eq!(*selector.get_or_insert(action), action, "landing tools differ");
+        }
+    }
     let (checkout, choice) = workflow.split_once("id: report-reader\n        uses: chrono-harness/chrono-harness-ci@")
         .expect("missing pinned landing reader");
     let (revision, steps) = choice.split_once('\n').expect("missing landing check steps");
@@ -284,6 +294,9 @@ fn check_sample_inputs() {
     }
 
     check_file!(".github/workflows/dependabot-auto-merge.yml");
+    check_file!(".github/checkout_landed.py");
+    check_file!(".github/recover_landing.py");
+    check_file!("scaffold/.github/{% if check_landed_dependencies or release_plan.get(\"kind\") == \"copier\" and release_plan.check.get(\"dependency_landings\") %}landed_dependency.py{% endif %}");
     check_file!(".github/roadmap.cjs");
     check_file!("render-auto-merge-filename.jinja");
     check_file!("verification/compatible_update.py");
