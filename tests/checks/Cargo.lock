@@ -42,6 +42,7 @@ dependencies = [
  "base64",
  "chrono-host-release",
  "diffy",
+ "semver",
  "serde_json",
  "sha2",
  "tempfile",
