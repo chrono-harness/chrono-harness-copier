@@ -73,7 +73,7 @@ jobs:
           persist-credentials: false
       - name: Install the pinned landing report reader
         id: report-reader
-        uses: chrono-harness/chrono-harness-ci@21eab18e62b1fd322afbc2bf1a52708e9937520b
+        uses: chrono-harness/chrono-harness-ci@2530e2db9c32d701f562b2f0c2af60e95c0677b2
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: refs/heads/dev
