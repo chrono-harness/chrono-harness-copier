@@ -498,8 +498,21 @@ pub fn display_receipt_with_exception(
     receipt: &std::fs::File,
     exception: Option<(&PyErr, &[&str])>,
 ) -> PyResult<()> {
-    let diagnostic: Diagnostic =
+    let value =
         serde_json::from_reader(receipt).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+    display_value(py, entry, sources, value, exception)
+}
+
+/// Display an in-process producer's existing receipt without opening a temporary file.
+pub fn display_value(
+    py: Python<'_>,
+    entry: &Path,
+    sources: Option<&Path>,
+    value: serde_json::Value,
+    exception: Option<(&PyErr, &[&str])>,
+) -> PyResult<()> {
+    let diagnostic: Diagnostic =
+        serde_json::from_value(value).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
     let host = sources
         .map(|path| -> PyResult<HostSources> {
             let file = std::fs::File::open(path)?;
