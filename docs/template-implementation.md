@@ -42,7 +42,7 @@
 | `scaffold/.github/…delivery_decisions.py…`、`.github/delivery_decisions.py` | Copier。前者是生成投影，后者是本仓使用的相对链接。渲染只在启用落地检查或发布时分发 | 落地来源选择和发布脚本直接调用。检查比对整根输出、本仓和渲染文件 | 每个实际运行的入口导入一次 |
 | `scaffold/.github/…landed_dependency.py…`、`.github/landed_dependency.py` | Copier。后者为相对链接。读取 GitHub 的事件与固定 attempt、PR、Git 父提交 | 本仓 Copier workflow 和启用落地检查的宿主。整根证明和现有回放测试由 `./tests/check.sh` 执行 | GitHub API 读取随关联 PR 页数而变 |
 | `scaffold/.github/…landed_report.py…` | Copier。转交原参数给工作流固定的 chrono-ci landed-report，读取器从宿主工作目录调用其 runner | 渲染的落地工作流与 `tests/test_landed_dependency.py`。渲染检查覆盖启用与关闭，启动器测试核对参数 | 原报告和双流读取消耗取决于登记上限 |
-| `.github/release/plan.py`、`.github/release/publish.py` 及 scaffold 中的同名入口 | Copier 分发 Python 启动文件。两个入口分别将进程转交给已安装的 `chrono-host-release plan-template-release --copier-cli` 与 `publish-template-release --copier-cli` | 本仓及启用 release_plan 的宿主运行原 python3 命令。host-release 处理固定发布登记和来源、GitHub 请求、写入顺序、失败诊断及工作流输出 | 外部读取与写入随已选计划、分页和资产数而变 |
+| `.github/release/plan.py`、`.github/release/publish.py` 及 scaffold 中的同名入口 | Copier 分发 Python 启动文件。两个入口加载当前 Python 平台的 Rust 扩展。扩展调用已安装的 `chrono-host-release` 执行计划或发布，业务进程把实际出错位置写入调用方的私有临时文件。原入口按当前解释器的标准库格式输出异常 | 本仓及启用 release_plan 的宿主运行原 python3 命令。host-release 处理固定发布登记和来源、GitHub 请求、写入顺序、失败诊断及工作流输出 | 外部读取与写入随已选计划、分页和资产数而变 |
 | `.github/workflows/publish-component-action.yml` | Copier。读取调用仓登记的工具名、同一发行中的配套工具名和公开正式标签 | 使用调用仓的内容权限生成固定安装 Action | 每次一次发布器检出和本仓固定 Action 的校验器下载 |
 | `scaffold/.github/…/publish_pin.py` | Copier。读取已发布的标签、源码和平台摘要。所有登记命令均提供 Linux ARM64 资产时，验证并登记该平台 | 发布方提交本仓稳定分支的安装配方。Judge Projects 的三平台发布作业消费 Runner 和 Judge Registration 的固定配方 | 每个新正式版一次 Git 数据写入。每个 ARM64 命令多一次本地资产解析 |
 | `tests/test_publish_pin.py` | Copier。模拟 GitHub 命令及解析器 | 登记检查验证初次创建、更新、重放、平台保留与同版本摘要保护 | 按用例执行 |
