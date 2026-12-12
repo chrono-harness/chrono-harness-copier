@@ -1,6 +1,10 @@
-"""Run the installed release plan command."""
-import os
+"""Run the installed release plan command with this interpreter's diagnostics."""
+import platform
+import sys
+from pathlib import Path
 
 
 if __name__ == "__main__":
-    os.execlp("chrono-host-release", "chrono-host-release", "plan-template-release", "--copier-cli")
+    sys.path.insert(0, str(Path(__file__).parent / "python" / (sys.platform + "-" + platform.machine())))
+    import release_diagnostics
+    raise SystemExit(release_diagnostics.run("plan-template-release", __file__))
