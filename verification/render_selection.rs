@@ -173,6 +173,10 @@ fn fixed_action_oid(bytes: &[u8]) -> (valid: bool)
 
 #[verifier::external]
 fn check_installed_release_action() {
+    let producer_template = include_str!("../scaffold/.github/workflows/{% if release_plan %}release.yml{% endif %}.jinja");
+    let installation_step = "{% include 'release-tool-step.jinja' %}";
+    assert_eq!(producer_template.matches(installation_step).count(), 2,
+               "both template release jobs must install the selected publisher");
     let workflows = [
         include_str!("../.github/workflows/issue-roadmap.yml"),
         include_str!("../.github/workflows/release.yml"),

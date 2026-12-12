@@ -4,12 +4,12 @@ on:
     workflows: [{% endraw %}{{ release_plan.check.name | tojson }}{% if release_plan.kind == "copier" and release_plan.check.get("pr_check_landings") %}, "Dependabot landing"{% endif %}{% raw %}]
     types: [completed]
     branches: [dev, main]
-  workflow_dispatch:
+  workflow_dispatch:{% endraw %}{% if release_plan.kind == "copier" %}{% raw %}
     inputs:
       adoption:
         description: Fixed downstream adoption JSON (repository, workflow, run, attempt, commit, preview)
         required: false
-        type: string
+        type: string{% endraw %}{% endif %}{% raw %}
 permissions:
   contents: read
   actions: read
