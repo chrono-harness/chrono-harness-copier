@@ -247,6 +247,11 @@ dependabot_auto_merge:
   default: true
   when: "{{ dependabot_updates | length > 0 }}"
   help: "{{ messages.dependabot_auto_merge }}"
+dependabot_compatible_only:
+  type: bool
+  default: false
+  when: "{{ dependabot_updates | length > 0 and dependabot_auto_merge }}"
+  help: "{{ messages.dependabot_compatible_only }}"
 check_landed_dependencies:
   type: bool
   default: false
