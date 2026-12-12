@@ -194,8 +194,14 @@ macro_rules! project_rule {
 pub fn emit() {
     boundary_expectations();
     let pin = include_str!("../scaffold/.github/{%if(release_plan)%}release{%endif%}/publish_pin.py");
+    let pin_test = include_str!("../tests/test_publish_pin.py");
     let setup = include_str!("../scaffold/.github/{%if(release_plan)%}release{%endif%}/setup-component.yml");
-    assert!(pin.contains("Path(__file__).with_name(\"setup-component.yml\")"));
+    // The release verifier resolves setup-component.yml next to this launcher.
+    assert!(pin.contains("__file__, str(shutil.get_terminal_size().columns)"));
+    // The Python mock exercises the same external command and template lookup mode.
+    for argument in ["publish-component-action", "--copier-cli"] {
+        assert!(pin.contains(argument) && pin_test.contains(argument));
+    }
     assert!(setup.contains("COMPONENT_RECIPE: ${{ github.action_path }}/mise.toml"));
     print!("\"\"\"Generated from verification/delivery.rs. Inputs are ordered observations.\"\"\"");
     project_rule!(codeql_source(repository, workflow, event, branch, completed, successful, commit));

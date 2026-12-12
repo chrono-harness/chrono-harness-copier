@@ -44,8 +44,8 @@
 | `scaffold/.github/…landed_report.py…` | Copier。转交原参数给工作流固定的 chrono-ci landed-report，读取器从宿主工作目录调用其 runner | 渲染的落地工作流与 `tests/test_landed_dependency.py`。渲染检查覆盖启用与关闭，启动器测试核对参数 | 原报告和双流读取消耗取决于登记上限 |
 | `.github/release/plan.py`、`.github/release/publish.py` 及 scaffold 中的同名入口 | Copier 分发 Python 启动文件。两个入口加载当前 Python 平台的 Rust 扩展。扩展调用已安装的 `chrono-host-release` 执行计划或发布，业务进程把实际出错位置写入调用方的私有临时文件。原入口按当前解释器的标准库格式输出异常 | 本仓及启用 release_plan 的宿主运行原 python3 命令。host-release 处理固定发布登记和来源、GitHub 请求、写入顺序、失败诊断及工作流输出 | 外部读取与写入随已选计划、分页和资产数而变 |
 | `.github/workflows/publish-component-action.yml` | Copier。读取调用仓登记的工具名、同一发行中的配套工具名和公开正式标签 | 使用调用仓的内容权限生成固定安装 Action | 每次一次发布器检出和本仓固定 Action 的校验器下载 |
-| `scaffold/.github/…/publish_pin.py` | Copier。读取已发布的标签、源码和平台摘要。所有登记命令均提供 Linux ARM64 资产时，验证并登记该平台 | 发布方提交本仓稳定分支的安装配方。Judge Projects 的三平台发布作业消费 Runner 和 Judge Registration 的固定配方 | 每个新正式版一次 Git 数据写入。每个 ARM64 命令多一次本地资产解析 |
-| `tests/test_publish_pin.py` | Copier。模拟 GitHub 命令及解析器 | 登记检查验证初次创建、更新、重放、平台保留与同版本摘要保护 | 按用例执行 |
+| `scaffold/.github/…/publish_pin.py` | Copier 保留当前 Python 解释器的 argparse 帮助与错误输出，再把已解析的选项和启动文件路径交给已安装的 chrono-host-release。Rust 读取标签、源码及资产，选择平台并更新固定安装 Action | 发布方提交本仓稳定分支的安装配方。Judge Projects 的三平台发布作业消费 Runner 和 Judge Registration 的固定配方 | 每个新正式版一次 Git 数据写入。每个 ARM64 命令多一次本地资产解析 |
+| `tests/test_publish_pin.py` | Copier。模拟 Rust 发布器的进程边界 | 检查参数、模板位置、帮助与首个参数错误。GitHub 请求、并发和资产重放在 Host Release 的 Rust 测试中验证 | 按用例执行 |
 | `scaffold/.github/workflows/…release.yml…jinja` | Copier。读取 dependabot_pin 配置 | 选装的二进制发布作业在正式发行后提交已验证安装配方 | 一次进程调用 |
 | `scaffold/.github/…/setup-component.yml` | Copier。模板固定组件名，发行分支提供平台配方 | 下游读取固定配方并校验后使用二进制。可要求将已验证的命令加入后续步骤的 PATH | 每个已登记工具一次平台资产下载 |
 | `tests/test_release.py`、`tests/checks/src/release_tests.rs`、`tests/checks/src/release_tests/` | unittest 按 `tests/fixtures/release-cases.txt` 保留原类名与方法。Rust 使用固定的 host-release 库和模拟 GitHub 请求执行发布断言 | 原单测命令及 `./tests/check.sh` 执行 45 个具名用例，覆盖工作流筛选、落地提交、采用、草稿和已发布资产 | 测试程序随三平台检查器分发 |
