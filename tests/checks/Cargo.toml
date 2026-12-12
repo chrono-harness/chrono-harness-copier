@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 base64 = "0.23"
-chrono-host-release = { git = "https://github.com/chrono-harness/chrono-harness-host-release", rev = "3969615025ddbc8321a6eaf00915db8d4f0ac528" }
+chrono-host-release = { git = "https://github.com/chrono-harness/chrono-harness-host-release", rev = "b80345c4c80eb20ae584235d8a0b2f2f5b5a9bb6" }
 diffy = "0.5"
 semver = "1"
 serde_json = "1"

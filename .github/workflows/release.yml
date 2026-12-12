@@ -36,7 +36,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the release verifier
-        uses: chrono-harness/chrono-harness-host-release@531e01eef6b09eea3406bf06dd464554a739b30b
+        uses: chrono-harness/chrono-harness-host-release@ce28babb20e061fe113ca91baea2c992156450a9
         with:
           add-to-path: 'true'
 
@@ -60,7 +60,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the release verifier
-        uses: chrono-harness/chrono-harness-host-release@531e01eef6b09eea3406bf06dd464554a739b30b
+        uses: chrono-harness/chrono-harness-host-release@ce28babb20e061fe113ca91baea2c992156450a9
         with:
           add-to-path: 'true'
 
