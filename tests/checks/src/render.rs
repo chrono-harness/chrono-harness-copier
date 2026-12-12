@@ -523,16 +523,14 @@ fn contracts(samples: &Samples) -> Result<()> {
                         .all(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
             );
             let runner = &manifest["tools"]["http:chrono-harness"];
-            let version = string(&runner["version"])?
-                .split('.')
-                .map(|s| s.parse::<u32>())
-                .collect::<std::result::Result<Vec<_>, _>>()?;
-            ensure!(version.as_slice() >= [0, 1, 35].as_slice());
+            let version = semver::Version::parse(string(&runner["version"])?)?;
+            ensure!(version >= semver::Version::new(0, 1, 35));
+            let core = format!("{}.{}.{}", version.major, version.minor, version.patch);
             let entry = read(&host, CONFIG)?;
             for (platform, mise) in PLATFORMS {
                 let profile = read(&host, string(&entry["platforms"][platform])?)?;
                 ensure!(
-                    profile["runner"]["version"] == runner["version"]
+                    profile["runner"]["version"] == core
                         && runner["platforms"][mise]["checksum"]
                             == format!("sha256:{}", string(&profile["runner"]["sha256"])?)
                 );
