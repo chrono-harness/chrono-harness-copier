@@ -164,7 +164,13 @@ impl Formatter<'_> {
 }
 
 impl Diagnostic {
-    fn display(&self, py: Python<'_>, entry: &Path, host: Option<&HostSources>) -> PyResult<()> {
+    fn display(
+        &self,
+        py: Python<'_>,
+        entry: &Path,
+        host: Option<&HostSources>,
+        caught: Option<(&PyErr, &[&str])>,
+    ) -> PyResult<()> {
         let sys = py.import("sys")?;
         let traceback = py.import("traceback")?;
         let version = sys
@@ -230,6 +236,9 @@ impl Diagnostic {
         if spawn_errno.is_some() {
             sites.extend(["config.api", "api.check_output"]);
         }
+        if let Some((_, frames)) = caught {
+            sites = frames.to_vec();
+        }
         for site in sites {
             let (script, name, start, end, left, right) = match host {
                 Some(host) => host.frame(site),
@@ -245,6 +254,21 @@ impl Diagnostic {
             )?;
         }
 
+        if let Some((exception, _)) = caught {
+            let report = formatter
+                .traceback
+                .getattr("TracebackException")?
+                .call_method1("from_exception", (exception.value(py),))?;
+            formatter
+                .stack
+                .call_method1("extend", (report.getattr("stack")?,))?;
+            let stack = formatter
+                .traceback
+                .getattr("StackSummary")?
+                .call_method1("from_list", (&formatter.stack,))?;
+            report.setattr("stack", stack)?;
+            return write_report(py, &report, version);
+        }
         let mut class = self.class.clone();
         let mut message = self.message.clone();
         if let Some(errno) = spawn_errno {
@@ -418,23 +442,27 @@ impl Diagnostic {
         } else {
             report.setattr("exc_type", exception)?;
         }
-        let kwargs = PyDict::new(py);
-        let stderr = sys.getattr("stderr")?;
-        if version >= 13 {
-            let args = PyDict::new(py);
-            args.set_item("file", &stderr)?;
-            let color = py
-                .import("_colorize")?
-                .getattr("can_colorize")?
-                .call((), Some(&args))?;
-            kwargs.set_item("colorize", color)?;
-        }
-        stderr.call_method1(
-            "writelines",
-            (report.call_method("format", (), Some(&kwargs))?,),
-        )?;
-        Ok(())
+        write_report(py, &report, version)
     }
+}
+
+fn write_report(py: Python<'_>, report: &Bound<'_, PyAny>, version: usize) -> PyResult<()> {
+    let kwargs = PyDict::new(py);
+    let stderr = py.import("sys")?.getattr("stderr")?;
+    if version >= 13 {
+        let args = PyDict::new(py);
+        args.set_item("file", &stderr)?;
+        let color = py
+            .import("_colorize")?
+            .getattr("can_colorize")?
+            .call((), Some(&args))?;
+        kwargs.set_item("colorize", color)?;
+    }
+    stderr.call_method1(
+        "writelines",
+        (report.call_method("format", (), Some(&kwargs))?,),
+    )?;
+    Ok(())
 }
 
 #[pyfunction(signature=(command, entry, sources=None))]
@@ -459,6 +487,17 @@ pub fn display_receipt(
     sources: Option<&Path>,
     receipt: &std::fs::File,
 ) -> PyResult<()> {
+    display_receipt_with_exception(py, entry, sources, receipt, None)
+}
+
+/// Add original source frames to an exception caught at the invoking interpreter's I/O boundary.
+pub fn display_receipt_with_exception(
+    py: Python<'_>,
+    entry: &Path,
+    sources: Option<&Path>,
+    receipt: &std::fs::File,
+    exception: Option<(&PyErr, &[&str])>,
+) -> PyResult<()> {
     let diagnostic: Diagnostic =
         serde_json::from_reader(receipt).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
     let host = sources
@@ -467,7 +506,7 @@ pub fn display_receipt(
             serde_json::from_reader(file).map_err(|e| PyValueError::new_err(e.to_string()))
         })
         .transpose()?;
-    diagnostic.display(py, entry, host.as_ref())
+    diagnostic.display(py, entry, host.as_ref(), exception)
 }
 
 #[pymodule]
