@@ -1,0 +1,2 @@
+{%- import 'render-selection.jinja' as policy -%}
+{%- if policy.enable_auto_merge[not not dependabot_updates, dependabot_auto_merge] -%}dependabot-auto-merge.yml{%- endif -%}

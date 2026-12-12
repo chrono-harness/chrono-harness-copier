@@ -1,1 +1,1 @@
-../scaffold/.github/{% if check_landed_dependencies or release_plan %}delivery_decisions.py{% endif %}
+../scaffold/.github/{%if(check_landed_dependencies)or(release_plan)%}delivery_decisions.py{%endif%}
