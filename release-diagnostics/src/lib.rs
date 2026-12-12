@@ -2,6 +2,7 @@ use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -16,6 +17,26 @@ struct Diagnostic {
     json_source: Option<String>,
     child: Option<(i32, Vec<String>)>,
     undecodable: Option<Vec<u8>>,
+}
+
+/// A host can retain just its historical diagnostic lines and expression spans.
+#[derive(Deserialize)]
+struct HostSources {
+    lines: BTreeMap<String, Vec<String>>,
+    sites: BTreeMap<String, (String, String, usize, usize, usize, usize)>,
+}
+
+impl HostSources {
+    fn frame(&self, site: &str) -> Option<(&str, &str, usize, usize, usize, usize)> {
+        let (script, name, start, end, left, right) = self.sites.get(site)?;
+        let lines = self.lines.get(script)?;
+        if !matches!(script.as_str(), "plan" | "publish")
+            || !policy::valid_span(*start, *end, lines.len())
+        {
+            return None;
+        }
+        Some((script, name, *start, *end, *left, *right))
+    }
 }
 
 fn function<'py>(py: Python<'py>, module: &str, name: &str) -> PyResult<Bound<'py, PyAny>> {
@@ -115,13 +136,25 @@ impl Formatter<'_> {
         )
     }
 
-    fn install_source(&self, path: &str, script: &str) -> PyResult<()> {
-        let rows = frames::excerpts(script);
-        let count = rows.last().map_or(0, |r| r.0);
-        let mut text = vec!["\n".to_owned(); count];
-        for (line, source) in rows {
-            text[*line - 1] = format!("{source}\n");
-        }
+    fn install_source(&self, path: &str, script: &str, host: Option<&HostSources>) -> PyResult<()> {
+        let text = if let Some(host) = host {
+            host.lines
+                .get(script)
+                .ok_or_else(|| {
+                    PyValueError::new_err(format!("missing diagnostic source {script}"))
+                })?
+                .iter()
+                .map(|line| format!("{line}\n"))
+                .collect()
+        } else {
+            let rows = frames::excerpts(script);
+            let count = rows.last().map_or(0, |r| r.0);
+            let mut text = vec!["\n".to_owned(); count];
+            for (line, source) in rows {
+                text[*line - 1] = format!("{source}\n");
+            }
+            text
+        };
         self.py
             .import("linecache")?
             .getattr("cache")?
@@ -131,7 +164,7 @@ impl Formatter<'_> {
 }
 
 impl Diagnostic {
-    fn display(&self, py: Python<'_>, entry: &Path) -> PyResult<()> {
+    fn display(&self, py: Python<'_>, entry: &Path, host: Option<&HostSources>) -> PyResult<()> {
         let sys = py.import("sys")?;
         let traceback = py.import("traceback")?;
         let version = sys
@@ -168,9 +201,9 @@ impl Diagnostic {
         } else {
             path.clone()
         };
-        formatter.install_source(&plan, "plan")?;
+        formatter.install_source(&plan, "plan", host)?;
         if publish {
-            formatter.install_source(&path, "publish")?;
+            formatter.install_source(&path, "publish", host)?;
         }
         // The fixed config reader's only operation with this publication error
         // at these sites is spawning gh. The publisher preserved its OS errno.
@@ -198,8 +231,11 @@ impl Diagnostic {
             sites.extend(["config.api", "api.check_output"]);
         }
         for site in sites {
-            let (script, name, start, end, left, right) = frames::original(site)
-                .ok_or_else(|| PyValueError::new_err(format!("unknown release frame {site}")))?;
+            let (script, name, start, end, left, right) = match host {
+                Some(host) => host.frame(site),
+                None => frames::original(site),
+            }
+            .ok_or_else(|| PyValueError::new_err(format!("unknown release frame {site}")))?;
             formatter.append(
                 if script == "publish" { &path } else { &plan },
                 name,
@@ -401,8 +437,8 @@ impl Diagnostic {
     }
 }
 
-#[pyfunction]
-fn run(py: Python<'_>, command: &str, entry: PathBuf) -> PyResult<i32> {
+#[pyfunction(signature=(command, entry, sources=None))]
+fn run(py: Python<'_>, command: &str, entry: PathBuf, sources: Option<PathBuf>) -> PyResult<i32> {
     let file = tempfile::NamedTempFile::new()?;
     let status = Command::new("chrono-host-release")
         .args([command, "--copier-diagnostic"])
@@ -413,7 +449,13 @@ fn run(py: Python<'_>, command: &str, entry: PathBuf) -> PyResult<i32> {
     if file.as_file().metadata()?.len() > 0 {
         let diagnostic: Diagnostic = serde_json::from_reader(file.as_file())
             .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
-        diagnostic.display(py, &entry)?;
+        let host = sources
+            .map(|path| -> PyResult<HostSources> {
+                let file = std::fs::File::open(path)?;
+                serde_json::from_reader(file).map_err(|e| PyValueError::new_err(e.to_string()))
+            })
+            .transpose()?;
+        diagnostic.display(py, &entry, host.as_ref())?;
     }
     Ok(code)
 }

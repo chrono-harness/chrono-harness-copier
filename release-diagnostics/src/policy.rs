@@ -5,6 +5,12 @@ use verus_builtin_macros::verus;
 use vstd::prelude::*;
 
 verus! {
+pub fn valid_span(start: usize, end: usize, lines: usize) -> (valid: bool)
+    ensures valid == (0 < start && start <= end && end <= lines),
+{
+    0 < start && start <= end && end <= lines
+}
+
 pub fn source_columns(supported: bool, multiline: bool, left: usize, right: usize) -> (columns: Option<(usize, usize)>)
     ensures
         columns == if supported && (multiline || left <= right) { Some((left, right)) } else { None },
