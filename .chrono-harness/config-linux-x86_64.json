@@ -269,13 +269,13 @@
         "id": "chrono-worktree",
         "location": ".chrono-harness/bin/chrono-worktree",
         "presence": "present",
-        "sha256": "8047a9375feefdca9b16483ebf2cb9182f9c09440e7198e27ced4c2c0100af81"
+        "sha256": "707825b5f44496011d63c7929cf3a0005ad91099f01b24a0465cd485899735af"
       },
       {
         "id": "chrono-inputs",
         "location": ".chrono-harness/bin/chrono-inputs",
         "presence": "present",
-        "sha256": "9b5d9c7c9c94af631af876066241704724ba78628513675b9bcd37191ef9bf27"
+        "sha256": "5226007dd58f24d54a4457e9b34346608e65eedfc5feb238789e2574c24bc08b"
       },
       {
         "id": "chrono-instructions",
@@ -287,7 +287,7 @@
         "id": "chrono-pr",
         "location": ".chrono-harness/bin/chrono-pr",
         "presence": "present",
-        "sha256": "af6bd85a48432b96be1f752c315dcac5cc1cc9bf2eacc8c481798ce3bc277990"
+        "sha256": "41894f25410399b964ca2e790c0b272de9ffcabafffd21753fdeeb9325439048"
       },
       {
         "id": "render-usr-bin-bash",
@@ -1100,7 +1100,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-worktree 0.1.28"
+      "expected_version": "chrono-worktree 0.1.29"
     },
     {
       "id": "chrono-inputs",
@@ -1109,7 +1109,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-inputs 0.1.19"
+      "expected_version": "chrono-inputs 0.1.20"
     },
     {
       "id": "chrono-instructions",
@@ -1127,7 +1127,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-pr 0.1.31"
+      "expected_version": "chrono-pr 0.1.32"
     },
     {
       "id": "bash",
