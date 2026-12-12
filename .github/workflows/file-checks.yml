@@ -90,7 +90,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: chrono-unit-copier-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ".chrono-harness/state/copier/"
+          path: ${{ steps.production.outputs.upload_paths || '.chrono-harness/state/copier/' }}
           if-no-files-found: error
           retention-days: 1
           include-hidden-files: true
@@ -132,7 +132,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: chrono-unit-setup-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ".chrono-harness/state/setup/"
+          path: ${{ steps.production.outputs.upload_paths || '.chrono-harness/state/setup/' }}
           if-no-files-found: error
           retention-days: 1
           include-hidden-files: true
@@ -180,7 +180,7 @@ jobs:
       - name: Check out exact candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.candidate || github.sha }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.candidate || github.sha }}
           fetch-depth: 0
           persist-credentials: true
       - name: Bootstrap registered tools

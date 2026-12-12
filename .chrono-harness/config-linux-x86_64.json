@@ -262,7 +262,7 @@
         "id": "chrono-ci",
         "location": ".chrono-harness/bin/chrono-ci",
         "presence": "present",
-        "sha256": "5dff6fa1576902c20296a1f14b448ab2036f28964bfbfd3816b4096f7a2ddf66"
+        "sha256": "e489a9c180915b41b1d6d9646287008e8e192eca131d93236e66647268442beb"
       },
       {
         "id": "chrono-worktree",

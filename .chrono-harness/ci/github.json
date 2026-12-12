@@ -78,6 +78,7 @@
   "job_gating": {
     "schema": "chrono-job-gating/v1",
     "detector": {
+      "shared_input_unit": "setup",
       "runs_on": "ubuntu-24.04",
       "timeout_minutes": 45,
       "bootstrap": [
