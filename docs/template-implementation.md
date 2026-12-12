@@ -60,3 +60,5 @@
 外部观察由 POSIX `test -L/-e/-f`、GitHub JSON、正则匹配、POSIX 路径和文件元数据提供。
 Runner 保留的原件由 `retained-artifacts-v1` 校验并返回，发行标签、版本、验收和完整发布状态由固定的
 `chrono-host-release` 命令判定。两个发行入口的 GitHub 请求、输出序列化和异常末行由 Rust 处理。落地记录读取器继续按登记读取 Runner 原件。
+
+宿主沿用自身历史发布入口时，可把源坐标文件作为第三个参数传给 Rust 扩展的 `release_diagnostics.run(command, __file__, source_path)`。文件按 `lines.plan` 和 `lines.publish` 保存逐行诊断摘录，未展示的行可留空。每个 `sites` 成员由 Host Release 的回溯位置标识索引，值依次给出脚本名、函数名、起止行与起止列。扩展在渲染实际错误时读取此文件。生成宿主使用内置的 Copier 摘录。
