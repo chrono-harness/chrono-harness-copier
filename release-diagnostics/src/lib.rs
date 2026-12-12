@@ -172,7 +172,32 @@ impl Diagnostic {
         if publish {
             formatter.install_source(&path, "publish")?;
         }
-        for site in &self.frames {
+        // The fixed config reader's only operation with this publication error
+        // at these sites is spawning gh. The publisher preserved its OS errno.
+        let config_reader = self.frames.last().is_some_and(|site| {
+            matches!(
+                site.as_str(),
+                "event.source_config"
+                    | "event.receipt_config"
+                    | "event.workflow_config"
+                    | "main.config"
+            )
+        });
+        let spawn_errno = if config_reader && self.class == "ValueError" {
+            self.message
+                .strip_prefix("E_RELEASE_PUBLICATION: ")
+                .and_then(|reason| {
+                    let (_, suffix) = reason.rsplit_once(" (os error ")?;
+                    suffix.strip_suffix(')')?.parse::<i32>().ok()
+                })
+        } else {
+            None
+        };
+        let mut sites: Vec<&str> = self.frames.iter().map(String::as_str).collect();
+        if spawn_errno.is_some() {
+            sites.extend(["config.api", "api.check_output"]);
+        }
+        for site in sites {
             let (script, name, start, end, left, right) = frames::original(site)
                 .ok_or_else(|| PyValueError::new_err(format!("unknown release frame {site}")))?;
             formatter.append(
@@ -184,8 +209,26 @@ impl Diagnostic {
             )?;
         }
 
+        let mut class = self.class.clone();
         let mut message = self.message.clone();
-        match self.class.as_str() {
+        if let Some(errno) = spawn_errno {
+            let description = os.call_method1("strerror", (errno,))?;
+            let error = function(py, "builtins", "OSError")?.call1((errno, description, "gh"))?;
+            class = error.get_type().getattr("__name__")?.extract()?;
+            message = error.str()?.extract()?;
+            for (name, source) in [
+                ("check_output", "return run("),
+                ("run", "with Popen("),
+                ("Popen.__init__", "self._execute_child("),
+                (
+                    "Popen._execute_child",
+                    "raise child_exception_type(errno_num, err_msg, err_filename)",
+                ),
+            ] {
+                formatter.library("subprocess", name, source)?;
+            }
+        }
+        match class.as_str() {
             "KeyError"
                 if self.frames.last().is_some_and(|s| {
                     matches!(
@@ -329,10 +372,9 @@ impl Diagnostic {
             .getattr("StackSummary")?
             .call_method1("from_list", (&formatter.stack,))?;
         report.setattr("stack", stack)?;
-        let (module, name) = self
-            .class
+        let (module, name) = class
             .rsplit_once('.')
-            .unwrap_or(("builtins", self.class.as_str()));
+            .unwrap_or(("builtins", class.as_str()));
         let exception = function(py, module, name)?;
         if version >= 13 {
             report.setattr("exc_type_qualname", name)?;
