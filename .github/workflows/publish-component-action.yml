@@ -24,14 +24,14 @@ jobs:
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
       - name: Install the fixed component publisher
+        id: publisher
         uses: chrono-harness/chrono-harness-host-release@d9b8dafd88d838d21dab8b71cba8683db0098a8c
-        with:
-          add-to-path: 'true'
       - name: Resolve and publish the exact component release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISHER: ${{ steps.publisher.outputs.executable }}
           TAG: ${{ inputs.tag }}
           BINARY: ${{ inputs.binary }}
           COMPANION: ${{ inputs.companion }}
-        run: chrono-host-release publish-component-action --workflow .github/release/setup-component.yml --refresh-on-dispatch
+        run: '"$PUBLISHER" publish-component-action --workflow .github/release/setup-component.yml --refresh-on-dispatch'
