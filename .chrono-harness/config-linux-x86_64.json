@@ -1089,7 +1089,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-ci 0.1.15"
+      "expected_version": "chrono-ci 0.1.26"
     },
     {
       "id": "chrono-worktree",
