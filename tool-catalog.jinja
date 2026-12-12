@@ -8,7 +8,7 @@
     'chrono-diagnostics': ('chrono-harness/chrono-harness-diagnostics', '0.1.9', 'ea85af8c761de0424eb2fe186ddaca28ec77615849eae37bb56cab4c9d7835ed', '0be4db7667a261f43af920eff0ba12056473c734b3e0fb6f37abdd9553a7bbc5'),
     'chrono-distribution': ('chrono-harness/chrono-harness-distribution', '0.1.12', '43864006d00bffad6baeb652a92b9712e87429785d3e8a776de31d0dd6b1e2c2', '78eb14e01a8163eda38d1e20439e3d505bf19b97378569991a75ece6b37988c5'),
     'chrono-harness': ('chrono-harness/chrono-harness-runner',) + runner_release,
-    'chrono-host-bootstrap': ('chrono-harness/chrono-harness-host-bootstrap', '0.1.22', '90bbd8384e98812117a4fc9fdfbc29bc214f1746fe923683dda8765de450fa55', '75f1fb632608c0c083f3d4dab9fc646127931426157649ff83d2cbf6393498e3'),
+    'chrono-host-bootstrap': ('chrono-harness/chrono-harness-host-bootstrap', '0.1.23', 'fd263be3a543c35f8f53986e18f198dace0a082671ba1b19d88537aa279540e3', 'c1102dde5f37ac1fbf186d6f79fd5b75e79b2fcd49ff335dfabad41624891b51'),
     'chrono-host-release': ('chrono-harness/chrono-harness-host-release', host_release_artifact.version, host_release_artifact.linux_sha256, host_release_artifact.macos_sha256),
     'chrono-inputs': ('chrono-harness/chrono-harness-inputs', '0.1.20', '5226007dd58f24d54a4457e9b34346608e65eedfc5feb238789e2574c24bc08b', 'd05ce03f7ac857fa9b6ba0f286bb8b78288712b39ae70fb1fcc6c89d3c48d59e'),
     'chrono-instructions': ('chrono-harness/chrono-harness-instructions', '0.1.16', '60adf2f8babcac05cd1e27210562ea3459837391590d9712fd341422ef2f0799', '473d536714a5a92a45cdad67d127720ab60ef05ef5da89dd3759704790f59d6b'),
@@ -28,7 +28,7 @@
 {# These public recipe commits seed the host workflow. Dependabot owns subsequent host updates. #}
 {%- set component_actions = {
     'chrono-ci': '81df7a8f36047d7506aa17bc66c8b0c63320e315',
-    'chrono-host-bootstrap': '8fcc723f90dccfc021d600b77287b8d4f3505426',
+    'chrono-host-bootstrap': '0a7c3a6c9ae8736b3d5b9198740a9e6353b41dff',
     'chrono-instructions': 'efcf371d4efb8e8b2df21d9f94f1057d9258b583',
     'chrono-pr': 'bf97a9d64eae45cae716ee11c17799cd1a8ff42c',
 } -%}
