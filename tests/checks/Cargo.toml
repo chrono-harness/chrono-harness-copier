@@ -6,10 +6,11 @@ publish = false
 
 [dependencies]
 base64 = "0.23"
-chrono-host-release = { git = "https://github.com/chrono-harness/chrono-harness-host-release", rev = "b80345c4c80eb20ae584235d8a0b2f2f5b5a9bb6" }
+chrono-host-release = { git = "https://github.com/chrono-harness/chrono-harness-host-release", rev = "69779858ec81ddbaa6ce3e7a6a66d64552db2b68" }
 diffy = "0.5"
 semver = "1"
 serde_json = "1"
+serde_yaml_ng = "=0.10.0"
 verus_builtin_macros = "=0.0.0-2026-12-06-0432"
 tempfile = "3"
 sha2 = "0.11"

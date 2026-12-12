@@ -16,7 +16,7 @@
 | `render-tools.jinja` | Copier 渲染适配器。读取 `copier.yml` 的组件依赖、宿主回答及生成数据 | `tool-catalog.jinja` 读取工具并集。生成路径、mise 任务、安装脚本、版本 validator 读取同一决定；从 generate_check、features、check_command 推导登记式检查选择 | 未知 |
 | `copier.yml` | Copier 选项、依赖和问题次序。仓库名、仓默认通道与逐工具覆盖校验读取已证明结果 | Copier 9.19.1 的 `copy`、`update`，example 的 `Template adoption / copier` 验收实际采用 | 未知 |
 | `scaffold/.github/workflows/…dependabot-auto-merge.yml…jinja`、`.github/workflows/dependabot-auto-merge.yml` | Copier。输入为更新列表、部署选项和目标分支。工作流消费 GitHub PR 观察与已证明的表达式 | 本仓及启用该选项的宿主。检查核对不部署、默认分支、明确分支和本仓投影的字节 | PR 入选时一次现有合并请求 |
-| `verification/compatible_update.py`、`tests/fixtures/compatible-update.json` | Copier。选中受限模式时把 Python 判定嵌入只读作业，输入为事件、固定 fetch-metadata 输出和事件 head 的提交响应 | 仅通过时向申请合并作业输出 eligible。tests/test_landed_dependency.py 用脱敏结构样本和模拟 gh 验证两条路径 | 每个入选 PR 读取元数据和一次固定提交，耗时未知 |
+| `verification/compatible_update.py`、`tests/checks/src/compatible.rs`、`tests/fixtures/compatible-update.json` | Copier 在受限模式中安装固定版本的 Host Release。Python 将调用交给 `chrono-host-release classify-compatible-update`。只读作业从事件、固定 fetch-metadata 输出和事件 head 的提交响应取证，不检出 PR | 仅通过时追加 eligible=true。原 `tests/test_landed_dependency.py` 的七个用例通过 Rust 检查器调用同版库，以模拟 gh 验证申请、拒绝、超时与失败 | 每个入选 PR 取得一次固定程序、读取一次元数据和一次提交，耗时未知 |
 | `tool-catalog.jinja` | Copier。读选中工具与各工具固定配方 | 实际渲染的 mise 配方、安装器和严格宿主适配器 | 未知 |
 | `scaffold/.github/workflows/…harness-check.yml…jinja` | Copier。读取业务检查配置及已登记的 Action 安装工具 | 生成检查的宿主执行工作流。所选命令使用各自固定 Action 的校验配方，业务检查从 PATH 调用 | 每个所选组件下载当前平台的一份资产 |
 | `tests/check.sh` 的渲染检查 | Copier。以固定候选运行原正常入口，核对编译生成字节、选择、首错、更新与宿主指令 | 本地、Copier CI、发行来源检查 | 未知 |
