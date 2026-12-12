@@ -55,8 +55,8 @@ fn check_install_requests() {
     let template = include_str!("../scaffold/.chrono-harness/{%include'render-tools.jinja'%}.jinja");
     let directory = include_str!("../render-installer-directory.jinja");
     assert!(directory.contains("tools.selected_tools | select('in', tools.catalog) | list"));
-    let start = launcher.strip_prefix("#!/bin/sh\n").unwrap();
-    assert!(template.lines().any(|line| line == start.trim_end()));
+    assert!(template.contains(r#"{% include ".chrono-harness/install-tools.sh" -%}"#));
+    assert!(launcher.contains("install-mise --host-root . --request .chrono-harness/installer/request.json"));
     let workflow = include_str!("../.github/workflows/base-tools.yml");
     let paths: Vec<_> = workflow.lines().filter_map(|line| line.trim().strip_prefix("paths: [")).collect();
     assert_eq!(paths.len(), 2);
@@ -71,8 +71,6 @@ fn check_install_requests() {
     assert!(rendered.contains("crate::policy::command_list_matches("));
     let updated = include_str!("../tests/checks/src/update.rs");
     assert!(updated.contains(r#"rendered.join(".chrono-harness/installer/request.json")"#));
-    let recipe = include_str!("../scaffold/.chrono-harness/{%include'render-installer-directory.jinja'%}/mise.toml.jinja");
-    assert_eq!(recipe.trim(), r#"{% include ".chrono-harness/installer/mise.toml" -%}"#);
     let request = include_str!("../scaffold/.chrono-harness/{%include'render-installer-directory.jinja'%}/request.json.jinja");
     assert!(request.contains("render.channel_for(command, tool_versions, tool_install_channels)"));
     let render_tools = include_str!("../render-tools.jinja");

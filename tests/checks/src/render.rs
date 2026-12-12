@@ -134,7 +134,13 @@ fn installer(samples: &Samples) -> Result<()> {
             && request["bind_registered"] == true
             && commands(&request, &pins["tools"])?
     );
-    let seed = fs::read(own.join(INSTALLER).join("mise.toml"))?;
+    let mut seeds = Vec::new();
+    for name in [
+        "chrono-distribution-linux-x86_64",
+        "chrono-distribution-macos-aarch64",
+    ] {
+        seeds.push((name, fs::read(own.join(INSTALLER).join(name))?));
+    }
     for name in [
         "default",
         "selected",
@@ -156,7 +162,15 @@ fn installer(samples: &Samples) -> Result<()> {
         let host = samples.host(name);
         let pins = toml(&host, MANIFEST)?;
         let r = read(&host, ".chrono-harness/installer/request.json")?;
-        ensure!(fs::read(host.join(INSTALLER).join("mise.toml"))? == seed);
+        for (name, seed) in &seeds {
+            let path = host.join(INSTALLER).join(name);
+            ensure!(fs::read(&path)? == *seed);
+            ensure!(
+                std::os::unix::fs::PermissionsExt::mode(&fs::metadata(&path)?.permissions())
+                    & 0o111
+                    != 0
+            );
+        }
         ensure!(
             r["selection"] == "receipt"
                 && r["bind_registered"] == host.join(CONFIG).is_file()
