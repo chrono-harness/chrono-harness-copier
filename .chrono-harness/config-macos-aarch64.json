@@ -233,7 +233,7 @@
         "id": "chrono-judge-mixed",
         "location": ".chrono-harness/bin/chrono-judge-mixed",
         "presence": "present",
-        "sha256": "cb9e97503c6486498ea861daf7a2cbba1f4fc9cea175efe31605f7cbec8826c1"
+        "sha256": "e5310fc3eb2e893aa00352cb57957c8ca75e812eea3acf3b70696a754cab8db4"
       },
       {
         "id": "chrono-judge-workflow",
@@ -281,7 +281,7 @@
         "id": "chrono-pr",
         "location": ".chrono-harness/bin/chrono-pr",
         "presence": "present",
-        "sha256": "4fe1fddef95d5b2430c10ca879dc2f6d2f965158f20f5b741ce5b161377ce98a"
+        "sha256": "bd46079de4e972a55baf18c36be1aa6e2763248564b3d7a322802ccd7e9723b9"
       },
       {
         "id": "render-bin-bash",
@@ -1310,7 +1310,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-judge-mixed 0.1.12"
+      "expected_version": "chrono-judge-mixed 0.1.13"
     },
     {
       "id": "chrono-judge-workflow",
@@ -1382,7 +1382,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-pr 0.1.33"
+      "expected_version": "chrono-pr 0.1.34"
     },
     {
       "id": "bash",
