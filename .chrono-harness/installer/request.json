@@ -110,8 +110,14 @@
   "foreign_startup": {
     "installed_request": ".chrono-harness/installer/request.json",
     "sources": [
-      { "path": ".chrono-harness/install-policy.sh", "line": 5 },
-      { "path": ".chrono-harness/install-target.sh", "line": 6 }
+      {
+        "path": ".chrono-harness/install-policy.sh",
+        "line": 5
+      },
+      {
+        "path": ".chrono-harness/install-target.sh",
+        "line": 6
+      }
     ]
   },
   "channel_definition": "./.chrono-harness/install-policy.sh",
