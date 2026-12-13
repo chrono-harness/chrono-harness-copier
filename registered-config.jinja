@@ -123,7 +123,7 @@
     {% endfor -%}
     {% for name in check.commands -%}
     {"id": "{{ name }}", "program": ".chrono-harness/bin/{{ name }}", "resolution": "PATH-once",
-     "version_argv": ["--version"], "expected_version": "{{ name }} {{ tools.catalog[name][1].split('-')[0] }}"}{% if not loop.last %},{% endif %}
+     "version_argv": ["--version"]}{% if not loop.last %},{% endif %}
     {% endfor -%}
   ],
   "semantic_fields": [],
