@@ -460,7 +460,7 @@ fn retention(samples: &Samples) -> Result<()> {
     contains(
         &workflow,
         &[
-            "uses: chrono-harness/chrono-harness-instructions@666e4b9092f60d6eee40ee02a2788b976cd60355",
+            "uses: chrono-harness/chrono-harness-instructions@fe2cb872cd104744907a645b337595d7a5e57a1c",
             "uses: chrono-harness/chrono-harness-ci@fac4733d5ea899560f210391bd3a79f602c216a8",
         ],
     )?;
