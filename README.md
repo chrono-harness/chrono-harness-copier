@@ -35,7 +35,9 @@ Select all tools for the registered `chrono-harness check` workflow, or use `gen
 
 The generated v4 configuration records each tool's version query. Keep the installation pin and SHA-256 in the recipe. Leave version constraints out of the tool declaration unless a specific operation needs a feature.
 
-For example, if a registered Python operation named `read_manifest` imports `tomllib`, add `"version_requirements": [{"consumer":"read_manifest","feature":"tomllib","minimum":"3.11.0"}]` to that Python tool in each applicable platform configuration. Other operations using the same interpreter do not inherit this minimum. Remove any `expected_version` string from that declaration. The check report in `.chrono-harness/state/` retains the observed executable, digest and version output. A failed probe or command still fails the check.
+For example, if a registered Python operation named `read_manifest` imports `tomllib`, add `"version_requirements": [{"consumer":"read_manifest","feature":"tomllib","minimum":"3.11.0"}]` to that Python tool in each applicable platform configuration. Remove any `expected_version` string from that declaration.
+
+If a plan includes `read_manifest` and Python is below 3.11.0, the check rejects that plan before running its operations. A plan using the same interpreter without `read_manifest` does not inherit this minimum. The check report in `.chrono-harness/state/` retains the observed executable, digest and version output. A failed probe or command still fails the check.
 
 ## GitHub collaboration
 

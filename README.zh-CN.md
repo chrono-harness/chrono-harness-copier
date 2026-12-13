@@ -89,7 +89,9 @@ uvx --from copier==9.19.1 copier update --vcs-ref :current: --answers-file .chro
 
 默认生成的 v4 配置保留每个工具的版本查询。安装配方继续指定发行版本和 SHA-256。只有操作依赖版本特有功能时，才在工具声明中填写版本要求。
 
-例如，已登记的 Python 操作 `read_manifest` 需要导入 `tomllib`，可在适用平台配置的 Python 工具上添加 `"version_requirements": [{"consumer":"read_manifest","feature":"tomllib","minimum":"3.11.0"}]`，同时去掉该工具的 `expected_version` 字符串。使用同一解释器的其他操作不受这个下限约束。在 `.chrono-harness/state/` 的检查报告里可以核对实际执行文件、摘要及版本输出。查询或命令执行失败时仍会报错。
+例如，已登记的 Python 操作 `read_manifest` 需要导入 `tomllib`，可在适用平台配置的 Python 工具上添加 `"version_requirements": [{"consumer":"read_manifest","feature":"tomllib","minimum":"3.11.0"}]`，同时去掉该工具的 `expected_version` 字符串。
+
+如果执行计划包含 `read_manifest`，且 Python 低于 3.11.0，检查会在执行各项操作前拒绝这份计划。使用同一解释器但未选中 `read_manifest` 的计划不受这个下限约束。在 `.chrono-harness/state/` 的检查报告里可以核对实际执行文件、摘要及版本输出。查询或命令执行失败时仍会报错。
 
 ## 迁移已有宿主的 Copier 来源
 
