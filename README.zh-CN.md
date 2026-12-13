@@ -85,6 +85,12 @@ uvx --from copier==9.19.1 copier update --vcs-ref :current: --answers-file .chro
 
 旧宿主按 ID 裁剪过规则时，Copier 的三方合并可能在 `CLAUDE.md` 中标出冲突。若冲突都在 `chrono-instructions:begin` 和 `chrono-instructions:end` 之间，运行 `mise run harness-setup` 会按宿主的 `rules.json` 重建该块。核对块外的本仓说明后，用 `git add -- CLAUDE.md` 记录解决结果。块外的冲突按宿主实际修改合并。
 
+## 工具需要最低版本时
+
+默认生成的 v4 配置保留每个工具的版本查询。安装配方继续指定发行版本和 SHA-256。只有操作依赖版本特有功能时，才在工具声明中填写版本要求。
+
+例如，已登记的 Python 操作 `read_manifest` 需要导入 `tomllib`，可在适用平台配置的 Python 工具上添加 `"version_requirements": [{"consumer":"read_manifest","feature":"tomllib","minimum":"3.11.0"}]`，同时去掉该工具的 `expected_version` 字符串。使用同一解释器的其他操作不受这个下限约束。在 `.chrono-harness/state/` 的检查报告里可以核对实际执行文件、摘要及版本输出。查询或命令执行失败时仍会报错。
+
 ## 迁移已有宿主的 Copier 来源
 
 原 `chrono-harness-template` 的 Copier 宿主保留自己的选择和追加说明。迁移前提交已修改的文件，从 `.chrono-harness/template-answers.yml` 读取当前 `_commit` 标签，在新旧源上核对同一标签的 Git 文件树。以下命令在宿主内执行，将第一行的标签改成本仓当前记录的值。

@@ -31,6 +31,12 @@ By default, setup uses the versions, platform URLs and SHA-256 digests in the pi
 
 Select all tools for the registered `chrono-harness check` workflow, or use `generate_check` and `check_command` to call the project's own check. With `instructions` enabled, setup refreshes the root guide from the published rules for the project language. Select rules by ID using `all` with optional `exclude`, `only` with `include`, or `off` in `.chrono-harness/rules.json`. Keep project-specific instructions outside the generated block.
 
+### When a tool needs a minimum version
+
+The generated v4 configuration records each tool's version query. Keep the installation pin and SHA-256 in the recipe. Leave version constraints out of the tool declaration unless a specific operation needs a feature.
+
+For example, if a registered Python operation named `read_manifest` imports `tomllib`, add `"version_requirements": [{"consumer":"read_manifest","feature":"tomllib","minimum":"3.11.0"}]` to that Python tool in each applicable platform configuration. Other operations using the same interpreter do not inherit this minimum. Remove any `expected_version` string from that declaration. The check report in `.chrono-harness/state/` retains the observed executable, digest and version output. A failed probe or command still fails the check.
+
 ## GitHub collaboration
 
 The template can generate four issue forms and a PR template. Set `github_templates=false` to keep your existing forms. With `manage_roadmap` enabled, issues and milestones follow the project's release plan. Set `publisher_workflow` to the release workflow name so its completion updates the roadmap.
