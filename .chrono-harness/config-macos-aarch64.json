@@ -221,7 +221,7 @@
         "id": "chrono-judge-routes",
         "location": ".chrono-harness/bin/chrono-judge-routes",
         "presence": "present",
-        "sha256": "4883c17ebb9a48a9ee99194881b80d1560a1bed379127ca543321531dcf37d1c"
+        "sha256": "431fc569284e84841e8d37d3d1acef07bbb576cdae3779e47e9bbc0123005b20"
       },
       {
         "id": "chrono-judge-cost",
@@ -1292,7 +1292,7 @@
       "version_argv": [
         "--version"
       ],
-      "expected_version": "chrono-judge-routes 0.1.19"
+      "expected_version": "chrono-judge-routes 0.1.20"
     },
     {
       "id": "chrono-judge-cost",
