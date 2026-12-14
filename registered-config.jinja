@@ -115,7 +115,7 @@
   "input_closure": {
     "status": "declared-complete",
     "unresolved": [],
-    "bindings": {{ (check.bindings + ([check.linux_shell] if platform == 'linux-x86_64' else [])) | to_json(indent=2) }}
+    "bindings": {{ check.bindings | to_json(indent=2) }}
   },
   "tools": [
     {% for tool in check.system_tools[platform] -%}
