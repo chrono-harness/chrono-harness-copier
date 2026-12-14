@@ -299,6 +299,7 @@ fn check_sample_inputs() {
     check_file!("tests/checks/src/compatible.rs");
     check_file!("scaffold/.github/{%if(manage_roadmap)%}roadmap.cjs{%endif%}");
     check_file!("scaffold/.github/workflows/{%include'render-auto-merge-filename.jinja'%}.jinja");
+    check_file!("scaffold/.chrono-harness/{% if release_plan %}release.json{% endif %}.jinja");
     check_file!("scaffold/.github/{%if(release_plan)%}release{%endif%}/plan.py");
     check_file!("scaffold/.github/{%if(release_plan)%}release{%endif%}/publish.py");
     check_file!("release-diagnostics/build.rs");

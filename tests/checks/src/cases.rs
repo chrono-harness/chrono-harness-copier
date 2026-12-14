@@ -474,7 +474,10 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     ] {
         binary[key] = Value::from(value);
     }
-    let binary_plan = serde_json::to_string(&binary)?;
+    // Existing binary hosts may still have the old downstream setting in their saved answers.
+    let mut saved_binary = binary.clone();
+    saved_binary["consumer"] = serde_json::json!({"repository": "sample/previous-consumer"});
+    let binary_plan = serde_json::to_string(&saved_binary)?;
     for kind in ["copier", "binary"] {
         let plan = if kind == "binary" {
             &binary_plan
@@ -500,6 +503,10 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         run(Command::new("cmp")
             .arg(".github/release/publish.py")
             .arg(stage.join(kind).join(".github/release/publish.py")))?;
+        let policy: Value = serde_json::from_slice(
+            &fs::read(stage.join(kind).join(".chrono-harness/release.json"))?,
+        )?;
+        require(policy.get("consumer").is_none() && policy["kind"] == kind)?;
         let workflow: Value = serde_yaml_ng::from_slice(
             &fs::read(stage.join(kind).join(".github/workflows/release.yml"))?,
         ).map_err(|e| Failure::Native(e.into()))?;
