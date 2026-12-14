@@ -468,7 +468,7 @@ fn producer_preview(rolling: bool, case: Preview) -> Result<Value, String> {
             let mut run = push_event()["workflow_run"].clone();
             run["id"] = json!(123);
             run["run_attempt"] = json!(1);
-            calls.push(read_pages(REPOSITORY, &format!("actions/workflows/check.yml/runs?event=push&branch=dev&head_sha={SHA}&status=success&per_page=100"), json!([{"workflow_runs":[run]}])));
+            calls.push(read_pages(REPOSITORY, &format!("actions/workflows/check.yml/runs?event=push&branch=dev&head_sha={SHA}&per_page=100"), json!([{"workflow_runs":[run]}])));
             if rolling {
                 calls.push(raw_get(
                     REPOSITORY,
