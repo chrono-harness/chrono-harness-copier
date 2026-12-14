@@ -407,6 +407,10 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     {
         return say("Dependabot classification must precede the separate head-bound write job");
     }
+    let request = write["steps"][0]["run"].as_str().unwrap_or_default();
+    if !request.contains("pullRequest { id headRefOid }") || request.contains("autoMergeRequest") {
+        return say("Dependabot must request only the PR id and head without reading autoMergeRequest");
+    }
     run(copier(root)
         .args([
             "copy",
