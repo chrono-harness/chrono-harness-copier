@@ -153,9 +153,9 @@
   },
   "bind_registered": true,
   "resolver": {
-    "linux_sha256": "66c70241fd8b1ec92fca782dd54c09743fbb6c7bcae685c08767ba724e15434f",
-    "macos_sha256": "9f083d92d3dbd76056047739951344c196fe2b48b7a66024bdb38f21b52bfabd",
-    "version": "0.1.28"
+    "linux_sha256": "81e6a8003783033f3a83ef46e65e3d8f98a856e18faebff5e7b20a37792fc530",
+    "macos_sha256": "0a288566efa6765bb292cb7270fb80753136cd26919b4c449ce1206d7c050862",
+    "version": "0.2.0"
   },
   "mise_settings_line": 43
 }
