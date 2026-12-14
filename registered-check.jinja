@@ -67,11 +67,11 @@
     },
     {
       "id": "sh",
-      "program": "/usr/bin/dash",
+      "program": "/bin/sh",
       "resolution": "PATH-once",
       "version_argv": [
         "-c",
-        "test \"$(readlink -f /bin/sh)\" = /usr/bin/dash && exec dpkg-query -W dash"
+        "printf '%s\\n' \"${BASH_VERSION:-${KSH_VERSION:-POSIX sh}}\""
       ]
     },
     {
@@ -121,184 +121,18 @@
 {%- set file_inputs = {
   "linux-x86_64": [
     {
-      "id": "verus",
-      "relative_to_tool": "verus",
-      "location": "verus",
-      "presence": "present",
-      "sha256": "e3ae645e2621ca57ad29425dbd440fde8ea6e9616b051daf8d08951849530cb8"
-    },
-    {
-      "id": "verus-backend",
-      "relative_to_tool": "verus",
-      "location": "rust_verify",
-      "presence": "present",
-      "sha256": "b98bc7e0cc83d8e4586dd16698966779d66b8a8db39a72d9976b888477d25900"
-    },
-    {
-      "id": "verus-solver",
-      "relative_to_tool": "verus",
-      "location": "z3",
-      "presence": "present",
-      "sha256": "e583c4186a45e72411fa2cb2048401eed03f0f8e5f24694676a8f6271a50b765"
-    },
-    {
-      "id": "verus-vstd-proof",
-      "relative_to_tool": "verus",
-      "location": "vstd.vir",
-      "presence": "present",
-      "sha256": "d2ae943275c9675de33ba59f2248748de0309ad13c6cb5c53fda51553c5881b9"
-    },
-    {
-      "id": "verus-vstd-rlib",
-      "relative_to_tool": "verus",
-      "location": "libvstd.rlib",
-      "presence": "present",
-      "sha256": "bc369e1933b5c237940425889f55cd905e95a3bcdded8c0e636e2f3dc028c6fd"
-    },
-    {
-      "id": "verus-builtin-rlib",
-      "relative_to_tool": "verus",
-      "location": "libverus_builtin.rlib",
-      "presence": "present",
-      "sha256": "9aad910b04c23de56037d23e1f19aeff5d2fbafbe3849335f3a48a4bc6b4f1e3"
-    },
-    {
-      "id": "verus-builtin-macros",
-      "relative_to_tool": "verus",
-      "location": "libverus_builtin_macros.so",
-      "presence": "present",
-      "sha256": "9febc6886a6560fb711138f2db8a2a5e4cf428af8f763e4bec0727846b387e8b"
-    },
-    {
-      "id": "verus-state-machine-macros",
-      "relative_to_tool": "verus",
-      "location": "libverus_state_machines_macros.so",
-      "presence": "present",
-      "sha256": "a1855968b0361f37ade0bf47c4eb2802616c30d4222dd20e917063a9be926232"
-    },
-    {
-      "id": "rustc-driver",
-      "presence": "present",
-      "location": "lib/librustc_driver-4f6ebaf8368ebbbd.so",
-      "relative_to_sysroot": {
-        "tool": "verus",
-        "toolchain": "1.100.1-x86_64-unknown-linux-gnu",
-        "target": "x86_64-unknown-linux-gnu"
-      },
-      "sha256": "c6941304064840a050225a7df1a20e3b062cfeea40d6ce87ab28781bc321c56f",
-      "length": 164147136
-    },
-    {
       "id": "proof-verus-launcher",
       "location": ".chrono-harness/bin/verus",
       "presence": "present",
       "sha256": "e3ae645e2621ca57ad29425dbd440fde8ea6e9616b051daf8d08951849530cb8"
-    },
-    {
-      "id": "proof-shell",
-      "location": "/usr/bin/dash",
-      "presence": "present",
-      "sha256": "86d31f6fb799e91fa21bad341484564510ca287703a16e9e46c53338776f4f42"
-    },
-    {
-      "id": "readlink",
-      "location": "/usr/bin/readlink",
-      "presence": "present",
-      "sha256": "4c6117ae99adf14e90ee49c860ca6f827db657423d0d0b3e4f6eb29d39daebe0"
-    },
-    {
-      "id": "dpkg-query",
-      "location": "/usr/bin/dpkg-query",
-      "presence": "present",
-      "sha256": "cc2a19017c37132e4ad46c1fbddea6472262d0a62a0b8585c383706c20005ea1"
     }
   ],
   "macos-aarch64": [
     {
-      "id": "verus",
-      "relative_to_tool": "verus",
-      "location": "verus",
-      "presence": "present",
-      "sha256": "f354b71ad913747eb83da0667957e92d406c9e8ad89e3de934403bf5702c49b3"
-    },
-    {
-      "id": "verus-backend",
-      "relative_to_tool": "verus",
-      "location": "rust_verify",
-      "presence": "present",
-      "sha256": "30ba7703262ee6298653f82d42c82dd26278ae5a9e03447d70b964d0bfc367c0"
-    },
-    {
-      "id": "verus-solver",
-      "relative_to_tool": "verus",
-      "location": "z3",
-      "presence": "present",
-      "sha256": "edae32f9e37ea4b5bb35310d72f0e352d0dc07626cac4e9e30bc1ea9a5bc8efb"
-    },
-    {
-      "id": "verus-vstd-proof",
-      "relative_to_tool": "verus",
-      "location": "vstd.vir",
-      "presence": "present",
-      "sha256": "d3eb86c3ca5b46927c888108d0c82bbe0139d88661b89b7cbdce83e70ad8c684"
-    },
-    {
-      "id": "verus-vstd-rlib",
-      "relative_to_tool": "verus",
-      "location": "libvstd.rlib",
-      "presence": "present",
-      "sha256": "f7ded0778826c9be7732be8f68fd5decda21ee419054ae3cc0d94098bc8d606c"
-    },
-    {
-      "id": "verus-builtin-rlib",
-      "relative_to_tool": "verus",
-      "location": "libverus_builtin.rlib",
-      "presence": "present",
-      "sha256": "86a637ed66acd5a23f19f3cb79b0bba78574a6d41c2dc2b5c32f28af35d2c945"
-    },
-    {
-      "id": "verus-builtin-macros",
-      "relative_to_tool": "verus",
-      "location": "libverus_builtin_macros.dylib",
-      "presence": "present",
-      "sha256": "7ebc708ddae527cc2ce62a1bac3d3b448a5f50aaf397fb00e7775dd5833114c9"
-    },
-    {
-      "id": "verus-state-machine-macros",
-      "relative_to_tool": "verus",
-      "location": "libverus_state_machines_macros.dylib",
-      "presence": "present",
-      "sha256": "b956290d338023d6e74e7575af5d065202a076ade6063ae850c95c24486f0487"
-    },
-    {
-      "id": "rustc-driver",
-      "presence": "present",
-      "location": "lib/librustc_driver-97877d6cb8c2c408.dylib",
-      "relative_to_sysroot": {
-        "tool": "verus",
-        "toolchain": "1.100.1-aarch64-apple-darwin",
-        "target": "aarch64-apple-darwin"
-      },
-      "length": 89385384,
-      "sha256": "0921190812a701e4c9fe074c39771790869f6ba7560f955aac169282d3169d18"
-    },
-    {
       "id": "proof-verus-launcher",
       "location": ".chrono-harness/bin/verus",
       "presence": "present",
       "sha256": "f354b71ad913747eb83da0667957e92d406c9e8ad89e3de934403bf5702c49b3"
-    },
-    {
-      "id": "proof-shell",
-      "location": "/bin/sh",
-      "presence": "present",
-      "sha256": "84ca7f9b83021621e16059a1c7850df72a462d879e8239d566236ca6ddd00953"
-    },
-    {
-      "id": "readlink",
-      "location": "/usr/bin/readlink",
-      "presence": "present",
-      "sha256": "2dc55748b64cf63d2452300bcf2cd3fc337425e76c76f8c484212026840d5a3c"
     }
   ]
 } -%}
@@ -438,8 +272,6 @@
     "kind": "installed-tools",
     "inputs": [
       "tool:sh",
-      "input:proof-shell",
-      "input:readlink",
       "tool:chrono-instructions",
       "input:chrono-instructions",
       "tool:chrono-pr",
@@ -461,31 +293,13 @@
       "environment:RUSTUP_HOME",
       "environment:RUSTUP_TOOLCHAIN",
       "environment:CARGO_HOME",
-      "input:verus",
-      "input:verus-backend",
-      "input:verus-solver",
-      "input:verus-vstd-proof",
-      "input:verus-vstd-rlib",
-      "input:verus-builtin-rlib",
-      "input:verus-builtin-macros",
-      "input:verus-state-machine-macros",
-      "input:rustc-driver",
       "input:proof-verus-launcher"
     ]
   }
 ] -%}
-{%- set linux_shell = {
-  "id": "verify-linux-shell",
-  "consumer": "script:host-installation",
-  "kind": "shell-version",
-  "inputs": [
-    "input:dpkg-query",
-    "input:readlink"
-  ]
-} -%}
 {%- macro project_edges(platform) -%}
 {%- set graph = namespace(edges=[]) -%}
-{%- for binding in bindings + ([linux_shell] if platform == 'linux-x86_64' else []) -%}
+{%- for binding in bindings -%}
   {%- for source in binding.inputs -%}
     {%- set edge = {'from': source, 'to': binding.consumer, 'kind': 'runtime-input'} -%}
     {%- if edge not in graph.edges -%}
