@@ -26,9 +26,9 @@ install_resolver_artifact:
   type: yaml
   when: false
   default:
-    version: "0.1.20"
-    linux_sha256: "e73950f1216bc5f98458d51a75dfe3f63013b3fa7d304c3bfde29406e178c069"
-    macos_sha256: "e9e59c9fcc6fad9a1d3ce7801aa796e23a43d44d50ff09ac7a084863cc5b1f90"
+    version: "0.1.28"
+    linux_sha256: "66c70241fd8b1ec92fca782dd54c09743fbb6c7bcae685c08767ba724e15434f"
+    macos_sha256: "9f083d92d3dbd76056047739951344c196fe2b48b7a66024bdb38f21b52bfabd"
 tool_dependencies:
   type: yaml
   when: false
