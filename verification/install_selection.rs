@@ -116,7 +116,7 @@ fn check_deployed_recipes() {
         let asset = platform_fields(platform).asset;
         assert!(launcher.contains(&format!("'{host}') platform={asset}")));
     }
-    assert!(launcher.contains(r#"exec ".chrono-harness/ci/seeds/chrono-host-bootstrap-$platform" "$@""#));
+    assert!(launcher.contains(r#"run_release_tool host-bootstrap v0.1.23 "chrono-host-bootstrap-$platform" "$digest" "$@""#));
 
     let config = include_str!("../registered-config.jinja");
     let judges = include_str!("../registered-judges.jinja");

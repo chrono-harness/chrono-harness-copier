@@ -222,15 +222,10 @@ fn check_repository_validator() {
     {%- if not policy.repository['pr' in features, not not repository, not not (repository | regex_search(policy.repository_pattern))] -%}
     {{ messages.repo_name }}
     {%- endif -%}"#);
-    // rustc dep-info binds the original deployed bytes to this configuration proof.
-    let sizes = [
-        include_bytes!("../tests/checks/bin/macos-aarch64").len(),
-        include_bytes!("../tests/checks/bin/linux-x86_64").len(),
-        include_bytes!("../tests/checks/bin/linux-aarch64").len(),
-    ];
-    assert!(sizes.iter().all(|s| *s > 0));
     let loader = include_str!("../tests/check.sh");
-    assert!(loader.contains("tests/checks/bin/$platform"));
+    assert!(loader.contains("sh tests/checks.sh checks"));
+    assert!(loader.contains("sh tests/test-fetch.sh"));
+    assert!(include_str!("../tests/checks.sh").contains("cargo build --locked"));
     let samples = include_str!("../tests/check_render.py");
     let update = include_str!("../tests/check_update.py");
     assert!(update.contains("from check_render import run"));
@@ -309,11 +304,12 @@ fn check_sample_inputs() {
     check_file!("release-diagnostics/build.rs");
     check_file!("release-diagnostics/src/frames.rs");
     check_file!("release-diagnostics/src/lib.rs");
-    check_file!("scaffold/.github/{%if(release_plan)%}release{%endif%}/python/darwin-arm64/release_diagnostics.abi3.so");
-    check_file!("scaffold/.github/{%if(release_plan)%}release{%endif%}/python/linux-aarch64/release_diagnostics.abi3.so");
-    check_file!("scaffold/.github/{%if(release_plan)%}release{%endif%}/python/linux-x86_64/release_diagnostics.abi3.so");
+    check_file!("scaffold/.github/{%if(release_plan)%}release{%endif%}/diagnostics.sh");
+    check_file!(".chrono-harness/installer/fetch.sh");
+    check_file!("scaffold/.chrono-harness/{% import 'tool-catalog.jinja' as tools with context %}{% if release_plan or tools.selected_tools | select('in', tools.catalog) | list %}installer{% endif %}/fetch.sh.jinja");
+    check_file!("tests/test-fetch.sh");
     check_file!("tests/roadmap/src/main.rs");
-    check_file!("tests/roadmap/contract.wasm");
+    check_file!("tests/roadmap/Cargo.lock");
     check_file!("tests/roadmap.test.cjs");
     check_file!("tests/test_release.py");
     check_file!("tests/checks/src/release_tests.rs");

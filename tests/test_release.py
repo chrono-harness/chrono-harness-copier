@@ -1,13 +1,10 @@
-"""Expose the bundled Rust release checks through the existing unittest command."""
-import os
+"""Expose the Rust release checks through the existing unittest command."""
 from pathlib import Path
 import subprocess
 import unittest
 
-kernel, _, _, _, machine = os.uname()
-platform = {"Darwin": "macos", "Linux": "linux"}[kernel]
-architecture = {"arm64": "aarch64"}.get(machine, machine)
-binary = Path(__file__).resolve().parent / "checks" / "bin" / f"{platform}-{architecture}"
+launcher = Path(__file__).resolve().parent / "checks.sh"
+binary = subprocess.check_output(["sh", launcher, "checks"], text=True).strip()
 
 
 def install_cases():

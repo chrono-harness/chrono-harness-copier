@@ -500,6 +500,11 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         run(Command::new("cmp")
             .arg(".github/release/publish.py")
             .arg(stage.join(kind).join(".github/release/publish.py")))?;
+        let release = stage.join(kind).join(".github/release");
+        require(!release.join("python").exists())?;
+        require(fs::read(release.join("diagnostics.sh"))? == fs::read(".github/release/diagnostics.sh")?)?;
+        let fetch = Path::new(".chrono-harness/installer/fetch.sh");
+        require(fs::read(stage.join(kind).join(fetch))? == fs::read(fetch)?)?;
     }
     // The setup-owned retention policy is part of the combined host's first commit.
     run(copier(root)

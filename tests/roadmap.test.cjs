@@ -4,15 +4,7 @@ const childProcess = require('node:child_process')
 const cases = require('./fixtures/roadmap-calls.json')
 const roadmap = require('../.github/roadmap.cjs')
 const spawn = childProcess.spawn
-const peerArgs = ['--no-warnings', __filename, '--run-rust']
-if (process.argv[2] === '--run-rust') {
-  const { WASI } = require('node:wasi')
-  const wasi = new WASI({ version: 'preview1', args: ['roadmap-test', ...process.argv.slice(3)], returnOnExit: true })
-  const wasm = new WebAssembly.Module(require('node:fs').readFileSync(join(__dirname, 'roadmap', 'contract.wasm')))
-  const instance = new WebAssembly.Instance(wasm, { wasi_snapshot_preview1: wasi.wasiImport })
-  process.exitCode = wasi.start(instance)
-  return
-}
+const peer = childProcess.execFileSync('sh', [join(__dirname, 'checks.sh'), 'roadmap'], { encoding: 'utf8' }).trim()
 
 for (const [id, scenario] of cases.entries()) {
   test(scenario.name, async t => {
@@ -21,9 +13,9 @@ for (const [id, scenario] of cases.entries()) {
       let childPid
       let reportedCommand
       let finished
-      const peer = t.mock.method(childProcess, 'spawn', (program, argv, options) => {
+      const mockPeer = t.mock.method(childProcess, 'spawn', (program, argv, options) => {
         reportedCommand = [program, ...argv]
-        const child = spawn(process.execPath, [...peerArgs, 'roadmap-test-peer', ...args], options)
+        const child = spawn(peer, ['roadmap-test-peer', ...args], options)
         childPid = child.pid
         finished = new Promise(resolve => child.once('close', resolve))
         return child
@@ -59,10 +51,10 @@ for (const [id, scenario] of cases.entries()) {
         const {message, status, signal, output, stdout, stderr, pid} = error
         errorFields = {message, status, signal, output, stdout, stderr, child_pid_matches: pid === childPid}
       } finally {
-        peer.mock.restore()
+        mockPeer.mock.restore()
       }
       const positions = created.map(value => listed.indexOf(value))
-      childProcess.execFileSync(process.execPath, [...peerArgs, 'roadmap-test-observe', ...args], {
+      childProcess.execFileSync(peer, ['roadmap-test-observe', ...args], {
         input: JSON.stringify({calls, result, command: reportedCommand, positions, length: listed?.length, error: errorFields, peer_exit: await finished}),
       })
     }

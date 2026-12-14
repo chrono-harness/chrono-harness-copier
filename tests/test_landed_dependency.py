@@ -11,10 +11,7 @@ root = Path(__file__).resolve().parents[1]
 
 class CompatibleUpdate(unittest.TestCase):
     def _run(self):
-        kernel, _, _, _, machine = os.uname()
-        platform = {"Darwin": "macos", "Linux": "linux"}[kernel]
-        arch = {"arm64": "aarch64"}.get(machine, machine)
-        binary = root / "tests" / "checks" / "bin" / f"{platform}-{arch}"
+        binary = subprocess.check_output(["sh", root / "tests/checks.sh", "checks"], text=True).strip()
         subprocess.run([binary, "compatible-case", self._testMethodName], check=True)
 
     def test_only_an_admitted_head_produces_a_job_output(self):
