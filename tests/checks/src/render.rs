@@ -314,11 +314,13 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
             "gh api graphql",
             "enablePullRequestAutoMerge(input:",
             "pullRequestId: $pr, expectedHeadOid: $head, mergeMethod: MERGE",
+            "pullRequest { id headRefOid }",
             r#"-f pr="$PR_ID" -f head="$HEAD_SHA""#,
         ],
     )?;
     ensure!(
         !merge.contains("gh pr merge")
+            && !merge.contains("autoMergeRequest")
             && !merge.contains("branches:")
             && !merge.contains("uses:")
             && merge.matches("run:").count() == 1
