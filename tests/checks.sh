@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
+target="$root/.chrono-harness/state/copier-tests"
+case $1 in
+    checks) name=chrono-copier-checks ;;
+    roadmap) name=chrono-copier-roadmap-test ;;
+    *) exit 2 ;;
+esac
+cargo build --locked --quiet --manifest-path "$root/tests/$1/Cargo.toml" --target-dir "$target"
+printf '%s\n' "$target/debug/$name"

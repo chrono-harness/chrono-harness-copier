@@ -1,10 +1,16 @@
 """Run the installed release plan command with this interpreter's diagnostics."""
 import platform
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).parent / "python" / (sys.platform + "-" + platform.machine())))
-    import release_diagnostics
+    entry = Path(__file__).absolute()
+    with tempfile.TemporaryDirectory() as temp:
+        subprocess.run(["sh", entry.with_name("diagnostics.sh"), entry.parents[2],
+                        sys.platform + "-" + platform.machine(), temp], check=True)
+        sys.path.insert(0, temp)
+        import release_diagnostics
     raise SystemExit(release_diagnostics.run("plan-template-release", __file__))
