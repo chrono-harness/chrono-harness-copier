@@ -58,6 +58,16 @@
 uvx --from copier==9.19.1 copier update --vcs-ref :current: --answers-file .chrono-harness/template-answers.yml --skip-answered --ask language
 ```
 
+{% if 'verus' in render.selected_tools %}
+## Verus 能启动，Z3 却无法运行
+
+模板支持固定 Verus 发行包随附的 Z3 求解器。即使系统无法加载 Z3，`verus --version` 也可能成功。Linux x86_64 上，Verus `0.2026.12.06.d8ac11a` 随附的 Z3 需要 glibc 提供 `GLIBC_2.38`，libstdc++ 提供 `GLIBCXX_3.4.32`。本机和 CI 运行环境都要满足这些要求。
+
+{% if render.registered_check %}打开 `mise run harness-check` 输出的报告，找到失败的 Verus 操作（例如 `verify.host-adapters`），在 `.chrono-harness/state/` 下查看该次操作的原始 `stderr`。生成的检查不会透传终端的 `VERUS_Z3_PATH`。{% else %}查看本项目失败的 Verus 操作的原始 `stderr`。{% endif %}如果加载器报告 Z3 缺少运行库，请换用提供这些库的兼容系统镜像。模板不支持自定义求解器路径。保留环境隔离和固定的发行包。
+
+用相同源码重跑同一检查，确认该项证明实际执行、通过且验证了预期项目。跳过操作或验证数为零都不能证明已经恢复。
+
+{% endif %}
 {% if rust_contracts %}
 <a id="rust-contracts"></a>
 

@@ -57,6 +57,16 @@ To change language in a clean checkout, run the command below and select English
 uvx --from copier==9.19.1 copier update --vcs-ref :current: --answers-file .chrono-harness/template-answers.yml --skip-answered --ask language
 ```
 
+{% if 'verus' in render.selected_tools %}
+## When Verus starts but Z3 does not
+
+The template supports the Z3 solver bundled with the pinned Verus package. `verus --version` can succeed even when the system cannot load Z3. On Linux x86_64, the Z3 shipped with Verus `0.2026.12.06.d8ac11a` needs glibc and libstdc++ providing `GLIBC_2.38` and `GLIBCXX_3.4.32`, respectively. Check the runtime on both your machine and the CI runner.
+
+{% if render.registered_check %}Open the report printed by `mise run harness-check`. Find the failed Verus operation (for example, `verify.host-adapters`) and read its original `stderr` under `.chrono-harness/state/`. The generated check does not forward `VERUS_Z3_PATH` from your shell. {% else %}Read the original `stderr` from your project's failed Verus operation. {% endif %}If the loader reports missing libraries for Z3, use a compatible OS image with those libraries. The template has no custom solver path option. Keep environment isolation and the pinned package intact.
+
+Rerun the same check on the same source and confirm that the proof actually ran, succeeded and verified the expected items. A skipped operation or zero verified items cannot confirm recovery.
+
+{% endif %}
 {% if rust_contracts %}
 <a id="rust-contracts"></a>
 
