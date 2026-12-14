@@ -1,6 +1,6 @@
 {%- import 'render-tools.jinja' as render with context -%}
 {%- set selected_tools = render.selected_tools | unique | list -%}
-{%- set runner_release = ('0.1.49', '2e57893fbcd646d57017d3ee68e5214584573944681ba6ebab7bc762bc32c7ac', '214469fdd23acf567255e6dc8e338be1fb6db351130b036d87d85f23e318a0d4') -%}
+{%- set runner_release = ('0.1.50', 'fd69ad1010bca03bc7cadb2ac0667ab253086abc2e6e9fce4cd1cf4363cc9080', '0d099fe80233fc4c023ba209cd837fb92d2021fb7d1e092a4bc21f5e2532d949') -%}
 {%- set retention_setup_command = 'mise -C .chrono-harness/retention-setup exec http:chrono-retention-setup -- chrono-retention-setup retention --host-root ../.. --install-default .chrono-harness/default-retention.json' -%}
 {%- set catalog = {
     'chrono-cache': ('chrono-harness/chrono-harness-cache', '0.1.14', '293fc5862503a07ff4740dcf8a2318c190337227a19bc9ab8190b8f1b2ce9d18', '3a48d82af046fe805dd90b5f1d830188b0975c01647fbc3aa41fada047be2d4a'),
