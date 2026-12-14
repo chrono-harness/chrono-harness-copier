@@ -47,8 +47,8 @@ dependencies = [
 
 [[package]]
 name = "chrono-host-release"
-version = "0.1.28"
-source = "git+https://github.com/chrono-harness/chrono-harness-host-release?rev=378befb7584745446083f2601e320620472f0119#378befb7584745446083f2601e320620472f0119"
+version = "0.2.0"
+source = "git+https://github.com/chrono-harness/chrono-harness-host-release?rev=3aeb287a9e0f9808f34bf6178a6b5355959885f5#3aeb287a9e0f9808f34bf6178a6b5355959885f5"
 dependencies = [
  "base64",
  "httpdate",

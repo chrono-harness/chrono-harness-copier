@@ -1,1 +1,1 @@
-{{ release_plan | tojson(indent=2) }}
+{{ dict(release_plan.items() | rejectattr(0, 'equalto', 'consumer')) | tojson(indent=2) }}

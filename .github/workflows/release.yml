@@ -3,12 +3,12 @@ on:
   workflow_run:
     workflows: ["Copier", "Dependabot landing"]
     types: [completed]
-    branches: [dev, main]
+    branches: [dev]
   workflow_dispatch:
     inputs:
-      adoption:
-        description: Fixed downstream adoption JSON (repository, workflow, run, attempt, commit, preview)
-        required: false
+      preview:
+        description: Public preview tag from this repository
+        required: true
         type: string
 permissions:
   contents: read
@@ -29,14 +29,13 @@ jobs:
       sha: ${{ steps.plan.outputs.sha }}
       tag: ${{ steps.plan.outputs.tag }}
       preview: ${{ steps.plan.outputs.preview }}
-      proof: ${{ steps.plan.outputs.proof }}
       landing: ${{ steps.plan.outputs.landing }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - name: Install the release verifier
-        uses: chrono-harness/chrono-harness-host-release@dd39685f3f952db28c4d06d9a51bb68e2bae0403
+        uses: chrono-harness/chrono-harness-host-release@dd7c8a035b5f71921b666e43b3b6051263e21680
         with:
           add-to-path: 'true'
 
@@ -60,7 +59,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the release verifier
-        uses: chrono-harness/chrono-harness-host-release@dd39685f3f952db28c4d06d9a51bb68e2bae0403
+        uses: chrono-harness/chrono-harness-host-release@dd7c8a035b5f71921b666e43b3b6051263e21680
         with:
           add-to-path: 'true'
 
@@ -71,7 +70,6 @@ jobs:
           SOURCE_SHA: ${{ needs.source.outputs.sha }}
           TAG: ${{ needs.source.outputs.tag }}
           PREVIEW: ${{ needs.source.outputs.preview }}
-          PROOF: ${{ needs.source.outputs.proof }}
           LANDING: ${{ needs.source.outputs.landing }}
           DIST: ${{ runner.temp }}/dist
         run: python3 .github/release/publish.py

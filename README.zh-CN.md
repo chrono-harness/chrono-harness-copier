@@ -128,11 +128,11 @@ uvx --from copier==9.19.1 copier update --defaults --vcs-ref "$tag" --answers-fi
 
 ### 自动发布
 
-`release_plan` 可以留空。选装后，Copier 将本仓的独立发布工作流和脚本写入宿主。宿主在 `.chrono-harness/release.json` 登记目标 `version`、开发分支检查的工作流 `check.file` 与名称 `check.name`，并在 `consumer` 中指定真实下游的仓库、分支、安装清单、落地工作流和实际验收步骤。宿主可从本仓的 release.json 开始配置。
+`release_plan` 可以留空。选装后，Copier 将本仓的独立发布工作流和脚本写入宿主。宿主在 `.chrono-harness/release.json` 登记目标 `version`、开发分支检查的工作流 `check.file` 与名称 `check.name`。宿主可从本仓的 release.json 开始配置。
 
-`kind: copier` 发布固定 Git 提交。下游用自己的 Copier answers 登记来源与预览标签，工作流使用该标签渲染并核对选装的宿主文件。`kind: binary` 发布一个 Linux x86_64、macOS arm64 双平台命令，额外填写 `binary` 和宿主的 `build` 可执行文件路径。工作流给该入口传入平台和输出目录；入口执行产品自己的构建与验收并将文件写为 `<binary>-<platform>`。下游按固定版本、下载地址和两个 SHA-256 安装。
+`kind: copier` 发布固定 Git 提交。使用方自行选择版本和更新时间。`kind: binary` 发布一个 Linux x86_64、macOS arm64 双平台命令，额外填写 `binary` 和宿主的 `build` 可执行文件路径。工作流给该入口传入平台和输出目录；入口执行产品自己的构建与验收并将文件写为 `<binary>-<platform>`。下游按固定版本、下载地址和两个 SHA-256 安装。
 
-dev 落地检查通过后，工作流以该次检查的运行号发布预览。下游采用并通过登记的实际验收后，在提供方 dev 上派发 Release 工作流；它核对双方提交、落地任务、步骤与公开预览，快进 main 并从同一 SHA 发布正式版。二进制正式版沿用已经验证的预览字节。发布新版本时在 dev 更新目标版本。
+dev 落地检查通过后，工作流以该次检查的运行号发布预览。维护者在本仓 dev 上派发 Release 工作流，在 `preview` 中填写已公开的预览标签。发布工具核对预览、对应提交和本仓检查，快进 main 并从同一提交发布正式版。二进制正式版沿用已经验证的预览字节。发布新版本时在 dev 更新目标版本。
 
 二进制宿主设置 `release_plan.dependabot_pin: true` 后，正式发布作业用本仓权限把已公开的版本、两个平台的下载地址及 SHA-256 写入本仓 `component-actions/stable` 分支的 `mise.toml`。需要恢复某次公开发行时，在具有本仓写权限的检出中运行：
 

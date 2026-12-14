@@ -61,16 +61,8 @@ release_plan:
         file: copier.yml
         name: Copier
         pr_check_landings: true
-    consumer:
-        branch: dev
-        jobs:
-        - copier
-        pin: .chrono-harness/template-answers.yml
-        repository: chrono-harness/chrono-harness-example
-        step: Render the installed template and verify the selected host files
-        workflow: template-adoption.yml
     kind: copier
-    version: 0.1.2
+    version: 0.2.0
     version_policy: next_patch
 repository: chrono-harness/chrono-harness-copier
 required_check: check

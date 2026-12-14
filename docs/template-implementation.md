@@ -49,7 +49,6 @@
 | `scaffold/.github/workflows/…release.yml…jinja` | Copier。二进制作业用 `release-tool-step.jinja` 安装固定的 Host Release，读取已验提交、宿主构建配置和归档标识 | 两平台依次绑定提交、构建、上传并写入回执。发布作业按回执核对文件，正式发行后按 dependabot_pin 提交已验证安装配方 | 每个平台调用三个 Rust 命令，构建成本未知 |
 | `scaffold/.github/…/setup-component.yml` | Copier。模板固定组件名，发行分支提供平台配方 | 下游读取固定配方并校验后使用二进制。可要求将已验证的命令加入后续步骤的 PATH | 每个已登记工具一次平台资产下载 |
 | `tests/test_release.py`、`tests/checks/src/release_tests.rs`、`tests/checks/src/release_tests/` | unittest 按 `tests/fixtures/release-cases.txt` 保留原类名与方法。Rust 使用固定的 host-release 库和模拟 GitHub 请求执行发布断言 | 原单测命令及 `./tests/check.sh` 执行 45 个具名用例，覆盖工作流筛选、落地提交、采用、草稿和已发布资产 | `tests/checks.sh` 按锁文件在 `.chrono-harness/state/copier-tests` 构建检查器 |
-| `tests/fixtures/adoption-run.json` | Copier。摘录 [#204 的示例采用运行，第 1 次尝试](https://github.com/chrono-harness/chrono-harness-example/actions/runs/46937333003/attempts/1) | `tests/test_release.py` 重放工作流列表漏项时的固定提交查询 | 一个小型 JSON fixture |
 | `tests/fixtures/landed-dependency.json` | Copier。固定 #108 的 GitHub CodeQL、关联 PR 与合并原记录投影 | `tests/test_release.py` 模拟发布来源。Host Release 的 Rust 模拟测试在负责仓持有来源样本 | 一个小型 JSON fixture |
 
 | `copier.yml` 和 `scaffold/.chrono-harness/` 中按 render-tools.jinja 的 registered_check 决定生成的 JSON | Copier。输入为宿主的工具选择、检查命令、平台和分支 | runner 读取 config、检查配置和工作树配置。registration、FILEMAP、projects、CI 和 workflow 登记共同向本地与 PR 提供实际检查 | 每次新项目渲染一次，运行按变更选择 |
