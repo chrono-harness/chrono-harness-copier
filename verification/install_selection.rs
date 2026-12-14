@@ -116,7 +116,12 @@ fn check_deployed_recipes() {
         let asset = platform_fields(platform).asset;
         assert!(launcher.contains(&format!("'{host}') platform={asset}")));
     }
-    assert!(launcher.contains(r#"run_release_tool host-bootstrap v0.1.23 "chrono-host-bootstrap-$platform" "$digest" "$@""#));
+    let host = include_str!("../.config/mise/conf.d/chrono-harness.toml");
+    let bootstrap_version = host
+        .split_once("[tools.\"http:chrono-host-bootstrap\"]\nversion = \"")
+        .expect("missing bootstrap recipe").1
+        .split_once('"').expect("missing bootstrap version").0;
+    assert!(launcher.contains(&format!(r#"run_release_tool host-bootstrap v{bootstrap_version} "chrono-host-bootstrap-$platform" "$digest" "$@""#)));
 
     let config = include_str!("../registered-config.jinja");
     let judges = include_str!("../registered-judges.jinja");
@@ -127,7 +132,7 @@ fn check_deployed_recipes() {
     assert!(config.contains("tools.catalog['chrono-harness'][digest]"));
     let bindings = include_str!("../registered-check.jinja");
     assert!(config.contains("check.bindings") && bindings.contains("for source in binding.inputs"));
-    assert!(config.contains("check.linux_shell") && bindings.contains("[linux_shell]"));
+    assert!(bindings.contains("\"tool:sh\"") && !bindings.contains("\"input:proof-shell\""));
 
     let catalog = include_str!("../tool-catalog.jinja");
     let pins = catalog.split_once("{%- macro pins() -%}").expect("missing pins macro").1;
@@ -142,7 +147,6 @@ fn check_deployed_recipes() {
     }
     assert_eq!(actual, expected, "Copier's pinned assets differ from the installer's platform policy");
 
-    let host = include_str!("../.config/mise/conf.d/chrono-harness.toml");
     let task = host.split_once("[tasks.refresh-template-rules]").expect("missing rule refresh task").1;
     let task = task.split("\n[").next().unwrap();
     let (_, run) = task.split_once("run = \"\"\"\n").expect("missing rule refresh commands");
