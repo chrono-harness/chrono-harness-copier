@@ -49,6 +49,8 @@ With automatic merging enabled, set `dependabot_compatible_only=true` to restric
 
 ## Template development
 
+A release-enabled project publishes a preview after its registered development check succeeds. To promote it, dispatch Release on `dev` with the public preview tag in `preview`. The publisher verifies its own preview and source commit. Each consuming project chooses when to upgrade.
+
 Develop on `dev`. Edit the questions in `copier.yml`, localized text in `locales/` and rendered files in `scaffold/`. Run `mise exec -- ./tests/check.sh` to check rendering, updates, tool selection, roadmap behavior and release logic. See the [implementation guide](docs/template-implementation.md) and [product requirements](spec/catalog.json).
 
 The [Chinese reference](README.zh-CN.md) includes detailed instructions for migrating older template sources, configuring strict hosts, retaining reports and publishing independently versioned components.

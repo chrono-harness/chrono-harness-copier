@@ -1,21 +1,11 @@
 {
   "kind": "copier",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "check": {
     "file": "copier.yml",
     "name": "Copier",
     "dependency_landings": true,
     "pr_check_landings": true
-  },
-  "consumer": {
-    "repository": "chrono-harness/chrono-harness-example",
-    "branch": "dev",
-    "workflow": "template-adoption.yml",
-    "pin": ".chrono-harness/template-answers.yml",
-    "jobs": [
-      "copier"
-    ],
-    "step": "Render the installed template and verify the selected host files"
   },
   "version_policy": "next_patch"
 }

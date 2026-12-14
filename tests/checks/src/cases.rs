@@ -500,6 +500,13 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         run(Command::new("cmp")
             .arg(".github/release/publish.py")
             .arg(stage.join(kind).join(".github/release/publish.py")))?;
+        let workflow: Value = serde_yaml_ng::from_slice(
+            &fs::read(stage.join(kind).join(".github/workflows/release.yml"))?,
+        ).map_err(|e| Failure::Native(e.into()))?;
+        let inputs = &workflow["on"]["workflow_dispatch"]["inputs"];
+        require(inputs.as_object().is_some_and(|fields| fields.len() == 1)
+            && inputs["preview"]["required"] == true
+            && inputs["preview"]["type"] == "string")?;
         let release = stage.join(kind).join(".github/release");
         require(!release.join("python").exists())?;
         require(fs::read(release.join("diagnostics.sh"))? == fs::read(".github/release/diagnostics.sh")?)?;

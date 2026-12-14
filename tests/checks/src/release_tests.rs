@@ -399,128 +399,12 @@ fn read_pages(repository: &str, tail: &str, rows: Value) -> Call {
     call
 }
 
-fn consumer_config(downstream: &str, workflow: &str) -> Value {
-    json!({"kind":"copier","version":"0.1.0","check":{"file":"check.yml"},"consumer":{
-        "repository":downstream,"branch":"dev","workflow":workflow,"pin":".chrono-harness/template-answers.yml","jobs":["copier"],"step":"render"
-    }})
+fn copier_config() -> Value {
+    json!({"kind":"copier","version":"0.1.0","check":{"file":"check.yml"}})
 }
 
-fn adopted_run() -> Value {
-    serde_json::from_str(include_str!("../../fixtures/adoption-run.json"))
-        .expect("registered GitHub adoption fixture")
-}
-
-fn dispatch_event() -> Value {
-    json!({"repository":{"full_name":REPOSITORY},"ref":"refs/heads/dev"})
-}
-
-fn consumer_lookup(run: &Value, filtered: Value) -> Vec<Call> {
-    let downstream = run["repository"]["full_name"].as_str().unwrap();
-    let commit = run["head_sha"].as_str().unwrap();
-    let workflow = "template-adoption.yml";
-    vec![
-        fixed_config(REPOSITORY, SHA, &consumer_config(downstream, workflow)),
-        raw_get(downstream, "git/ref/heads/dev", reference(commit)),
-        raw_get(
-            downstream,
-            &format!(
-                "actions/workflows/{workflow}/runs?event=push&branch=dev&head_sha={commit}&status=success&per_page=1"
-            ),
-            json!({"workflow_runs":filtered}),
-        ),
-    ]
-}
-
-fn jobs(run: &Value, data: Value) -> Call {
-    let downstream = run["repository"]["full_name"].as_str().unwrap();
-    read_pages(
-        downstream,
-        &format!(
-            "actions/runs/{}/attempts/{}/jobs?per_page=100",
-            run["id"], run["run_attempt"]
-        ),
-        data,
-    )
-}
-
-fn stopped_after_selected(mut calls: Vec<Call>, selected: &Value) -> Result<(), String> {
-    let mut stop = jobs(selected, json!([]));
-    stop.reply.exit = 73;
-    calls.push(stop);
-    let error = observe_plan(calls, dispatch_event(), "workflow_dispatch", SHA).unwrap_err();
-    if !error.contains("73") {
-        return Err(error);
-    }
-    Ok(())
-}
-
-fn filtered_success() -> Result<(), String> {
-    let first = adopted_run();
-    let mut older = first.clone();
-    older["id"] = json!(23);
-    older["run_attempt"] = json!(2);
-    let calls = consumer_lookup(&first, json!([first, older]));
-    stopped_after_selected(calls, &first)
-}
-
-fn fallback_success() -> Result<(), String> {
-    let row = adopted_run();
-    let downstream = row["repository"]["full_name"].as_str().unwrap();
-    let commit = row["head_sha"].as_str().unwrap();
-    let wrong: Vec<_> = [
-        ("path", json!(".github/workflows/pr-adoption.yml")),
-        ("event", json!("workflow_dispatch")),
-        ("head_branch", json!("main")),
-        ("head_sha", json!(PREVIOUS)),
-        ("status", json!("in_progress")),
-        ("conclusion", json!("failure")),
-        ("repository", json!({"full_name":"other/repo"})),
-        ("head_repository", json!({"full_name":"other/repo"})),
-        ("head_repository", Value::Null),
-    ]
-    .into_iter()
-    .map(|(key, value)| {
-        let mut r = row.clone();
-        r[key] = value;
-        r
-    })
-    .collect();
-    for matched in [false, true] {
-        let mut calls = consumer_lookup(&row, json!([]));
-        let last = if matched { json!([row]) } else { json!([]) };
-        calls.push(read_pages(
-            downstream,
-            &format!("actions/runs?head_sha={commit}&per_page=100"),
-            json!([{"workflow_runs":wrong},{"workflow_runs":last}]),
-        ));
-        if matched {
-            stopped_after_selected(calls, &row)?;
-        } else {
-            let error =
-                observe_plan(calls, dispatch_event(), "workflow_dispatch", SHA).unwrap_err();
-            if !error.contains("no successful template-adoption.yml push") {
-                return Err(error);
-            }
-        }
-    }
-    Ok(())
-}
-
-fn missing_adoption() -> Result<(), String> {
-    let run = adopted_run();
-    let mut calls = consumer_lookup(&run, json!([]));
-    calls.push(read_pages(
-        run["repository"]["full_name"].as_str().unwrap(),
-        &format!(
-            "actions/runs?head_sha={}&per_page=100",
-            run["head_sha"].as_str().unwrap()
-        ),
-        json!([{"workflow_runs":[]}]),
-    ));
-    expect_error(
-        observe_plan(calls, dispatch_event(), "workflow_dispatch", SHA),
-        "no successful",
-    )
+fn dispatch_event(tag: &str) -> Value {
+    json!({"repository":{"full_name":REPOSITORY},"ref":"refs/heads/dev","inputs":{"preview":tag}})
 }
 
 fn expect_error<T>(result: Result<T, String>, message: &str) -> Result<(), String> {
@@ -531,240 +415,85 @@ fn expect_error<T>(result: Result<T, String>, message: &str) -> Result<(), Strin
     }
 }
 
-fn exercise_job(name: &str, commit: &str, step: &str, result: &str) -> Value {
-    json!({"name":name,"conclusion":"success","head_sha":commit,"steps":[{"name":step,"conclusion":result}]})
-}
-
-fn both_platform_jobs() -> Result<(), String> {
-    let run = adopted_run();
-    let downstream = run["repository"]["full_name"].as_str().unwrap();
-    let commit = run["head_sha"].as_str().unwrap();
-    let mut settings = consumer_config(downstream, "template-adoption.yml");
-    settings["consumer"]["jobs"] = json!(["mac", "linux"]);
-    settings["consumer"]["step"] = json!("exercise");
-    let mac = exercise_job("mac", commit, "exercise", "success");
-    for (linux, expected) in [
-        (exercise_job("linux", commit, "exercise", "success"), "71"),
-        (
-            exercise_job("linux", commit, "exercise", "skipped"),
-            "missing exercised product",
-        ),
-        (
-            exercise_job("linux", PREVIOUS, "exercise", "success"),
-            "missing exercised product",
-        ),
-        (
-            exercise_job("windows", commit, "exercise", "success"),
-            "missing successful consumer",
-        ),
-    ] {
-        let mut calls = consumer_lookup(&run, json!([run]));
-        calls[0] = fixed_config(REPOSITORY, SHA, &settings);
-        calls.push(jobs(&run, json!([{"jobs":[mac]},{"jobs":[linux]}])));
-        if expected == "71" {
-            let mut read = raw_get(
-                downstream,
-                &format!("contents/.chrono-harness/template-answers.yml?ref={commit}"),
-                Value::Null,
-            );
-            read.reply.exit = 71;
-            calls.push(read);
-        }
-        expect_error(
-            observe_plan(calls, dispatch_event(), "workflow_dispatch", SHA),
-            expected,
-        )?;
-    }
-    Ok(())
-}
-
-fn binary_downloads() -> Result<(), String> {
-    use chrono_host_release::template_run;
-    let tag = "v0.1.0-alpha.15";
-    let digest = format!("sha256:{}", "c".repeat(64));
-    let mut tool = json!({"bin":"chrono-pr","version":"0.1.0-alpha.15","platforms":{}});
-    let mut checks = json!({});
-    for (platform, suffix) in [
-        ("linux-x64", "linux-x86_64"),
-        ("macos-arm64", "macos-aarch64"),
-    ] {
-        let name = format!("chrono-pr-{suffix}");
-        tool["platforms"][platform] = json!({"url":format!("https://github.com/{REPOSITORY}/releases/download/{tag}/{name}"),"checksum":digest});
-        checks[&name] = json!(digest);
-    }
-    let pin = |manifest: Value| {
-        template_run::consumer_pin(json!({"kind":"binary","repository":REPOSITORY,"binary":"chrono-pr","version":"0.1.0","tool":manifest}).to_string().as_bytes())
-    };
-    let observed = pin(tool.clone())?;
-    if observed != json!([tag, checks]) {
-        return Err(format!("unexpected download pins {observed}"));
-    }
-    for platform in ["linux-x64", "macos-arm64"] {
-        let mut bad = tool.clone();
-        bad["platforms"][platform]["url"] = json!(format!(
-            "{}other",
-            bad["platforms"][platform]["url"].as_str().unwrap()
-        ));
-        if pin(bad).is_ok() {
-            return Err(format!("accepted wrong {platform} release URL"));
-        }
-    }
-    checks["SHA256SUMS"] = Value::Null;
-    let assets: Vec<_> = checks
-        .as_object()
-        .unwrap()
-        .keys()
-        .map(|name| json!({"name":name,"state":"uploaded","digest":digest}))
-        .collect();
-    let mut published = json!({"tag_name":tag,"prerelease":true,"draft":false,"assets":assets});
-    let check = |observed: &Value| {
-        template_run::release(
-            json!({"release":observed,"tag":tag,"draft":false,"prerelease":true,"assets":checks})
-                .to_string()
-                .as_bytes(),
-        )
-    };
-    check(&published)?;
-    published["assets"].as_array_mut().unwrap().pop();
-    expect_error(check(&published), "release assets differ")
-}
-
 const TAG: &str = "v0.1.0-alpha.15";
 
 #[derive(Clone, Copy, PartialEq)]
-enum Adoption {
-    Accepted,
-    ChangedConfig,
-    WrongTemplate,
-    WrongTag,
-    Skipped,
+enum Preview {
+    Published,
     Draft,
-    OtherMain,
+    ChangedConfig,
+    Diverged,
 }
 
-fn promote(case: Adoption, rolling: bool) -> Result<Value, String> {
-    use base64::{Engine, engine::general_purpose::STANDARD};
-    let run = adopted_run();
-    let downstream = run["repository"]["full_name"].as_str().unwrap();
-    let commit = run["head_sha"].as_str().unwrap();
-    let mut calls = consumer_lookup(&run, json!([run]));
-    let mut cfg = consumer_config(downstream, "template-adoption.yml");
-    if rolling {
+fn producer_preview(rolling: bool, case: Preview) -> Result<Value, String> {
+    let mut cfg = copier_config();
+    let mut calls = Vec::new();
+    let (preview, stable) = if rolling {
         cfg["version_policy"] = json!("next_patch");
-        calls[0] = fixed_config(REPOSITORY, SHA, &cfg);
-        calls.splice(
-            1..1,
-            [
-                raw_get(
-                    REPOSITORY,
-                    "releases?per_page=100&page=1",
-                    json!([release("v0.1.0")]),
-                ),
-                raw_get(REPOSITORY, "git/ref/tags/v0.1.0", reference(PREVIOUS)),
-                raw_get(
-                    REPOSITORY,
-                    &format!("compare/{PREVIOUS}...main"),
-                    json!({"status":"ahead"}),
-                ),
-            ],
-        );
-    }
-    let step = if case == Adoption::Skipped {
-        "skipped"
-    } else {
-        "success"
-    };
-    calls.push(jobs(
-        &run,
-        json!([{"jobs":[exercise_job("copier",commit,"render",step)]}]),
-    ));
-    let tag = match (rolling, case == Adoption::WrongTag) {
-        (false, false) => TAG,
-        (false, true) => "v0.1.0-alpha.14",
-        (true, false) => "v0.1.1-alpha.15",
-        (true, true) => "v0.1.1-alpha.14",
-    };
-    let mut event = dispatch_event();
-    let mut kind = "workflow_dispatch";
-    if case == Adoption::OtherMain {
-        event = push_event();
-        event["workflow_run"]["head_branch"] = json!("main");
-        kind = "workflow_run";
-    }
-    let selected = if case == Adoption::OtherMain {
-        PREVIOUS
-    } else {
-        SHA
-    };
-    if case != Adoption::Skipped {
-        let template = if case == Adoption::WrongTemplate {
-            "other/repo"
-        } else {
-            REPOSITORY
-        };
-        calls.push(raw_get(downstream,&format!("contents/.chrono-harness/template-answers.yml?ref={commit}"),
-            json!({"content":STANDARD.encode(format!("_src_path: gh:{template}\n_commit: {tag}\n"))})));
-    }
-    if !matches!(case, Adoption::Skipped | Adoption::WrongTemplate) {
+        calls.push(fixed_config(REPOSITORY, SHA, &cfg));
         calls.push(raw_get(
             REPOSITORY,
-            &format!("git/ref/tags/{tag}"),
-            reference(selected),
+            "releases?per_page=100&page=1",
+            json!([release("v0.1.0")]),
         ));
-        if rolling {
+        calls.push(raw_get(
+            REPOSITORY,
+            "git/ref/tags/v0.1.0",
+            reference(PREVIOUS),
+        ));
+        calls.push(raw_get(
+            REPOSITORY,
+            &format!("compare/{PREVIOUS}...main"),
+            json!({"status":"ahead"}),
+        ));
+        ("v0.1.1-alpha.15", "v0.1.1")
+    } else {
+        calls.push(fixed_config(REPOSITORY, SHA, &cfg));
+        (TAG, "v0.1.0")
+    };
+    calls.push(raw_get(
+        REPOSITORY,
+        &format!("git/ref/tags/{preview}"),
+        reference(SHA),
+    ));
+    if case == Preview::ChangedConfig {
+        cfg["check"]["file"] = json!("other.yml");
+    }
+    calls.push(fixed_config(REPOSITORY, SHA, &cfg));
+    if case != Preview::ChangedConfig {
+        calls.push(raw_get(REPOSITORY, &format!("releases/tags/{preview}"), json!({
+            "tag_name":preview,"draft":case == Preview::Draft,"prerelease":true,"published_at":"2026-12-01T00:00:00Z","assets":[]
+        })));
+        if case != Preview::Draft {
+            let mut run = push_event()["workflow_run"].clone();
+            run["id"] = json!(123);
+            run["run_attempt"] = json!(1);
+            calls.push(read_pages(REPOSITORY, &format!("actions/workflows/check.yml/runs?event=push&branch=dev&head_sha={SHA}&status=success&per_page=100"), json!([{"workflow_runs":[run]}])));
+            if rolling {
+                calls.push(raw_get(
+                    REPOSITORY,
+                    &format!("compare/{PREVIOUS}...{SHA}"),
+                    json!({"status":"ahead"}),
+                ));
+            }
             calls.push(raw_get(
                 REPOSITORY,
-                &format!("compare/{PREVIOUS}...{selected}"),
+                &format!("compare/{SHA}...dev"),
                 json!({"status":"ahead"}),
             ));
-        }
-        if case != Adoption::OtherMain {
-            if case == Adoption::ChangedConfig {
-                cfg["version"] = json!("9.9.9");
-            }
-            calls.push(fixed_config(REPOSITORY, selected, &cfg));
-        }
-    }
-    if !matches!(
-        case,
-        Adoption::Skipped | Adoption::WrongTemplate | Adoption::ChangedConfig
-    ) {
-        let mut origin = push_event()["workflow_run"].clone();
-        origin["head_sha"] = json!(selected);
-        calls.push(raw_get(REPOSITORY,&format!("actions/workflows/check.yml/runs?event=push&branch=dev&head_sha={selected}&status=success&per_page=1"),
-            json!({"workflow_runs":[origin]})));
-        for tail in [
-            format!("compare/{selected}...dev"),
-            format!("compare/main...{selected}"),
-        ] {
-            calls.push(raw_get(REPOSITORY, &tail, json!({"status":"ahead"})));
-        }
-        if !matches!(case, Adoption::OtherMain | Adoption::WrongTag) {
-            calls.push(raw_get(REPOSITORY,&format!("releases/tags/{tag}"),json!({"tag_name":tag,"draft":case==Adoption::Draft,"prerelease":true,"assets":if case==Adoption::Draft {json!([{"state":"starter"}])}else{json!([])}})));
+            calls.push(raw_get(
+                REPOSITORY,
+                &format!("compare/main...{SHA}"),
+                json!({"status": if case == Preview::Diverged { "diverged" } else { "ahead" }}),
+            ));
         }
     }
-    observe_plan(calls, event, kind, SHA)
-}
-
-fn accepted_source(rolling: bool) -> Result<(), String> {
-    let outcome = promote(Adoption::Accepted, rolling)?;
-    let run = adopted_run();
-    let expected = json!({"mode":"stable","tag":if rolling{"v0.1.1"}else{"v0.1.0"},"sha":SHA,"preview":if rolling{"v0.1.1-alpha.15"}else{TAG},"consumer":run["repository"]["full_name"],"adopted":run["head_sha"],"proof":run["html_url"]});
-    if outcome != expected {
-        return Err(format!("expected {expected}; got {outcome}"));
+    let plan = observe_plan(calls, dispatch_event(preview), "workflow_dispatch", SHA)?;
+    let expected = json!({"mode":"stable","tag":stable,"sha":SHA,"preview":preview});
+    if plan != expected {
+        return Err(format!("unexpected independent promotion {plan}"));
     }
-    Ok(())
-}
-
-fn incorrect_adoption(rolling: bool) -> Result<(), String> {
-    for (case, diagnostic) in [
-        (Adoption::Skipped, "missing exercised"),
-        (Adoption::WrongTemplate, "another template"),
-        (Adoption::WrongTag, "verified dev run"),
-    ] {
-        expect_error(promote(case, rolling), diagnostic)?;
-    }
-    Ok(())
+    Ok(plan)
 }
 
 fn http_ok(tail: &str, data: Value) -> Call {
@@ -905,7 +634,6 @@ fn publisher_env(temp: &std::path::Path, mode: &str, tag: &str) -> Env {
         ("SOURCE_SHA", SHA),
         ("DIST", temp.to_str().unwrap()),
         ("PREVIEW", TAG),
-        ("PROOF", "checked"),
     ]
     .into_iter()
     .map(|(k, v)| (k.into(), v.into()))
@@ -1198,22 +926,20 @@ pub fn run(id: &str) -> Result<(), String> {
         "test_draft_notes_are_checked_on_both_complete_responses_before_publication" => {
             binaries::notes()
         }
-        "test_dispatch_requires_landed_consumer" => missing_adoption(),
-        "test_skipped_or_wrong_platform_does_not_prove_adoption" => both_platform_jobs(),
-        "test_validates_both_downloads" => binary_downloads(),
-        "test_promotes_the_accepted_source" => accepted_source(rolling),
+        "test_dispatch_requires_a_public_preview_tag" => expect_error(
+            observe_plan(Vec::new(), dispatch_event(""), "workflow_dispatch", SHA),
+            "preview",
+        ),
+        "test_promotes_the_accepted_source" => producer_preview(rolling, Preview::Published).map(|_| ()),
         "test_rejects_dispatch_with_a_different_source_release_config" => expect_error(
-            promote(Adoption::ChangedConfig, rolling),
-            "different release config",
+            producer_preview(rolling, Preview::ChangedConfig), "different release config",
         ),
-        "test_rejects_different_source_tag_or_skipped_adoption" => incorrect_adoption(rolling),
-        "test_forwards_source_release_and_propagates_the_verifier_exit" => expect_error(
-            promote(Adoption::Draft, rolling),
-            "unexpected release tag, draft or prerelease status",
+        "test_rejects_a_diverged_source" => expect_error(
+            producer_preview(rolling, Preview::Diverged), "fast-forward",
         ),
-        "test_successful_other_candidate_cannot_release_main" => {
-            expect_error(promote(Adoption::OtherMain, false), "main differs")
-        }
+        "test_rejects_a_draft_preview" => expect_error(
+            producer_preview(rolling, Preview::Draft), "unexpected release tag, draft or prerelease status",
+        ),
         "test_request_preserves_github_error_details_and_optional_404" => publication_errors(),
         "test_rejected_event_stops_before_reading_release_config" => {
             reject_event_before_configuration()
@@ -1225,8 +951,6 @@ pub fn run(id: &str) -> Result<(), String> {
         "test_all_release_pages_reach_the_selector" => rolling_version(true),
         "test_previously_released_source_is_terminal" => released_candidate(),
         "test_source_plan_never_relabels_a_binary" => reject_rolling_binary(),
-        "test_selects_first_success_from_the_filtered_fixed_workflow" => filtered_success(),
-        "test_missing_workflow_result_uses_the_matching_repository_run" => fallback_success(),
         _ => Err(format!("unknown release test {name}")),
     }
 }

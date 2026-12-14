@@ -1,8 +1,7 @@
 use super::{
-    Call, consumer_config, exercise_job, expect_error, fixed_config, observe_repo, raw_get,
+    Call, copier_config, expect_error, fixed_config, observe_repo, raw_get,
     read_pages, reference,
 };
-use base64::{Engine, engine::general_purpose::STANDARD};
 use chrono_host_release::verified_recipe::template_publish::host::notes_json;
 use serde_json::{Value, json};
 
@@ -11,7 +10,6 @@ const WRAPPER: &str = "bacdf785fd25dfa9f619a85dbd77159e29e5003c";
 const MERGED: &str = "9798705dd5eb436307b5c84b56e9b086fdfedc3d";
 const BASE: &str = "16ad34c8a6a733f10878dad8bb3d6591edaccf8c";
 const HEAD: &str = "792d8e34eafcbfa0a2d404a5386ae876b51a0f16";
-const DOWN: &str = "example/host";
 const BRANCH: &str = "dependabot/github_actions/dev/actions";
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
@@ -30,7 +28,7 @@ enum Variation {
 }
 
 fn config(kind: Kind) -> Value {
-    let mut cfg = consumer_config(DOWN, "copier.yml");
+    let mut cfg = copier_config();
     cfg["version"] = json!("0.1.48");
     cfg["check"] = json!({"file":"copier.yml","dependency_landings":true,"pr_check_landings":kind==Kind::Pull});
     cfg
@@ -204,37 +202,15 @@ impl Landing {
     }
     fn stable(&self, stored: &Value, wrong_attempt: bool) -> Result<Value, String> {
         let tag = self.series();
-        let accepted = super::adopted_run();
-        let downstream = accepted["repository"]["full_name"].as_str().unwrap();
-        let adopted = accepted["head_sha"].as_str().unwrap();
-        let mut settings = config(self.kind);
-        settings["consumer"] =
-            super::consumer_config(downstream, "template-adoption.yml")["consumer"].clone();
+        let settings = config(self.kind);
         let mut calls = vec![
             fixed_config(REPO, WRAPPER, &settings),
-            raw_get(downstream, "git/ref/heads/dev", reference(adopted)),
-            raw_get(
-                downstream,
-                &format!(
-                    "actions/workflows/template-adoption.yml/runs?event=push&branch=dev&head_sha={adopted}&status=success&per_page=1"
-                ),
-                json!({"workflow_runs":[accepted]}),
-            ),
-            super::jobs(
-                &accepted,
-                json!([{"jobs":[exercise_job("copier",adopted,"render","success")]}]),
-            ),
-            raw_get(
-                downstream,
-                &format!("contents/.chrono-harness/template-answers.yml?ref={adopted}"),
-                json!({"content":STANDARD.encode(format!("_src_path: gh:{REPO}\n_commit: {tag}"))}),
-            ),
             raw_get(REPO, &format!("git/ref/tags/{tag}"), reference(MERGED)),
             fixed_config(REPO, MERGED, &settings),
             raw_get(
                 REPO,
                 &format!("releases/tags/{tag}"),
-                json!({"tag_name":tag,"prerelease":true,"draft":false,"assets":[],
+                json!({"tag_name":tag,"prerelease":true,"draft":false,"published_at":"2026-12-01T00:00:00Z","assets":[],
                 "body":format!("Preview of {MERGED}\n\nDependency landing\n{}",notes_json(stored,false)?)}),
             ),
         ];
@@ -263,7 +239,7 @@ impl Landing {
         observe_repo(
             REPO,
             calls,
-            json!({"repository":{"full_name":REPO},"ref":"refs/heads/dev"}),
+            json!({"repository":{"full_name":REPO},"ref":"refs/heads/dev","inputs":{"preview":tag}}),
             "workflow_dispatch",
             WRAPPER,
         )

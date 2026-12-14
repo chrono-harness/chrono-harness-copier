@@ -291,9 +291,7 @@ release_plan:
     {%- if release_plan -%}
     {%- set p = release_plan -%}
     {%- if p is not mapping or p.kind not in ["copier", "binary"] or not (p.version | default("") | regex_search("^[0-9]+[.][0-9]+[.][0-9]+$"))
-        or p.check is not mapping or not p.check.name or not p.check.file
-        or p.consumer is not mapping or not p.consumer.repository or not p.consumer.branch or not p.consumer.workflow
-        or not p.consumer.pin or not p.consumer.jobs or p.consumer.jobs is string or not p.consumer.step -%}
+        or p.check is not mapping or not p.check.name or not p.check.file -%}
     {{ messages.plan_fields }}
     {%- elif p.version_policy | default("explicit") not in ["explicit", "next_patch"] or (p.version_policy | default("explicit") == "next_patch" and p.kind != "copier") -%}
     {{ messages.patch_policy }}
