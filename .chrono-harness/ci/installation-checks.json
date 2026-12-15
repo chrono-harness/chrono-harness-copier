@@ -14,9 +14,9 @@
     {
       "program": "chrono-pr",
       "args": [
-        "pr-reminders"
+        "--help"
       ],
-      "discard_stdout": false
+      "discard_stdout": true
     },
     {
       "program": "chrono-ci",

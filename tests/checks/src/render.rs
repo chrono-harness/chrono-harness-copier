@@ -628,10 +628,20 @@ fn guides(samples: &Samples) -> Result<()> {
         ensure!(!host.join(".chrono-harness/instructions").exists());
         let usage = text(&host, USAGE)?;
         ensure!(usage.contains("Refresh the root guide") == (name == "default"));
-        if name == "selected" {
-            ensure!(usage.contains("mise exec -- chrono-pr pr-reminders"));
-        }
     }
+    for name in ["empty", "selected", "default", "chinese"] {
+        let usage = text(&samples.host(name), USAGE)?;
+        ensure!(
+            usage.contains("chrono-pr pr-status --pr NUMBER --head-sha SHA") == (name != "empty")
+        );
+        ensure!(!usage.contains("chrono-pr pr-reminders"));
+    }
+    let checks = read(
+        &samples.host("default"),
+        ".chrono-harness/ci/installation-checks.json",
+    )?;
+    let pr = item(&checks["commands"], "program", "chrono-pr")?;
+    ensure!(pr["args"] == json!(["--help"]) && pr["discard_stdout"] == true);
     Ok(())
 }
 
