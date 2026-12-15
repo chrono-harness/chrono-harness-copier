@@ -39,7 +39,7 @@ Run `mise run harness-maintain-checks` for one maintenance pass. Hosts with even
 Run project checks with `mise run harness-check`.
 {% endif %}
 {% if 'pr' in features %}
-Run `mise exec -- chrono-pr pr-reminders` to see local reminders and `mise exec -- chrono-pr pr-status --pr NUMBER --head-sha SHA` to query GitHub.
+To check a specific PR on GitHub, run `mise exec -- chrono-pr pr-status --pr NUMBER --head-sha SHA`. PR commands include a short local reminder on stderr when relevant.
 {% endif %}
 {% if render.registered_check %}
 ## Check changed files

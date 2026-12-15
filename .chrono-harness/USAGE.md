@@ -12,7 +12,7 @@
 
 刷新根指南使用 `mise run harness-setup`。本仓选择在 `.chrono-harness/rules.json`。
 
-用 `mise exec -- chrono-pr pr-reminders` 查看本地提醒，再运行 `mise exec -- chrono-pr pr-status --pr NUMBER --head-sha SHA` 查询 GitHub。
+需要查询指定 PR 时，运行 `mise exec -- chrono-pr pr-status --pr NUMBER --head-sha SHA`。有相关本地提醒时，PR 命令会在标准错误流中附上一行提示。
 
 ## 本仓验证
 
