@@ -195,13 +195,13 @@
         "id": "chrono-instructions",
         "location": ".chrono-harness/bin/chrono-instructions",
         "presence": "present",
-        "sha256": "11ea6e067e0d80d1003f72ad674b2cd344ead1fc3e7c3e0255b1d125444988a1"
+        "sha256": "05a962cbf01d41edf7ba688677b2fcbb22e1be294bfcbb9fe74639bf86f32889"
       },
       {
         "id": "chrono-pr",
         "location": ".chrono-harness/bin/chrono-pr",
         "presence": "present",
-        "sha256": "6d11eb344b94223144316c141091fba5e38f13a99970d4249175402ba162942d"
+        "sha256": "a9cecbb80cbaaf61513a1a6092f6c06dac717669abad8ddf0234ca4a1e7b8814"
       },
       {
         "id": "chrono-host-bootstrap",
