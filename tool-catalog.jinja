@@ -1,6 +1,6 @@
 {%- import 'render-tools.jinja' as render with context -%}
 {%- set selected_tools = render.selected_tools | unique | list -%}
-{%- set runner_release = ('0.1.50', 'fd69ad1010bca03bc7cadb2ac0667ab253086abc2e6e9fce4cd1cf4363cc9080', '0d099fe80233fc4c023ba209cd837fb92d2021fb7d1e092a4bc21f5e2532d949') -%}
+{%- set runner_release = ('0.1.52', '4736f39edc7931999dc4f6805846917ed57b117a23b6c67a9c33c6cc04d0ae9e', '0662340b0474c30d82dd14ac7d5fb7d5dbccd41fa8e98d472e9398bb4df04bed') -%}
 {%- set retention_setup_command = 'mise -C .chrono-harness/retention-setup exec http:chrono-retention-setup -- chrono-retention-setup retention --host-root ../.. --install-default .chrono-harness/default-retention.json' -%}
 {%- set catalog = {
     'chrono-cache': ('chrono-harness/chrono-harness-cache', '0.1.14', '293fc5862503a07ff4740dcf8a2318c190337227a19bc9ab8190b8f1b2ce9d18', '3a48d82af046fe805dd90b5f1d830188b0975c01647fbc3aa41fada047be2d4a'),
@@ -8,7 +8,7 @@
     'chrono-diagnostics': ('chrono-harness/chrono-harness-diagnostics', '0.1.9', 'ea85af8c761de0424eb2fe186ddaca28ec77615849eae37bb56cab4c9d7835ed', '0be4db7667a261f43af920eff0ba12056473c734b3e0fb6f37abdd9553a7bbc5'),
     'chrono-distribution': ('chrono-harness/chrono-harness-distribution', '0.1.15', '7f48b10ff1ca7ca46b5c1557a5b34b6ed0970050722d9f6c4805d8178a7f545c', 'b43a3ac1f5e486c7f7cd2d4887bd7bb86742424a91b39510c661f32e4c2f9e78'),
     'chrono-harness': ('chrono-harness/chrono-harness-runner',) + runner_release,
-    'chrono-host-bootstrap': ('chrono-harness/chrono-harness-host-bootstrap', '0.1.30', 'bb48d361d8fbbba73a708246e62e013da13d495055090f0cab22f1fc70e0daf3', '727565b267869ed0e7df9295157fd0814cdb374fee7cd2403daea841a47daff4'),
+    'chrono-host-bootstrap': ('chrono-harness/chrono-harness-host-bootstrap', '0.1.31', 'c75c013b449523f62e020a17f6955703a9140581c5d56080d6210324679033d8', 'ed6c45cead3fa520d7a5f8866726dcf0805ea11a1d4ddccd2e27decae28aaccd'),
     'chrono-host-release': ('chrono-harness/chrono-harness-host-release', host_release_artifact.version, host_release_artifact.linux_sha256, host_release_artifact.macos_sha256),
     'chrono-inputs': ('chrono-harness/chrono-harness-inputs', '0.1.25', '9475063cc314f4fcb5854d161618a01eda570adc8c0ad215e80ee4244faa99a5', '4ec4ae49ea8f16e1a836f41e85cbdf9aca5e16652bc327ce0883eed8e95f185e'),
     'chrono-instructions': ('chrono-harness/chrono-harness-instructions', '0.1.22', 'c4688f91fc17226c281cca7cf419cce8462b0b18edddfeb0c25dd5091274e6c5', '05a962cbf01d41edf7ba688677b2fcbb22e1be294bfcbb9fe74639bf86f32889'),
@@ -23,7 +23,7 @@
     'chrono-pr': ('chrono-harness/chrono-harness-pr', '0.2.1', '977fce8a8d682a68811aff544a93c35bb73b72f226c87c15ede38f6f20a264af', 'a9cecbb80cbaaf61513a1a6092f6c06dac717669abad8ddf0234ca4a1e7b8814'),
     'chrono-test-git': ('chrono-harness/chrono-harness-test-git', '0.1.9', '6094c4d5983145685c558f990b4884185c9c7674b336d8766bf90c3bdbf10006', '8d7a89f3b2015e96e984874af509fb438c4e08dbe39c066774cac8e12a05d581'),
     'chrono-test-git-profile': ('chrono-harness/chrono-harness-test-git', '0.1.9', 'bca2d1641fbf78dff37b030035f2608911e862068df2af1d342c6130ee38529f', 'c25b92a854e3b790013c973a29deffdc3d6ad43576fcc18c7c9db9681ddcbf8d'),
-    'chrono-worktree': ('chrono-harness/chrono-harness-worktree', '0.1.35-alpha.3', '8c806ab92d81289b39c0dbc8fb6eb394d55fa7081813309ab3b674d95429a4e9', 'af2b4911ae8c3042f4d7f20b32943264411d1c0a6f80c0f1af5de29ffd79cce9'),
+    'chrono-worktree': ('chrono-harness/chrono-harness-worktree', '0.1.36-alpha.1', '9fce4a4b204d8a1731e3618bb818e1addd14bb402c2b910577a89cfad3b28ad7', '54551c3004b76f6b3befb97527a6a6e47287507399877f326861a066338ee2b1'),
 } -%}
 {# These public recipe commits seed the host workflow. Dependabot owns subsequent host updates. #}
 {%- set component_actions = {
