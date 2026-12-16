@@ -51,13 +51,18 @@ run = "chrono-harness retention --host-root . --request .chrono-harness/maintain
 [tasks.harness-setup]
 description = "Install this repository's selected tools"
 {% set install = 'sh .chrono-harness/install-tools.sh' %}
-{% if local_check_retention %}
+{% if local_check_retention or render.managed %}
 run = [
     {{ install | to_json }},
 {% if 'instructions' in features %}
     "mise exec -- chrono-instructions sync-rules --host-root .",
 {% endif %}
+{% if local_check_retention %}
     {{ tools.retention_setup_command | to_json }},
+{% endif %}
+{% if render.managed %}
+    "sh .chrono-harness/setup-maintenance.sh",
+{% endif %}
 ]
 {% elif 'instructions' in features %}
 run = [{{ install | to_json }}, "mise exec -- chrono-instructions sync-rules --host-root ."]

@@ -192,6 +192,15 @@ check_command:
     {%- elif policy.check_kind[generate_check, full, native] == 'missing_features' -%}
     {{ messages.all_tools }}
     {%- endif -%}
+worktree_maintenance:
+  type: bool
+  when: >-
+    {%- import 'render-tools.jinja' as render with context -%}
+    {{ render.full }}
+  default: >-
+    {%- import 'render-tools.jinja' as render with context -%}
+    {{ render.registered_check }}
+  help: "{{ messages.worktree_maintenance }}"
 repository:
   type: str
   default: ""

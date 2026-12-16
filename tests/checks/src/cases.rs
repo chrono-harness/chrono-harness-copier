@@ -65,6 +65,19 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
             "--vcs-ref",
             "HEAD",
             "-d",
+            "worktree_maintenance=false",
+            "-d",
+            "repository=sample/.github",
+        ])
+        .arg(root)
+        .arg(stage.join("no-maintenance")))?;
+    run(copier(root)
+        .args([
+            "copy",
+            "--defaults",
+            "--vcs-ref",
+            "HEAD",
+            "-d",
             "repository=sample/.github",
             "-d",
             "language=zh-CN",

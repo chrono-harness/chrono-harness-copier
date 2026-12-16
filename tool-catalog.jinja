@@ -23,7 +23,7 @@
     'chrono-pr': ('chrono-harness/chrono-harness-pr', '0.2.1', '977fce8a8d682a68811aff544a93c35bb73b72f226c87c15ede38f6f20a264af', 'a9cecbb80cbaaf61513a1a6092f6c06dac717669abad8ddf0234ca4a1e7b8814'),
     'chrono-test-git': ('chrono-harness/chrono-harness-test-git', '0.1.9', '6094c4d5983145685c558f990b4884185c9c7674b336d8766bf90c3bdbf10006', '8d7a89f3b2015e96e984874af509fb438c4e08dbe39c066774cac8e12a05d581'),
     'chrono-test-git-profile': ('chrono-harness/chrono-harness-test-git', '0.1.9', 'bca2d1641fbf78dff37b030035f2608911e862068df2af1d342c6130ee38529f', 'c25b92a854e3b790013c973a29deffdc3d6ad43576fcc18c7c9db9681ddcbf8d'),
-    'chrono-worktree': ('chrono-harness/chrono-harness-worktree', '0.1.34', '741c3910cd5edb7fa41a0979a9bade84acfc94247cf4dc2c86b5d002f4738e59', '14b9471a745a08e48d94e4a6a7225338902f0c466639c7b40e355a7c9d2d23bf'),
+    'chrono-worktree': ('chrono-harness/chrono-harness-worktree', '0.1.35-alpha.3', '8c806ab92d81289b39c0dbc8fb6eb394d55fa7081813309ab3b674d95429a4e9', 'af2b4911ae8c3042f4d7f20b32943264411d1c0a6f80c0f1af5de29ffd79cce9'),
 } -%}
 {# These public recipe commits seed the host workflow. Dependabot owns subsequent host updates. #}
 {%- set component_actions = {
@@ -62,7 +62,10 @@
 {% else %}{{ PLATFORM["checksum"] }}{% endif %}
 {%- endraw %}{%- endset -%}
 {%- macro pins() -%}
-{% for command, record in catalog.items() if command in selected_tools %}
+{{ pins_for(selected_tools) }}
+{%- endmacro -%}
+{%- macro pins_for(commands) -%}
+{% for command, record in catalog.items() if command in commands %}
 [tools."http:{{ command }}"]
 version = "{{ record[1] }}"
 bin = "{{ command }}"

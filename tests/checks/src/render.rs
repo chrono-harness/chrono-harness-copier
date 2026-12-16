@@ -760,9 +760,38 @@ fn tools(samples: &Samples) -> Result<()> {
         config["tasks"]["harness-setup"]["run"]
             == json!([
                 "sh .chrono-harness/install-tools.sh",
-                "mise exec -- chrono-instructions sync-rules --host-root ."
+                "mise exec -- chrono-instructions sync-rules --host-root .",
+                "sh .chrono-harness/setup-maintenance.sh"
             ])
     );
+    let worktree = read(&full, ".chrono-harness/worktree.json")?;
+    ensure!(worktree["automatic_cleanup"] == ".chrono-harness/cleanup.json");
+    let cleanup = read(&full, ".chrono-harness/cleanup.json")?;
+    ensure!(
+        cleanup["age_policy"]
+            == json!({
+                "idle_after_seconds":21600, "preserved_branch_prefix":"retained/"
+            })
+    );
+    ensure!(cleanup["remove_branch"] == false && cleanup["retained_ref"] == "refs/heads/dev");
+    let worker = toml(&full, ".chrono-harness/maintenance-worker.toml")?;
+    ensure!(worker["tools"] == json!({"http:chrono-worktree": tools["http:chrono-worktree"]}));
+    let disabled = samples.host("no-maintenance");
+    ensure!(
+        read(&disabled, ".chrono-harness/worktree.json")?
+            .get("automatic_cleanup")
+            .is_none()
+    );
+    ensure!(!text(&disabled, MANIFEST)?.contains("setup-maintenance.sh"));
+    for host in [&selected, &disabled] {
+        for path in [
+            "cleanup.json",
+            "setup-maintenance.sh",
+            "maintenance-worker.toml",
+        ] {
+            ensure!(!host.join(".chrono-harness").join(path).exists());
+        }
+    }
     ensure!(
         toml(&selected, MANIFEST)?["tasks"]["harness-setup"]["run"]
             == "sh .chrono-harness/install-tools.sh"
