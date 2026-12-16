@@ -14,7 +14,7 @@ use {{ strict_host_adapters.verus_macro_crate | default('vstd') }}{% if strict_h
 use vstd::prelude::*;
 
 {% if locked_roadmap %}mod roadmap_lock {
-{% include 'verification/roadmap_lock.rs' %}
+{% filter trim | indent(4, true) %}{% include 'verification/roadmap_lock.rs' %}{% endfilter %}
 }
 use roadmap_lock::{roadmap_action, RoadmapAction};
 
@@ -46,9 +46,9 @@ pub fn source_steps() -> (steps: Vec<Stage>)
 }
 
 /// GitHub applies its default success condition to a required predecessor.
-pub fn requires_success(needs_id: &String, predecessor: &String, explicit_if: bool, allow_failure: bool) -> (accepted: bool)
+pub fn requires_success(needs_id: &str, predecessor: &str, explicit_if: bool, allow_failure: bool) -> (accepted: bool)
     ensures accepted == (needs_id@ == predecessor@ && !explicit_if && !allow_failure),
-{ *needs_id == *predecessor && !explicit_if && !allow_failure }
+{ needs_id == predecessor && !explicit_if && !allow_failure }
 
 {% endif -%}
 {% if render.install %}/// A mise setup installs tools first and refreshes the rules only when selected.
@@ -59,9 +59,9 @@ pub fn setup_sequence(commands: &[String], instructions: bool) -> (accepted: boo
         && commands@[commands@.len() - {{ loop.revindex }}]@ == "{{ step }}"@{% endfor %}),
 {
     if commands.len() != (if instructions { {{ basic_setup_length + 1 }}usize } else { {{ basic_setup_length }}usize }) { return false; }
-    commands[0] == "{{ install_command }}".to_string() && (!instructions
-        || commands[1] == "mise exec -- chrono-instructions sync-rules --host-root .".to_string()){% for step in final_steps %}
-        && commands[commands.len() - {{ loop.revindex }}] == "{{ step }}".to_string(){% endfor %}
+    commands[0].as_str() == "{{ install_command }}" && (!instructions
+        || commands[1].as_str() == "mise exec -- chrono-instructions sync-rules --host-root ."){% for step in final_steps %}
+        && commands[commands.len() - {{ loop.revindex }}].as_str() == "{{ step }}"{% endfor %}
 }
 
 pub fn mise_manifest() -> (s: &'static str) {
@@ -134,20 +134,20 @@ pub fn deployed_maintenance() -> (source: &'static str) {
     include_str!("../setup-maintenance.sh")
 }
 
-pub fn maintenance_digest_matches(digest: &String) -> (accepted: bool)
+pub fn maintenance_digest_matches(digest: &str) -> (accepted: bool)
     ensures accepted == (digest@ == "{{ timer_hash }}"@),
 {
-    *digest == "{{ timer_hash }}".to_string()
+    digest == "{{ timer_hash }}"
 }
 {% endif %}
 pub fn deployed_tool_installer() -> (source: &'static str) {
     include_str!("../install-tools.sh")
 }
 
-pub fn installer_digest_matches(digest: &String) -> (accepted: bool)
+pub fn installer_digest_matches(digest: &str) -> (accepted: bool)
     ensures accepted == (digest@ == "{{ install_hash }}"@),
 {
-    *digest == "{{ install_hash }}".to_string()
+    digest == "{{ install_hash }}"
 }
 
 {% endif %}{% if verify_ci %}pub fn installer() -> (s: &'static str) { include_str!("install.sh") }
@@ -171,10 +171,10 @@ pub fn deployed_roadmap() -> (&'static str, &'static str) {
 
 {% endif -%}
 /// The native caller hashes the actual UTF-8 bytes embedded above.
-pub fn roadmap_matches(script: &String, workflow: &String) -> (accepted: bool)
+pub fn roadmap_matches(script: &str, workflow: &str) -> (accepted: bool)
     ensures accepted == (script@ == "{{ script_hash }}"@ && workflow@ == "{{ workflow_hash }}"@),
 {
-    *script == "{{ script_hash }}".to_string() && *workflow == "{{ workflow_hash }}".to_string()
+    script == "{{ script_hash }}" && workflow == "{{ workflow_hash }}"
 }
 {% endif -%}
 
@@ -200,9 +200,11 @@ mod native {
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect::<String>();
-        assert!(maintenance_digest_matches(&timer), "setup-maintenance.sh differs from the selected template");
-{% endif %}
-    }
+        assert!(
+            maintenance_digest_matches(&timer),
+            "setup-maintenance.sh differs from the selected template"
+        );
+{% endif %}    }
 {% endif %}{% if selected_commands %}
     fn when_selected(condition: &str, installed: &str, pinned: &str) -> String {
         format!("{% raw %}{{% if {condition} %}}{installed}{{% else %}}{pinned}{{% endif %}}{% endraw %}")
@@ -308,7 +310,10 @@ mod native {
     }
 
     fn commit_oid(sha: &str) -> bool {
-        sha.len() == 40 && sha.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        sha.len() == 40
+            && sha
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
             && !sha.bytes().all(|b| b == b'0')
     }
 
@@ -322,8 +327,7 @@ mod native {
                 continue;
             };
             let sha = reference.strip_suffix('\n')?;
-            if !commit_oid(sha) || used.is_some_and(|other| other != sha)
-            {
+            if !commit_oid(sha) || used.is_some_and(|other| other != sha) {
                 return None;
             }
             used = Some(sha);
@@ -337,11 +341,21 @@ mod native {
     fn release_verifier_requires_one_pinned_revision() {
         let (_, workflow) = deployed_roadmap();
         let prefix = "        uses: chrono-harness/chrono-harness-host-release@";
-        let original = workflow.lines().find_map(|line| line.strip_prefix(prefix)).unwrap();
-        let alternative = if original.starts_with('a') { "b".repeat(40) } else { "a".repeat(40) };
+        let original = workflow
+            .lines()
+            .find_map(|line| line.strip_prefix(prefix))
+            .unwrap();
+        let alternative = if original.starts_with('a') {
+            "b".repeat(40)
+        } else {
+            "a".repeat(40)
+        };
         let fixed = workflow.replace(original, &"c".repeat(40));
         let all = workflow.replace(original, &alternative);
-        assert_eq!(pinned_release_verifier(&fixed), pinned_release_verifier(&all));
+        assert_eq!(
+            pinned_release_verifier(&fixed),
+            pinned_release_verifier(&all)
+        );
         let one = fixed.replacen(&"c".repeat(40), &alternative, 1);
         assert!(pinned_release_verifier(&one).is_none());
         assert!(pinned_release_verifier(&workflow.replace(original, "stable")).is_none());
@@ -373,7 +387,11 @@ mod native {
                 || !reference
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'/'))
-                || (if commit_oid(reference) { reference != sha } else { entry["ref"].as_str() != Some(reference) })
+                || (if commit_oid(reference) {
+                    reference != sha
+                } else {
+                    entry["ref"].as_str() != Some(reference)
+                })
                 || entry
                     .get("hostname")
                     .is_some_and(|v| v.as_str() != Some("github.com"))
@@ -398,7 +416,8 @@ mod native {
         }
         let mapping = lock["workflows"][".github/workflows/issue-roadmap.yml"].as_sequence()?;
         let (checkout, _) = locked_roadmap_reference(&lock, mapping, RoadmapAction::Checkout)?;
-        let (github_script, _) = locked_roadmap_reference(&lock, mapping, RoadmapAction::GithubScript)?;
+        let (github_script, _) =
+            locked_roadmap_reference(&lock, mapping, RoadmapAction::GithubScript)?;
         let (release, sha) = locked_roadmap_reference(&lock, mapping, RoadmapAction::HostRelease)?;
         let mut projected = String::with_capacity(workflow.len());
         for line in workflow.split_inclusive('\n') {
@@ -471,8 +490,8 @@ mod native {
             roadmap_matches(&script_hash, &workflow_hash),
             "roadmap.cjs or issue-roadmap.yml differs from the selected template"
         );
-        assert!(!roadmap_matches(&String::new(), &workflow_hash));
-        assert!(!roadmap_matches(&script_hash, &String::new()));
+        assert!(!roadmap_matches("", &workflow_hash));
+        assert!(!roadmap_matches(&script_hash, ""));
     }
 {% endif %}{% if verify_ci %}
     fn text<'a>(node: tree_sitter::Node<'_>, source: &'a str) -> &'a str {
@@ -620,7 +639,10 @@ mod native {
             selected
         ));
 {% endfor %}{% if final_steps %}        let install_only = "[tools]\n[tasks.harness-setup]\nrun = ['{{ install_command }}'{% for step in final_steps %}, '{{ step }}'{% endfor %}]";
-        assert!(!setup_matches("[tools]\n[tasks.harness-setup]\nrun = '{{ install_command }}'", false));
+        assert!(!setup_matches(
+            "[tools]\n[tasks.harness-setup]\nrun = '{{ install_command }}'",
+            false
+        ));
 {% if final_steps | length > 1 %}        assert!(!setup_matches(
             "[tools]\n[tasks.harness-setup]\nrun = ['{{ install_command }}'{% for step in final_steps | reverse %}, '{{ step }}'{% endfor %}]",
             false
@@ -694,10 +716,7 @@ mod native {
                 "echo 'Install mise and run mise trust in the checkout'",
             ),
             ("unavailable", "exit 1"),
-            (
-                "main",
-                "set -- {{ strict_host_adapters.ci_tools | join(" ") }}",
-            ),
+            ("main", "set -- {{ strict_host_adapters.ci_tools | join(" ") }}"),
             ("main", "mkdir -p .chrono-harness/bin"),
             ("main", r#""$manager" which "$tool""#),
             ("main", r#""$manager" install "http:$tool""#),
@@ -815,8 +834,8 @@ mod native {
     fn needs(job: &Value, predecessor: &str) -> bool {
         job.get("needs").and_then(Value::as_str).is_some_and(|id| {
             requires_success(
-                &id.to_owned(),
-                &predecessor.to_owned(),
+                id,
+                predecessor,
                 job.get("if").is_some(),
                 job.get("continue-on-error").is_some(),
             )
