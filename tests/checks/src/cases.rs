@@ -66,6 +66,8 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
             "HEAD",
             "-d",
             "worktree_maintenance=false",
+            "-d",
+            "repository=sample/.github",
         ])
         .arg(root)
         .arg(stage.join("no-maintenance")))?;
