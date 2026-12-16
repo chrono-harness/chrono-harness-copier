@@ -27,12 +27,13 @@ verify_install() {
         exit 1
     fi
 }
-unset CI GITHUB_ACTIONS
+unset CI GITHUB_ACTIONS CHRONO_WORKTREE_TIMER
 verify_install /main/.git 0 0 0 0 install
 verify_install /main/.git 0 0 17 17 install
 verify_install /main/.git/worktrees/task 0 0 0 0 ''
 (CI=1 verify_install /main/.git 0 0 0 0 '')
 (GITHUB_ACTIONS=true verify_install /main/.git 0 0 0 0 '')
+(CHRONO_WORKTREE_TIMER=off verify_install /main/.git 0 0 0 0 '')
 verify_install /main/.git 1 0 0 0 'Commit the maintenance inputs and rerun setup.'
 verify_install /main/.git 0 1 0 0 'Commit the maintenance inputs and rerun setup.'
 verify_install /main/.git 0 128 0 128 ''
