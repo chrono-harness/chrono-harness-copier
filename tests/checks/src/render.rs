@@ -647,6 +647,10 @@ fn guides(samples: &Samples) -> Result<()> {
 
 fn platform_registry(host: &Path, manifest: &Value) -> Result<()> {
     let entry = read(host, CONFIG)?;
+    let worktree = read(host, ".chrono-harness/worktree.json")?;
+    let roles = &worktree["check_inputs"]["roles"];
+    ensure!(roles["integration"] == "integration");
+    ensure!(roles["feature"] == "delivery");
     ensure!(keys(&entry["platforms"])? == set(&["linux-x86_64", "macos-aarch64"]));
     let mut last = Value::Null;
     for (platform, mise) in PLATFORMS {
