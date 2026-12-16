@@ -4,8 +4,8 @@
   "enforcement": "enabled",
   "runner": {
     "path": ".chrono-harness/bin/chrono-harness",
-    "version": "0.1.50",
-    "sha256": "0d099fe80233fc4c023ba209cd837fb92d2021fb7d1e092a4bc21f5e2532d949"
+    "version": "0.1.52",
+    "sha256": "0662340b0474c30d82dd14ac7d5fb7d5dbccd41fa8e98d472e9398bb4df04bed"
   },
   "registries": {
     "judges": ".chrono-harness/judges-macos-aarch64.json",
@@ -165,7 +165,7 @@
         "id": "chrono-harness",
         "location": ".chrono-harness/bin/chrono-harness",
         "presence": "present",
-        "sha256": "0d099fe80233fc4c023ba209cd837fb92d2021fb7d1e092a4bc21f5e2532d949"
+        "sha256": "0662340b0474c30d82dd14ac7d5fb7d5dbccd41fa8e98d472e9398bb4df04bed"
       },
       {
         "id": "chrono-judge-ci",
@@ -183,7 +183,7 @@
         "id": "chrono-worktree",
         "location": ".chrono-harness/bin/chrono-worktree",
         "presence": "present",
-        "sha256": "af2b4911ae8c3042f4d7f20b32943264411d1c0a6f80c0f1af5de29ffd79cce9"
+        "sha256": "54551c3004b76f6b3befb97527a6a6e47287507399877f326861a066338ee2b1"
       },
       {
         "id": "chrono-inputs",
@@ -207,7 +207,7 @@
         "id": "chrono-host-bootstrap",
         "location": ".chrono-harness/bin/chrono-host-bootstrap",
         "presence": "present",
-        "sha256": "727565b267869ed0e7df9295157fd0814cdb374fee7cd2403daea841a47daff4"
+        "sha256": "ed6c45cead3fa520d7a5f8866726dcf0805ea11a1d4ddccd2e27decae28aaccd"
       },
       {
         "id": "mise",
