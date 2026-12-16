@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eu
+script=${1:-"scaffold/.chrono-harness/{% import 'render-tools.jinja' as render with context %}{% if render.managed %}setup-maintenance.sh{% endif %}.jinja"}
+git() {
+    case "$*" in
+        "rev-parse --show-toplevel") pwd -P ;;
+        "rev-parse --absolute-git-dir") printf '%s\n' "$metadata" ;;
+        "rev-parse --path-format=absolute --git-common-dir") printf '%s\n' "/main/.git" ;;
+        "ls-files --error-unmatch -- .chrono-harness/worktree.json .chrono-harness/cleanup.json .chrono-harness/maintenance-worker.toml")
+            return "$tracked" ;;
+        "diff --quiet HEAD -- .chrono-harness/worktree.json .chrono-harness/cleanup.json .chrono-harness/maintenance-worker.toml")
+            return "$changed" ;;
+        *) return 88 ;;
+    esac
+}
+mise() {
+    [ "$*" = 'exec -- chrono-worktree host-maintenance-install --host-root . --label-prefix chrono.worktree --worker-pin .chrono-harness/maintenance-worker.toml' ] || return 89
+    printf 'install\n'
+    return "$manager"
+}
+verify_install() {
+    metadata=$1 tracked=$2 changed=$3 manager=$4
+    code=0
+    output=$(. "$script" 2>&1) || code=$?
+    if [ "$code" != "$5" ] || [ "$output" != "$6" ]; then
+        printf 'case %s expected %s %s got %s %s\n' "$*" "$5" "$6" "$code" "$output" >&2
+        exit 1
+    fi
+}
+unset CI GITHUB_ACTIONS
+verify_install /main/.git 0 0 0 0 install
+verify_install /main/.git 0 0 17 17 install
+verify_install /main/.git/worktrees/task 0 0 0 0 ''
+(CI=1 verify_install /main/.git 0 0 0 0 '')
+(GITHUB_ACTIONS=true verify_install /main/.git 0 0 0 0 '')
+verify_install /main/.git 1 0 0 0 'Commit the maintenance inputs and rerun setup.'
+verify_install /main/.git 0 1 0 0 'Commit the maintenance inputs and rerun setup.'
+verify_install /main/.git 0 128 0 128 ''

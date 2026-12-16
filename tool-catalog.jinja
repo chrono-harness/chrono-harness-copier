@@ -61,8 +61,8 @@
 {% else %}{{ throw(message="Invalid installed release checksum") }}{% endif %}
 {% else %}{{ PLATFORM["checksum"] }}{% endif %}
 {%- endraw %}{%- endset -%}
-{%- macro pins() -%}
-{% for command, record in catalog.items() if command in selected_tools %}
+{%- macro pins(commands=selected_tools) -%}
+{% for command, record in catalog.items() if command in commands %}
 [tools."http:{{ command }}"]
 version = "{{ record[1] }}"
 bin = "{{ command }}"
