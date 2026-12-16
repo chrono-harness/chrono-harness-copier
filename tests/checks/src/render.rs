@@ -752,6 +752,20 @@ fn platform_registry(host: &Path, manifest: &Value) -> Result<()> {
 fn tools(samples: &Samples) -> Result<()> {
     let full = samples.host("default");
     let selected = samples.host("selected");
+    for host in [&full, &samples.host("retained-release")] {
+        let registry = read(host, FILEMAP)?;
+        let timer = item(
+            &registry["files"],
+            "path",
+            ".chrono-harness/setup-maintenance.sh",
+        )?;
+        ensure!(
+            timer["verification"] == json!({
+                "role": "program",
+                "roots": [{"path": ".chrono-harness/ci/host_adapters.rs", "operation": "verify.host-adapters"}]
+            })
+        );
+    }
     let config = toml(&full, MANIFEST)?;
     let tools = &config["tools"];
     platform_registry(&full, tools)?;

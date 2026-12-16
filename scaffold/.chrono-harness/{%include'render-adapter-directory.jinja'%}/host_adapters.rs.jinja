@@ -4,7 +4,8 @@
 {%- set install_command = 'sh .chrono-harness/install-tools.sh' -%}
 {%- set locked_roadmap = manage_roadmap and roadmap_actions_lock | default(false) -%}
 {%- set verify_ci = strict_host_adapters.ci_tools is defined -%}
-{%- set basic_setup_length = 2 if local_check_retention else 1 -%}
+{%- set final_steps = ([tools.retention_setup_command] if local_check_retention else []) + (['sh .chrono-harness/setup-maintenance.sh'] if render.managed else []) -%}
+{%- set basic_setup_length = 1 + final_steps | length -%}
 //! Deployment checks for the files selected by this host.
 #![allow(unexpected_cfgs)]
 #[cfg(not(verus_keep_ghost))]
@@ -54,13 +55,13 @@ pub fn requires_success(needs_id: &String, predecessor: &String, explicit_if: bo
 pub fn setup_sequence(commands: &[String], instructions: bool) -> (accepted: bool)
     ensures accepted == (commands.len() == (if instructions { {{ basic_setup_length + 1 }}usize } else { {{ basic_setup_length }}usize })
         && commands@[0]@ == "{{ install_command }}"@
-        && (!instructions || commands@[1]@ == "mise exec -- chrono-instructions sync-rules --host-root ."@){% if local_check_retention %}
-        && commands@[commands@.len() - 1]@ == "{{ tools.retention_setup_command }}"@{% endif %}),
+        && (!instructions || commands@[1]@ == "mise exec -- chrono-instructions sync-rules --host-root ."@){% for step in final_steps %}
+        && commands@[commands@.len() - {{ loop.revindex }}]@ == "{{ step }}"@{% endfor %}),
 {
     if commands.len() != (if instructions { {{ basic_setup_length + 1 }}usize } else { {{ basic_setup_length }}usize }) { return false; }
     commands[0] == "{{ install_command }}".to_string() && (!instructions
-        || commands[1] == "mise exec -- chrono-instructions sync-rules --host-root .".to_string()){% if local_check_retention %}
-        && commands[commands.len() - 1] == "{{ tools.retention_setup_command }}".to_string(){% endif %}
+        || commands[1] == "mise exec -- chrono-instructions sync-rules --host-root .".to_string()){% for step in final_steps %}
+        && commands[commands.len() - {{ loop.revindex }}] == "{{ step }}".to_string(){% endfor %}
 }
 
 pub fn mise_manifest() -> (s: &'static str) {
@@ -126,6 +127,19 @@ pub fn deployed_installation_check() -> (source: &'static str) {
     include_str!("../check-installation.sh")
 }
 {% endif %}
+{% if render.managed %}
+{% set timer %}{% include "scaffold/.chrono-harness/{% import 'render-tools.jinja' as render with context %}{% if render.managed %}setup-maintenance.sh{% endif %}.jinja" %}{% endset -%}
+{% set timer_hash = timer | hash('sha256') -%}
+pub fn deployed_maintenance() -> (source: &'static str) {
+    include_str!("../setup-maintenance.sh")
+}
+
+pub fn maintenance_digest_matches(digest: &String) -> (accepted: bool)
+    ensures accepted == (digest@ == "{{ timer_hash }}"@),
+{
+    *digest == "{{ timer_hash }}".to_string()
+}
+{% endif %}
 pub fn deployed_tool_installer() -> (source: &'static str) {
     include_str!("../install-tools.sh")
 }
@@ -182,6 +196,12 @@ mod native {
             installer_digest_matches(&digest),
             "install-tools.sh differs from the selected template"
         );
+{% if render.managed %}        let timer = Sha256::digest(deployed_maintenance().as_bytes())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+        assert!(maintenance_digest_matches(&timer), "setup-maintenance.sh differs from the selected template");
+{% endif %}
     }
 {% endif %}{% if selected_commands %}
     fn when_selected(condition: &str, installed: &str, pinned: &str) -> String {
@@ -595,11 +615,17 @@ mod native {
             ),
             selected
         ));
-{% if local_check_retention %}        assert!(!setup_matches(
-            &original.replace("{{ tools.retention_setup_command }}", "true"),
+{% for step in final_steps %}        assert!(!setup_matches(
+            &original.replace("{{ step }}", "true"),
             selected
         ));
-        let install_only = "[tools]\n[tasks.harness-setup]\nrun = ['{{ install_command }}', '{{ tools.retention_setup_command }}']";
+{% endfor %}{% if final_steps %}        let install_only = "[tools]\n[tasks.harness-setup]\nrun = ['{{ install_command }}'{% for step in final_steps %}, '{{ step }}'{% endfor %}]";
+        assert!(!setup_matches("[tools]\n[tasks.harness-setup]\nrun = '{{ install_command }}'", false));
+{% if final_steps | length > 1 %}        assert!(!setup_matches(
+            "[tools]\n[tasks.harness-setup]\nrun = ['{{ install_command }}'{% for step in final_steps | reverse %}, '{{ step }}'{% endfor %}]",
+            false
+        ));
+{% endif %}
 {% else %}        let install_only =
             "[tools]\n[tasks.harness-setup]\nrun = '{{ install_command }}'";
 {% endif %}        assert!(setup_matches(install_only, false));
