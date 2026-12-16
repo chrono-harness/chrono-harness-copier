@@ -196,8 +196,10 @@ worktree_maintenance:
   type: bool
   when: >-
     {%- import 'render-tools.jinja' as render with context -%}
+    {{ render.full }}
+  default: >-
+    {%- import 'render-tools.jinja' as render with context -%}
     {{ render.registered_check }}
-  default: true
   help: "{{ messages.worktree_maintenance }}"
 repository:
   type: str
