@@ -6,7 +6,8 @@
 chrono_receipt = '{{ "{{ config_root }}" }}/.chrono-harness/state/tool-selection/versions.toml'
 chrono_pins = '{{ "{{ config_root }}" }}/.config/mise/conf.d/chrono-harness.toml'
 chrono_request = '{{ "{{ config_root }}" }}/.chrono-harness/installer/request.json'
-chrono_selection = {{ tools.current_receipt | replace('\n', '') | to_json }}
+chrono_snapshot = {{ tools.current_receipt | replace('\n', '') | to_json }}
+chrono_selection = '{% raw %}{% if vars.chrono_snapshot %}{{ vars.chrono_receipt }}{% endif %}{% endraw %}'
 {% for command in commands -%}
 selected_{{ command | replace('-', '_') }} = {{ tools.installed_version | replace('COMMAND', command) | replace('\n', '') | to_json }}
 {% endfor %}

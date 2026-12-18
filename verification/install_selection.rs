@@ -81,7 +81,7 @@ fn check_install_requests() {
     assert!(request.contains("render.channel_for(command, tool_versions, tool_install_channels)"));
     assert!(request.contains(r#""bind_receipt_inputs": true"#));
     let selected = include_str!("../scaffold/.config/mise/conf.d/{% import 'render-tools.jinja' as render with context %}{% if render.install %}selected-chrono-harness.toml{% endif %}.jinja");
-    assert!(selected.contains("chrono_selection = {{ tools.current_receipt"));
+    assert!(selected.contains("chrono_snapshot = {{ tools.current_receipt"));
     // The host adapter checks the complete rendered expression. Bind its
     // conjunction to the verified selection policy, assuming mise supplies
     // the two file digests.

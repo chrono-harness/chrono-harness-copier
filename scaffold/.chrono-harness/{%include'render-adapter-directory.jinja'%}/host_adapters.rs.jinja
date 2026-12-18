@@ -218,7 +218,7 @@ mod native {
         } else {
             (
                 "hash",
-                format!(r#"read_toml(path=vars.chrono_selection)["{command}"][{index}]"#),
+                format!(r#"data["{command}"][{index}]"#),
                 "checksum",
             )
         };
@@ -239,12 +239,17 @@ mod native {
         let end = "{% raw %}{% endif %}{% endraw %}";
         let otherwise = "{% raw %}{% else %}{% endraw %}";
         let inner = format!("{assign}{check}{yes}{otherwise}{no}{end}");
+        let read = concat!(
+{% raw %}            "{% set data = read_toml(path=vars.chrono_receipt) %}",
+            "{% set digest = vars.chrono_receipt | hash_file(len=64) %}",
+            r#"{% if digest != vars.chrono_snapshot %}{{ throw(message="Installed selection changed while reading") }}{% endif %}"#
+{% endraw %}        );
         if is_version {
-            let file = "{% raw %}{% if vars.chrono_selection %}{% set data = read_toml(path=vars.chrono_selection) %}{% endif %}{% endraw %}";
+            let file = format!("{% raw %}{{% if vars.chrono_selection %}}{read}{{% endif %}}{% endraw %}");
             let has = format!(r#"{% raw %}{{% if data is defined and "{command}" in data %}}{% endraw %}"#);
             format!("{file}{has}{inner}{end}{fallback}")
         } else {
-            when_selected("SELECTED", &inner, &fallback)
+            when_selected("SELECTED", &format!("{read}{inner}"), &fallback)
         }
     }
 
@@ -261,14 +266,19 @@ mod native {
         );
         assert_eq!(
             document["vars"]["chrono_selection"].as_str(),
+            Some("{% raw %}{% if vars.chrono_snapshot %}{{ vars.chrono_receipt }}{% endif %}{% endraw %}")
+        );
+        assert_eq!(
+            document["vars"]["chrono_snapshot"].as_str(),
             Some(concat!(
 {% raw %}                "{% if vars.chrono_receipt is exists %}",
+                "{% set snapshot = vars.chrono_receipt | hash_file(len=64) %}",
                 "{% set receipt = read_toml(path=vars.chrono_receipt) %}",
                 r#"{% if "_chrono_pins_sha256" in receipt and "_chrono_request_sha256" in receipt %}"#,
                 "{% set pins = read_file(path=vars.chrono_pins) | hash(len=64) %}",
                 "{% set request = read_file(path=vars.chrono_request) | hash(len=64) %}",
                 r#"{% if receipt["_chrono_pins_sha256"] == pins and receipt["_chrono_request_sha256"] == request %}"#,
-                "{{ vars.chrono_receipt }}{% endif %}{% endif %}{% endif %}"
+                "{{ snapshot }}{% endif %}{% endif %}{% endif %}"
 {% endraw %}            ))
         );
         assert_eq!(
