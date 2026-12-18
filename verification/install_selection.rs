@@ -15,6 +15,12 @@ pub(crate) fn selection(disabled: bool, has_override: bool) -> (action: Selectio
     else { Selection::Configured }
 }
 
+pub(crate) fn use_receipt(pins_match: bool, request_matches: bool) -> (use_record: bool)
+    ensures use_record == (pins_match && request_matches),
+{
+    pins_match && request_matches
+}
+
 #[derive(Clone, Copy)]
 enum Platform { Linux, Mac }
 
@@ -73,6 +79,17 @@ fn check_install_requests() {
     assert!(updated.contains(r#"rendered.join(".chrono-harness/installer/request.json")"#));
     let request = include_str!("../scaffold/.chrono-harness/{%include'render-installer-directory.jinja'%}/request.json.jinja");
     assert!(request.contains("render.channel_for(command, tool_versions, tool_install_channels)"));
+    assert!(request.contains(r#""bind_receipt_inputs": true"#));
+    let selected = include_str!("../scaffold/.config/mise/conf.d/{% import 'render-tools.jinja' as render with context %}{% if render.install %}selected-chrono-harness.toml{% endif %}.jinja");
+    assert!(selected.contains("chrono_selection = {{ tools.current_receipt"));
+    // The host adapter checks the complete rendered expression. Bind its
+    // conjunction to the verified selection policy, assuming mise supplies
+    // the two file digests.
+    let catalog = include_str!("../tool-catalog.jinja");
+    assert!(catalog.contains(r#"{% if receipt["_chrono_pins_sha256"] == pins and receipt["_chrono_request_sha256"] == request %}"#));
+    assert_eq!([use_receipt(false, false), use_receipt(false, true),
+                use_receipt(true, false), use_receipt(true, true)],
+               [false, false, false, true]);
     let render_tools = include_str!("../render-tools.jinja");
     assert!(render_tools.contains("set install = policy.setup[not not install_features, not not generate_check, reports, native]"));
     assert!(render_tools.contains("{%- if install -%}install-tools.sh{%- endif -%}"));
