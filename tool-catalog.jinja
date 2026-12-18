@@ -32,12 +32,24 @@
     'chrono-instructions': '478a7567952feec2842d321b13beeb08ecdb8d3a',
     'chrono-pr': 'bb036f11f6e87885e1e7f783e811d12a2c39a88e',
 } -%}
-{# The installed selection contains [version, Linux SHA-256, macOS SHA-256]. #}
+{# Each selection is scoped to the two files used by install-mise. #}
 {%- set release_platforms = [('linux-x64', 'linux-x86_64', 1), ('macos-arm64', 'macos-aarch64', 2)] -%}
 {%- set version_pattern = '^[0-9]+[.][0-9]+[.][0-9]+(-[A-Za-z0-9-]+([.][A-Za-z0-9-]+)*)?$' -%}
 {%- set checksum_pattern = '^sha256:[a-f0-9]{64}$' -%}
+{%- set current_receipt -%}{% raw -%}
+{% if vars.chrono_receipt is exists %}
+{% set receipt = read_toml(path=vars.chrono_receipt) %}
+{% if "_chrono_pins_sha256" in receipt and "_chrono_request_sha256" in receipt %}
+{% set pins = read_file(path=vars.chrono_pins) | hash(len=64) %}
+{% set request = read_file(path=vars.chrono_request) | hash(len=64) %}
+{% if receipt["_chrono_pins_sha256"] == pins and receipt["_chrono_request_sha256"] == request %}
+{{ vars.chrono_receipt }}
+{% endif %}
+{% endif %}
+{% endif %}
+{%- endraw %}{%- endset -%}
 {%- set installed_version -%}{% raw -%}
-{% if vars.chrono_selection is exists %}
+{% if vars.chrono_selection %}
 {% set data = read_toml(path=vars.chrono_selection) %}
 {% endif %}
 {% if data is defined and "COMMAND" in data %}

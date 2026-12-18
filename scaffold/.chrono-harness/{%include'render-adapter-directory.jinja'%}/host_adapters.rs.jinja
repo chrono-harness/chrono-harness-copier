@@ -240,7 +240,7 @@ mod native {
         let otherwise = "{% raw %}{% else %}{% endraw %}";
         let inner = format!("{assign}{check}{yes}{otherwise}{no}{end}");
         if is_version {
-            let file = "{% raw %}{% if vars.chrono_selection is exists %}{% set data = read_toml(path=vars.chrono_selection) %}{% endif %}{% endraw %}";
+            let file = "{% raw %}{% if vars.chrono_selection %}{% set data = read_toml(path=vars.chrono_selection) %}{% endif %}{% endraw %}";
             let has = format!(r#"{% raw %}{{% if data is defined and "{command}" in data %}}{% endraw %}"#);
             format!("{file}{has}{inner}{end}{fallback}")
         } else {
@@ -252,8 +252,24 @@ mod native {
     fn installed_assets_use_the_verified_platforms() {
         let document: toml::Value = toml::from_str(installed_config()).unwrap();
         assert_eq!(
-            document["vars"]["chrono_selection"].as_str(),
+            document["vars"]["chrono_receipt"].as_str(),
             Some("{% raw %}{{ config_root }}{% endraw %}/.chrono-harness/state/tool-selection/versions.toml")
+        );
+        assert_eq!(
+            document["vars"]["chrono_request"].as_str(),
+            Some("{% raw %}{{ config_root }}{% endraw %}/.chrono-harness/installer/request.json")
+        );
+        assert_eq!(
+            document["vars"]["chrono_selection"].as_str(),
+            Some(concat!(
+{% raw %}                "{% if vars.chrono_receipt is exists %}",
+                "{% set receipt = read_toml(path=vars.chrono_receipt) %}",
+                r#"{% if "_chrono_pins_sha256" in receipt and "_chrono_request_sha256" in receipt %}"#,
+                "{% set pins = read_file(path=vars.chrono_pins) | hash(len=64) %}",
+                "{% set request = read_file(path=vars.chrono_request) | hash(len=64) %}",
+                r#"{% if receipt["_chrono_pins_sha256"] == pins and receipt["_chrono_request_sha256"] == request %}"#,
+                "{{ vars.chrono_receipt }}{% endif %}{% endif %}{% endif %}"
+{% endraw %}            ))
         );
         assert_eq!(
             document["vars"]["chrono_pins"].as_str(),

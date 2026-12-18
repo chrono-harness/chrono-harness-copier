@@ -160,6 +160,7 @@ fn installer(samples: &Samples) -> Result<()> {
         ensure!(fs::read(host.join(INSTALLER).join("fetch.sh"))? == fetch);
         ensure!(
             r["selection"] == "receipt"
+                && r["bind_receipt_inputs"] == true
                 && r["bind_registered"] == host.join(CONFIG).is_file()
                 && r["resolver"] == request["resolver"]
                 && commands(&r, &pins["tools"])?
