@@ -32,13 +32,31 @@
     'chrono-instructions': '478a7567952feec2842d321b13beeb08ecdb8d3a',
     'chrono-pr': 'bb036f11f6e87885e1e7f783e811d12a2c39a88e',
 } -%}
-{# The installed selection contains [version, Linux SHA-256, macOS SHA-256]. #}
+{# Each selection is scoped to the two files used by install-mise. #}
 {%- set release_platforms = [('linux-x64', 'linux-x86_64', 1), ('macos-arm64', 'macos-aarch64', 2)] -%}
 {%- set version_pattern = '^[0-9]+[.][0-9]+[.][0-9]+(-[A-Za-z0-9-]+([.][A-Za-z0-9-]+)*)?$' -%}
 {%- set checksum_pattern = '^sha256:[a-f0-9]{64}$' -%}
+{%- set current_receipt -%}{% raw -%}
+{% if vars.chrono_receipt is exists %}
+{% set snapshot = vars.chrono_receipt | hash_file(len=64) %}
+{% set receipt = read_toml(path=vars.chrono_receipt) %}
+{% if "_chrono_pins_sha256" in receipt and "_chrono_request_sha256" in receipt %}
+{% set pins = read_file(path=vars.chrono_pins) | hash(len=64) %}
+{% set request = read_file(path=vars.chrono_request) | hash(len=64) %}
+{% if receipt["_chrono_pins_sha256"] == pins and receipt["_chrono_request_sha256"] == request %}
+{{ snapshot }}
+{% endif %}
+{% endif %}
+{% endif %}
+{%- endraw %}{%- endset -%}
+{%- set read_selection -%}{% raw -%}
+{% set data = read_toml(path=vars.chrono_receipt) %}
+{% set digest = vars.chrono_receipt | hash_file(len=64) %}
+{% if digest != vars.chrono_snapshot %}{{ throw(message="Installed selection changed while reading") }}{% endif %}
+{%- endraw %}{%- endset -%}
 {%- set installed_version -%}{% raw -%}
-{% if vars.chrono_selection is exists %}
-{% set data = read_toml(path=vars.chrono_selection) %}
+{% if vars.chrono_selection %}
+{% endraw %}{{ read_selection }}{% raw %}
 {% endif %}
 {% if data is defined and "COMMAND" in data %}
 {% set version = data["COMMAND"][0] %}
@@ -55,7 +73,8 @@
 {%- endraw %}{%- endset -%}
 {%- set selected_checksum -%}{% raw -%}
 {% if SELECTED %}
-{% set hash = read_toml(path=vars.chrono_selection)["COMMAND"][INDEX] %}
+{% endraw %}{{ read_selection }}{% raw %}
+{% set hash = data["COMMAND"][INDEX] %}
 {% if hash is matching(pat="{% endraw %}{{ checksum_pattern }}{% raw %}") %}
 {{ hash }}
 {% else %}{{ throw(message="Invalid installed release checksum") }}{% endif %}
