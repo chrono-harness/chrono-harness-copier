@@ -6,9 +6,9 @@ git() {
         "rev-parse --show-toplevel") pwd -P ;;
         "rev-parse --absolute-git-dir") printf '%s\n' "$metadata" ;;
         "rev-parse --path-format=absolute --git-common-dir") printf '%s\n' "/main/.git" ;;
-        "ls-files --error-unmatch -- .chrono-harness/worktree.json .chrono-harness/cleanup.json .chrono-harness/maintenance-worker.toml")
+        "ls-files --error-unmatch -- .chrono-harness/config.json .chrono-harness/worktree.json .chrono-harness/cleanup.json .chrono-harness/maintenance-worker.toml")
             return "$tracked" ;;
-        "diff --quiet HEAD -- .chrono-harness/worktree.json .chrono-harness/cleanup.json .chrono-harness/maintenance-worker.toml")
+        "diff --quiet HEAD -- .chrono-harness/config.json .chrono-harness/worktree.json .chrono-harness/cleanup.json .chrono-harness/maintenance-worker.toml")
             return "$changed" ;;
         *) return 88 ;;
     esac
@@ -37,3 +37,4 @@ verify_install /main/.git/worktrees/task 0 0 0 0 ''
 verify_install /main/.git 1 0 0 0 'Commit the maintenance inputs and rerun setup.'
 verify_install /main/.git 0 1 0 0 'Commit the maintenance inputs and rerun setup.'
 verify_install /main/.git 0 128 0 128 ''
+verify_install /main/.git 128 0 0 128 ''

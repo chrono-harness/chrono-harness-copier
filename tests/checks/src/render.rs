@@ -792,6 +792,19 @@ fn tools(samples: &Samples) -> Result<()> {
     let worker = toml(&full, ".chrono-harness/maintenance-worker.toml")?;
     ensure!(worker["tools"] == json!({"http:chrono-worktree": tools["http:chrono-worktree"]}));
     let disabled = samples.host("no-maintenance");
+    let custom = samples.host("no-check");
+    for host in [custom.as_path(), Path::new(".")] {
+        ensure!(
+            read(host, ".chrono-harness/worktree.json")?["automatic_cleanup"]
+                == ".chrono-harness/cleanup.json"
+        );
+        ensure!(read(host, ".chrono-harness/cleanup.json")? == cleanup);
+        ensure!(toml(host, ".chrono-harness/maintenance-worker.toml")? == worker);
+        ensure!(
+            toml(host, MANIFEST)?["tasks"]["harness-setup"]["run"]
+                == config["tasks"]["harness-setup"]["run"]
+        );
+    }
     ensure!(
         read(&disabled, ".chrono-harness/worktree.json")?
             .get("automatic_cleanup")
