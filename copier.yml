@@ -3,8 +3,18 @@ _subdirectory: scaffold
 _preserve_symlinks: true
 _skip_if_exists:
   - .chrono-harness/rules.json
-  - "{% import 'render-tools.jinja' as render with context %}{% if render.managed and not render.registered_check %}.chrono-harness/worktree.json{% endif %}"
-  - "{% import 'render-tools.jinja' as render with context %}{% if render.managed and not render.registered_check %}.chrono-harness/cleanup.json{% endif %}"
+  # Copier checks deleted paths before loading answers. Only the copy step can
+  # decide whether existing maintenance files belong to a custom check.
+  - >-
+    {%- if features is defined -%}
+    {%- import 'render-tools.jinja' as render with context -%}
+    {%- if render.managed and not render.registered_check -%}.chrono-harness/worktree.json{%- endif -%}
+    {%- endif -%}
+  - >-
+    {%- if features is defined -%}
+    {%- import 'render-tools.jinja' as render with context -%}
+    {%- if render.managed and not render.registered_check -%}.chrono-harness/cleanup.json{%- endif -%}
+    {%- endif -%}
 _answers_file: .chrono-harness/template-answers.yml
 published_instruction_feeds:
   type: yaml
