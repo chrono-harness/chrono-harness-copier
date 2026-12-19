@@ -51,7 +51,7 @@ github_templates: true
 language: en
 local_check_retention: false
 manage_roadmap: true
-native_check_keep_seconds: 0
+native_check_keep_seconds: 86400
 portable_guides: false
 project_guide: ''
 publisher_workflow: Release
@@ -70,3 +70,4 @@ roadmap_actions_lock: false
 strict_host_adapters: {}
 tool_install_channels: pinned
 tool_versions: {}
+worktree_maintenance: true

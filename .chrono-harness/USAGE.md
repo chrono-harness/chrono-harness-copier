@@ -12,6 +12,13 @@ Setup refreshes the root guide using [rules.json](rules.json). This host selects
 
 To inspect a specific PR, run `mise exec -- chrono-pr pr-status --pr NUMBER --head-sha SHA`. PR commands print any relevant local reminder on stderr.
 
+<a id="本地维护"></a>
+## Local maintenance
+
+Setup in a primary checkout installs the pinned [Worktree worker](maintenance-worker.toml). Every two hours it applies [the host policy](cleanup.json). A managed worktree needs six idle hours and successful preservation before removal. The original branch remains and recovery branches start with `retained/`. Native check directories retain their 86,400-second window.
+
+CI and linked worktrees skip installation. To skip once, run `CHRONO_WORKTREE_TIMER=off mise run harness-setup`. To uninstall an existing service, run `mise exec -- chrono-worktree host-maintenance-uninstall --host-root . --label-prefix chrono.worktree` from the primary checkout. Keep setting the opt-out for future installations.
+
 <a id="本仓验证"></a>
 ## Verify the template
 

@@ -18,6 +18,12 @@
 
 需要查询指定 PR 时，运行 `mise exec -- chrono-pr pr-status --pr NUMBER --head-sha SHA`。有相关本地提醒时，PR 命令会在标准错误流中附上一行提示。
 
+## 本地维护
+
+在主检出运行 `mise run harness-setup` 会安装固定的 [Worktree](maintenance-worker.toml)，每两小时按[本仓策略](cleanup.json)维护。受管工作树连续空闲六小时且保全成功后才可回收。原分支不删除，恢复分支以 `retained/` 开头。原有原生检查目录保留 86400 秒。
+
+CI 和关联检出跳过安装。本次跳过用 `CHRONO_WORKTREE_TIMER=off mise run harness-setup`。卸载已有服务时在主检出运行 `mise exec -- chrono-worktree host-maintenance-uninstall --host-root . --label-prefix chrono.worktree`，后续安装继续设置跳过变量。
+
 ## 本仓验证
 
 模板选项在 `copier.yml`，生成宿主的文件在 `scaffold/`，模板自身的检查在 `tests/`。从仓库根目录运行 `./tests/check.sh` 验证生成结果、路线图和发布流程。
