@@ -2,6 +2,9 @@ name: 报告缺陷
 description: 现有行为与预期不符。
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: "[English](?template=bug.yml)"
   - type: textarea
     id: observed
     attributes:

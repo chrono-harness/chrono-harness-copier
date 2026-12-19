@@ -2,6 +2,9 @@ name: 提出改进
 description: 提出新功能、工程任务或跨仓路线图。
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: "[English](?template=enhancement.yml)"
   - type: textarea
     id: need
     attributes:

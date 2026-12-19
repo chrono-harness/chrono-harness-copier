@@ -2,6 +2,9 @@ name: Report a bug
 description: Report behavior that differs from what you expected.
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: "[简体中文](?template=bug.zh-CN.yml)"
   - type: textarea
     id: observed
     attributes:

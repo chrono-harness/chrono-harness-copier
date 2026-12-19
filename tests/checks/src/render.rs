@@ -273,10 +273,16 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
         } else {
             path.with_extension(format!("en.{ext}"))
         };
-        let source = fs::read(&path)?;
+        let source = fs::read_to_string(&path)?;
+        let name = path.file_name().unwrap().to_str().unwrap();
+        let localized = if name.contains(".zh-CN.") {
+            source.replace(&name.replace(".zh-CN.", "."), &name.replace(".zh-CN.", ".en."))
+        } else {
+            source.replace(&name.replace(&format!(".{ext}"), &format!(".zh-CN.{ext}")), name)
+        };
         ensure!(
-            fs::read(full.join(&path))? == source
-                && fs::read(chinese.join(alternate))? == source
+            fs::read_to_string(full.join(&path))? == source
+                && fs::read_to_string(chinese.join(alternate))? == localized
                 && !empty.join(&path).exists()
         );
     }

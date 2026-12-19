@@ -2,6 +2,9 @@ name: Request an enhancement
 description: Propose a feature, engineering task or cross-repository roadmap.
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: "[简体中文](?template=enhancement.zh-CN.yml)"
   - type: textarea
     id: need
     attributes:
