@@ -6,6 +6,10 @@ case "$(/usr/bin/uname -sm)" in
 esac
 entry=$(command -p realpath -- "$0") || exit $?
 installer=${entry%/*}/installer
+request=request.json
+if [ -f "$installer/tools-only.json" ] && [ ! -e .chrono-harness/config.json ] && [ ! -L .chrono-harness/config.json ]; then
+    request=tools-only.json
+fi
 . "$installer/fetch.sh"
 CHRONO_PUBLIC_SH_ENTRY=$0 run_release_tool distribution v0.1.16-alpha.1 "chrono-distribution-$platform" "$digest" \
-    install-mise --host-root . --request-root "$installer" --request request.json
+    install-mise --host-root . --request-root "$installer" --request "$request"

@@ -50,6 +50,6 @@
 {% if render.registered_check -%}
   "registry_commands": {"selector_linux": 98, "selector_macos": 105, "programs": 113},
 {% endif -%}
-  "bind_registered": {{ render.registered_check | to_json }},
+  "bind_registered": {{ (render.registered_check or (render.managed and not tools_only | default(false))) | to_json }},
   "resolver": {{ install_resolver_artifact | to_json }}
 }

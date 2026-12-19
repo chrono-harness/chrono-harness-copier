@@ -62,7 +62,7 @@ fn check_install_requests() {
     let directory = include_str!("../render-installer-directory.jinja");
     assert!(directory.contains("tools.selected_tools | select('in', tools.catalog) | list"));
     assert!(template.contains(r#"{% include ".chrono-harness/install-tools.sh" -%}"#));
-    assert!(launcher.contains(r#"install-mise --host-root . --request-root "$installer" --request request.json"#));
+    assert!(launcher.contains(r#"install-mise --host-root . --request-root "$installer" --request "$request""#));
     let workflow = include_str!("../.github/workflows/base-tools.yml");
     let paths: Vec<_> = workflow.lines().filter_map(|line| line.trim().strip_prefix("paths: [")).collect();
     assert_eq!(paths.len(), 2);

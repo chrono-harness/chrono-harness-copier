@@ -793,6 +793,12 @@ fn tools(samples: &Samples) -> Result<()> {
     ensure!(worker["tools"] == json!({"http:chrono-worktree": tools["http:chrono-worktree"]}));
     let disabled = samples.host("no-maintenance");
     let custom = samples.host("no-check");
+    let mut request = read(&custom, ".chrono-harness/installer/request.json")?;
+    ensure!(request["bind_registered"] == true);
+    request["bind_registered"] = json!(false);
+    ensure!(read(&custom, ".chrono-harness/installer/tools-only.json")? == request);
+    ensure!(text(&custom, ".chrono-harness/.gitignore")?.lines().any(|line| line == "/bin/"));
+    ensure!(!disabled.join(INSTALLER).join("tools-only.json").exists());
     for host in [custom.as_path(), Path::new(".")] {
         ensure!(
             read(host, ".chrono-harness/worktree.json")?["automatic_cleanup"]
