@@ -1,3 +1,4 @@
+{%- import 'render-tools.jinja' as render with context -%}
 {%- import 'tool-catalog.jinja' as tools with context -%}
 {%- set commands = tools.selected_tools | select('in', tools.catalog) | sort | list -%}
 {% if commands -%}
@@ -5,7 +6,12 @@
 [vars]
 chrono_receipt = '{{ "{{ config_root }}" }}/.chrono-harness/state/tool-selection/versions.toml'
 chrono_pins = '{{ "{{ config_root }}" }}/.config/mise/conf.d/chrono-harness.toml'
+{% if render.managed and not render.registered_check -%}
+chrono_host_config = '{{ "{{ config_root }}" }}/.chrono-harness/config.json'
+chrono_request = '{% raw %}{{ config_root }}/.chrono-harness/installer/{% if vars.chrono_host_config is exists %}request{% else %}tools-only{% endif %}.json{% endraw %}'
+{% else -%}
 chrono_request = '{{ "{{ config_root }}" }}/.chrono-harness/installer/request.json'
+{% endif -%}
 chrono_snapshot = {{ tools.current_receipt | replace('\n', '') | to_json }}
 chrono_selection = '{% raw %}{% if vars.chrono_snapshot %}{{ vars.chrono_receipt }}{% endif %}{% endraw %}'
 {% for command in commands -%}
