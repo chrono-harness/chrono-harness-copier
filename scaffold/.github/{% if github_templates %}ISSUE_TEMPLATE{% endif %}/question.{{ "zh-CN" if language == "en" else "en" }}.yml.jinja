@@ -1,0 +1,2 @@
+{% set form %}{% include ".github/ISSUE_TEMPLATE/question.zh-CN.yml" if language == "en" else ".github/ISSUE_TEMPLATE/question.yml" %}{% endset -%}
+{{ form if language == "en" else form | replace("question.zh-CN.yml", "question.yml") -}}

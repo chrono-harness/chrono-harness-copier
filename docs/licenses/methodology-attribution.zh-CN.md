@@ -1,5 +1,7 @@
 # 派生指令的来源、修改与许可
 
+[English](methodology-attribution.md)
+
 **本仓的指令经过修改、泛化和翻译，并非原指南的原样副本。** 原作版权为 Copyright 2026 The Omega Institute，采用 Apache License 2.0。[许可全文](trureturing-Apache-2.0.txt)提供中文译文，并完整保留原文和版权声明。
 
 来源为 [trureturing 在固定提交中的 CLAUDE.md](https://github.com/the-omega-institute/trureturing/blob/55f7968bb03b1422298d80fc65ac5291db9ad682/CLAUDE.md)。该提交的根目录没有 NOTICE 文件。历史逐条迁移记录归 Git／PR，不参与当前指令生成。

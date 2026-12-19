@@ -1,0 +1,2 @@
+{% set form %}{% include ".github/PULL_REQUEST_TEMPLATE.zh-CN.md" if language == "en" else ".github/PULL_REQUEST_TEMPLATE.md" %}{% endset -%}
+{{ form if language == "en" else form | replace("PULL_REQUEST_TEMPLATE.zh-CN.md", "PULL_REQUEST_TEMPLATE.md") -}}

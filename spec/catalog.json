@@ -4,11 +4,11 @@
   "requirements": [
     {
       "id": "copier/template-version-roadmap",
-      "title": "按模板版本安排和发布变更",
-      "behavior": "Copier 维护者用本产品的 GitHub 里程碑安排模板变更，按本产品独立版本发布已交付内容。模板采用者通过本仓 Release 和固定标签定位已公开的模板。",
+      "title": "Plan and publish changes by template version",
+      "behavior": "Copier maintainers schedule changes through this product’s GitHub milestones and publish delivered work under independent product versions. Adopters locate published templates using this repository’s Releases and fixed tags.",
       "acceptance": [
-        "产品仓在 dev 检查通过后发布预览。维护者指定本仓已公开的预览标签，核对来源与检查，从同一提交发布正式版。同一晋升请求可安全重放。",
-        "版本事项可从 GitHub 里程碑找到。发布后，使用方能从该版本的实际 Release 查询标签、固定提交和纳入的模板变化。"
+        "The product repository publishes a preview after dev checks pass. A maintainer selects a public preview tag from this repository, verifies the source and checks, and publishes a stable release from the same commit. Repeating the same promotion request is safe.",
+        "GitHub milestones identify the issues for a version. After publication, consumers can inspect the actual Release for its tag, pinned commit and included template changes."
       ],
       "requires": [],
       "evidence": [
@@ -17,14 +17,14 @@
     },
     {
       "id": "copier/component-update-pr",
-      "title": "由 Dependabot 更新下游固定的组件依赖",
-      "behavior": "选装的二进制发布方在本仓写入已验证的正式版安装配方。下游以固定 setup Action 的 Git 提交采用，Dependabot 直接在下游创建升级 PR。",
+      "title": "Update downstream component pins through Dependabot",
+      "behavior": "Participating binary publishers write verified stable installation recipes to this repository. Downstream projects pin the setup Action by Git commit. Dependabot opens upgrade pull requests directly in those projects.",
       "acceptance": [
-        "同一配方提交固定 Linux x86_64 和 macOS arm64 的版本、URL 和 SHA-256。",
-        "同一正式版本重复执行时复用原配方；拒绝同版摘要变化，晚到版本不能降级。",
-        "更新 PR 由 Dependabot 创建，下游从固定提交安装两个平台，回退 Action 的提交引用可恢复旧版。",
-        "宿主可关闭自动合并、维持原有策略或选用受限策略。受限策略只为经核实的单项稳定 npm 或 Cargo 同主版本次版本和补丁更新申请固定 head 自动合并。分组、0.x、工作流改动和证据不足时留给 Agent。",
-        "显式目标分支作为机器人分支里的目录后缀时，受限策略核对实际 PR 目标，只接受同一目录的对应清单或锁文件。"
+        "One recipe commit pins the version, URL and SHA-256 for both Linux x86_64 and macOS arm64.",
+        "Publishing the same stable version again reuses its recipe. A different digest for that version is rejected. A late version cannot cause a downgrade.",
+        "Dependabot creates the update PR. Downstream users install on both platforms from the pinned commit and can restore the previous version by reverting the Action reference.",
+        "Hosts may disable auto-merge, retain the existing policy or restrict it. The restricted policy requests auto-merge at a fixed head only for a verified single stable npm or Cargo minor or patch update within the same major version. An agent handles groups, 0.x releases, workflow changes and cases with insufficient evidence.",
+        "When the bot appends an explicit target branch to the directory in its branch name, the restricted policy checks the actual PR base and accepts only corresponding manifests or lockfiles in the same directory."
       ],
       "requires": [],
       "evidence": [
@@ -36,13 +36,13 @@
     },
     {
       "id": "copier/default-host-check",
-      "title": "默认宿主安装全套工具并执行登记式检查",
-      "behavior": "项目选用默认工具和检查后，本地与 GitHub 工作流根据固定 Git 端点的文件登记选择安装检查与宿主证明。已有项目可以继续选择其已登记的自定义命令。",
+      "title": "Install all tools and run registered checks by default",
+      "behavior": "When a project selects the default tools and checks, local and GitHub workflows select installation checks and host proofs using file registrations at fixed Git endpoints. Existing projects may keep their own registered commands.",
       "acceptance": [
-        "Linux 和 macOS 的默认 v4 工具登记保留版本查询和输入摘要。无调用方依赖版本特有功能时不生成版本限制。安装渠道与固定发行选择保持独立。",
-        "默认渲染的宿主包含全部选定工具和与渲染文件对应的机器登记。普通变更选中实际操作，新增未登记文件时报告路径并失败。共同退役的测试与生产者由末端 Workflow 判官核对既有收据，缺少登记的测试删除失败。",
-        "GitHub 输入覆盖首次提交、普通 push 和双亲 PR 合并提交。本地检查与远端检查都通过已安装的 runner 执行。",
-        "新建或更新宿主不提交编译产物。首装和重装按固定平台配方获取 Distribution 并核对 SHA-256，校验失败时停止，成功后由该程序查询 GitHub 发行。沿用显式授权或已有 gh 登录，无登录时保留公开安装路径。模板答案与选版收据不含凭据。"
+        "Default v4 tool registrations for Linux and macOS retain version probes and input digests. Generate no version constraints unless a consumer uses a version-specific feature. Installation channels and pinned release selections remain independent.",
+        "A default render includes all selected tools and machine registrations matching the rendered files. Ordinary changes select real operations. An unregistered file fails the check with its path. The final Workflow judge checks existing receipts when tests and producers retire together. Removing a test without registration fails.",
+        "GitHub inputs cover initial commits, ordinary pushes and two-parent PR merge commits. Both local and remote checks use the installed runner.",
+        "New and updated hosts commit no compiled artifacts. Initial installation and reinstallation fetch Distribution from the pinned platform recipe and verify SHA-256. A mismatch stops installation. On success Distribution queries GitHub Releases with explicit authorization, an existing gh login or public access when signed out. Answers and selection receipts contain no credentials."
       ],
       "requires": [],
       "evidence": [
@@ -52,12 +52,12 @@
     },
     {
       "id": "copier/rust-contracts",
-      "title": "为 Rust 生产决策选装逐函数契约检查",
-      "behavior": "安装维护者通过 rust_contracts 单独选择逐函数契约政策。选择后安装登记判官和 Verus。生成的登记式检查调度全仓契约核查。自有项目计划的维护者按所选语言的接入指南将生产单元与作用域操作绑定。",
+      "title": "Opt into per-function contracts for Rust production decisions",
+      "behavior": "Installation maintainers select per-function contracts separately with rust_contracts. This installs the registration judge and Verus. Generated registered checks schedule a repository-wide contract check. Maintainers with custom project plans follow the guide in their chosen language to bind production units to scoped operations.",
       "acceptance": [
-        "安装 Verus 的既有宿主升级后须显式选择才启用契约检查。",
-        "选择政策后生成的登记计划调度使用固定登记工具的操作，输入为配置入口，工具与已安装资产的输入边一致。",
-        "使用自有计划的宿主可安装同一工具和指南，在自己的业务测试计划中登记对应生产单元。"
+        "Existing hosts with Verus must explicitly enable contract checking after upgrading.",
+        "Selecting the policy generates a registered plan scheduling the pinned registration tool. The operation takes the configuration entry point as input. Tool input edges match the installed assets.",
+        "Hosts with custom plans can install the same tools and guidance and register the corresponding production units in their own application test plans."
       ],
       "requires": [
         "copier/default-host-check"
@@ -68,12 +68,12 @@
     },
     {
       "id": "copier/project-language",
-      "title": "选择项目语言",
-      "behavior": "新接入的项目默认使用英文，也可以选择简体中文。",
+      "title": "Choose a project language",
+      "behavior": "New projects default to English and may select Simplified Chinese.",
       "acceptance": [
-        "交互提示、生成的指南和贡献表单使用所选语言；安装同步相同语言的上游规则。",
-        "更新沿用已保存的语言，可显式修改，保留宿主追加内容。",
-        "选装 PR 工具时，两种语言的指南只在需要查看指定 PR 时引导用户查询，提醒随 PR 操作显示。日常任务和安装检查无需单独读取提醒。"
+        "Interactive prompts, generated guides and contribution forms use the selected language. Installation synchronizes upstream rules in the same language.",
+        "Updates reuse the saved language, allow an explicit change and preserve host additions.",
+        "When the PR tool is selected, guides in both languages direct users to query only when inspecting a specific PR. Reminders accompany PR operations. Routine tasks and installation checks require no separate reminder query."
       ],
       "requires": [
         "instructions/generate-host-guide"
