@@ -1,7 +1,10 @@
 _min_copier_version: "9.4.0"
 _subdirectory: scaffold
 _preserve_symlinks: true
-_skip_if_exists: [.chrono-harness/rules.json]
+_skip_if_exists:
+  - .chrono-harness/rules.json
+  - "{% import 'render-tools.jinja' as render with context %}{% if render.managed and not render.registered_check %}.chrono-harness/worktree.json{% endif %}"
+  - "{% import 'render-tools.jinja' as render with context %}{% if render.managed and not render.registered_check %}.chrono-harness/cleanup.json{% endif %}"
 _answers_file: .chrono-harness/template-answers.yml
 published_instruction_feeds:
   type: yaml
@@ -197,9 +200,7 @@ worktree_maintenance:
   when: >-
     {%- import 'render-tools.jinja' as render with context -%}
     {{ render.full }}
-  default: >-
-    {%- import 'render-tools.jinja' as render with context -%}
-    {{ render.registered_check }}
+  default: true
   help: "{{ messages.worktree_maintenance }}"
 repository:
   type: str

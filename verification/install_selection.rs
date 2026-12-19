@@ -134,6 +134,10 @@ fn check_deployed_recipes() {
         assert!(launcher.contains(&format!("'{host}') platform={asset}")));
     }
     let host = include_str!("../.config/mise/conf.d/chrono-harness.toml");
+    assert_eq!(
+        include_str!("../.chrono-harness/setup-maintenance.sh").trim_end(),
+        include_str!("../scaffold/.chrono-harness/{% import 'render-tools.jinja' as render with context %}{% if render.managed %}setup-maintenance.sh{% endif %}.jinja").trim_end()
+    );
     let bootstrap_version = host
         .split_once("[tools.\"http:chrono-host-bootstrap\"]\nversion = \"")
         .expect("missing bootstrap recipe").1
