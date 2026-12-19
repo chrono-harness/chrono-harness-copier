@@ -1,6 +1,8 @@
 {%- import 'render-tools.jinja' as render with context -%}
 # {{ repository ~ ' 工具入口' if repository and not portable_guides else '本仓工具入口' }}
 
+[English]({{ "USAGE.md" if language == "en" else "USAGE.en.md" }})
+
 组件的用途、开发仓库和示例见 [Chrono Harness 用户与开发者入口](https://github.com/chrono-harness/chrono-harness-main)。
 
 {% if portable_guides %}首次设置时从 origin 绑定仓库和默认分支。{% else %}开发分支为 `{{ dev_branch }}`，正式分支为 `main`。{% endif %}{% if features %}本仓选装 {% for feature in features %}`{{ feature }}`{% if not loop.last %}、{% endif %}{% endfor %}。{% endif %}

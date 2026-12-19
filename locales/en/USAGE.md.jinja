@@ -1,6 +1,8 @@
 {%- import 'render-tools.jinja' as render with context -%}
 # {{ repository ~ ' tool guide' if repository and not portable_guides else 'Project tool guide' }}
 
+[简体中文]({{ "USAGE.zh-CN.md" if language == "en" else "USAGE.md" }})
+
 Find components, repositories and examples in the [Chrono Harness project index](https://github.com/chrono-harness/chrono-harness-main).
 
 {% if portable_guides %}Setup binds the repository and default branch from origin.{% else %}Develop on `{{ dev_branch }}` and publish stable releases from `main`.{% endif %}{% if features %} Selected components: {% for feature in features %}`{{ feature }}`{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}

@@ -1,21 +1,22 @@
-# chrono-harness-copier 使用说明
+# Working on chrono-harness-copier
 
-组件的用途、开发仓库和示例见 [Chrono Harness 用户与开发者入口](https://github.com/chrono-harness/chrono-harness-main)。
+[简体中文](USAGE.zh-CN.md) · [Adopt the template](../README.md) · [Requirements](../spec/catalog.json)
 
-本仓维护供独立仓库选装工具的 Copier 模板。
+This repository maintains the Copier template for projects choosing Chrono Harness tools. See the [component index](https://github.com/chrono-harness/chrono-harness-main) for owners and examples. Develop against `dev` and promote stable releases to `main`. See [saved answers](template-answers.yml) for selected tools and the [contribution guide](https://github.com/chrono-harness/chrono-harness-instructions/blob/dev/docs/contributing.md) for collaboration.
 
-开发分支为 `dev`，正式分支为 `main`。已选组件见 [Copier 答案](template-answers.yml)。
+## Install or restore tools
 
-[组织协作规范](https://github.com/chrono-harness/chrono-harness-instructions/blob/dev/docs/contributing.md)
+Run `mise trust` and `mise run harness-setup` on first checkout. The default policy is `pinned`. The [mise recipe](../.config/mise/conf.d/chrono-harness.toml) records the versions. The answer `tool_versions` can select stable, preview or a specific tag per tool. Use `CHRONO_TOOL_CHANNEL=preview mise run harness-setup` for one installation of the latest previews. Substitute `stable` or an exact `v` tag as needed. Run ordinary setup again to restore the saved choices. Install base tools uses this entry on Ubuntu and macOS. The same rules apply on branches, tags and detached commits.
 
-首次检出运行 `mise trust` 和 `mise run harness-setup`。本仓默认安装策略为 `pinned`。固定配方读取 [.config/mise/conf.d/chrono-harness.toml](../.config/mise/conf.d/chrono-harness.toml)。模板答案 `tool_versions` 可以为每个工具选择 stable、preview 或精确标签。临时运行 `CHRONO_TOOL_CHANNEL=preview mise run harness-setup` 会为已选组织工具安装各自最新测试版，也可以把 `preview` 换成 `stable` 或精确的 `v` 标签。再次运行普通安装即可恢复本仓选择。本仓的 Install base tools 工作流在 Ubuntu 和 macOS 上通过同一入口安装。各分支、标签和 detached HEAD 使用相同规则。
+Setup refreshes the root guide using [rules.json](rules.json). This host selects `en` in the answers and mise configuration. See the [matching Chinese rules](https://github.com/chrono-harness/chrono-harness-instructions/blob/8ca5c8c09a47aeececce1a963678d4263520e0eb/rules.json). Write local instructions outside the generated block.
 
-刷新根指南使用 `mise run harness-setup`。本仓选择在 `.chrono-harness/rules.json`。
+To inspect a specific PR, run `mise exec -- chrono-pr pr-status --pr NUMBER --head-sha SHA`. PR commands print any relevant local reminder on stderr.
 
-需要查询指定 PR 时，运行 `mise exec -- chrono-pr pr-status --pr NUMBER --head-sha SHA`。有相关本地提醒时，PR 命令会在标准错误流中附上一行提示。
+<a id="本仓验证"></a>
+## Verify the template
 
-## 本仓验证
+Edit [questions](../copier.yml), [rendered host sources](../scaffold/) and [checks](../tests/). Run `./tests/check.sh` at the repository root to verify rendering, the roadmap and release behavior. See [FILEMAP.json](FILEMAP.json) for dependencies and cost and the [implementation guide](../docs/template-implementation.md) for installation, rendering and release responsibilities.
 
-模板选项在 `copier.yml`，生成宿主的文件在 `scaffold/`，模板自身的检查在 `tests/`。从仓库根目录运行 `./tests/check.sh` 验证生成结果、路线图和发布流程。
+After committing a candidate, run `mise run harness-check`. The [project registry](projects.json) and file registrations select affected operations. For a failure, check the candidate, the first diagnostic and the original output under `.chrono-harness/state/`. For a download verification failure, check the platform, URL and digest. Fix the source and rerun setup. Keep verification enabled and compiled tools out of Git.
 
-逐文件依赖、检查和成本见 [FILEMAP.json](FILEMAP.json)。安装选择、渲染及发布的输入与责任见[模板实现说明](../docs/template-implementation.md)。
+[Recover a missing landing check](../README.md#recover-a-missing-dependency-check) · [Publish and promote a preview](../README.md#automatic-releases)

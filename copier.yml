@@ -69,11 +69,13 @@ language:
 message_catalog:
   type: yaml
   when: false
-  default: !include locales/messages.yml
+  default:
+    en: !include locales/messages.yml
+    zh-CN: !include locales/messages.zh-CN.yml
 messages:
   type: yaml
   when: false
-  default: "{{ (message_catalog | first)[language] | to_json }}"
+  default: "{{ (message_catalog[language] | first)[language] | to_json }}"
 features:
   type: str
   multiselect: true

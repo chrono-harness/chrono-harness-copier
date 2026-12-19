@@ -234,11 +234,27 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
         );
     }
     ensure!(
-        text(&full, ROADMAP)?.contains("CHRONO_ROADMAP_LANGUAGE: en")
+        fs::read(full.join(ROADMAP))? == fs::read(ROADMAP)?
+            && text(&full, ROADMAP)?.contains("CHRONO_ROADMAP_LANGUAGE: en")
             && !empty.join(ROADMAP).exists()
-            && fs::read(chinese.join(ROADMAP))? == fs::read(ROADMAP)?
+            && text(&chinese, ROADMAP)?
+                == text(&full, ROADMAP)?.replace("env:\n  CHRONO_ROADMAP_LANGUAGE: en\n", "")
     );
-    let mut templates = vec![PathBuf::from(".github/PULL_REQUEST_TEMPLATE.md")];
+    for (host, sibling, label) in [
+        (&full, "USAGE.zh-CN.md", "刷新根指南"),
+        (&chinese, "USAGE.en.md", "Refresh the root guide"),
+    ] {
+        let alternate = text(host, &format!(".chrono-harness/{sibling}"))?;
+        ensure!(
+            text(host, USAGE)?.contains(sibling)
+                && alternate.contains(label)
+                && alternate.contains("](USAGE.md)")
+        );
+    }
+    let mut templates = vec![
+        PathBuf::from(".github/PULL_REQUEST_TEMPLATE.md"),
+        PathBuf::from(".github/PULL_REQUEST_TEMPLATE.zh-CN.md"),
+    ];
     for entry in fs::read_dir(".github/ISSUE_TEMPLATE")? {
         let path = entry?.path();
         if path.extension() == Some(OsStr::new("yml")) {
@@ -246,9 +262,21 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
         }
     }
     for path in templates {
+        let ext = path.extension().unwrap().to_str().unwrap();
+        let alternate = if path
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .ends_with(".zh-CN")
+        {
+            path.with_extension("").with_extension(ext)
+        } else {
+            path.with_extension(format!("en.{ext}"))
+        };
+        let source = fs::read(&path)?;
         ensure!(
-            fs::read(full.join(&path))? == fs::read(Path::new("locales/en").join(&path))?
-                && fs::read(chinese.join(&path))? == fs::read(&path)?
+            fs::read(full.join(&path))? == source
+                && fs::read(chinese.join(alternate))? == source
                 && !empty.join(&path).exists()
         );
     }

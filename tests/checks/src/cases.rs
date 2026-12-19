@@ -696,9 +696,6 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         return say("Installation-only adapter references CI, release or roadmap files");
     }
     run(Command::new("cmp")
-        .arg(".github/workflows/issue-roadmap.yml")
-        .arg(stage.join("chinese/.github/workflows/issue-roadmap.yml")))?;
-    run(Command::new("cmp")
         .arg(".github/workflows/release.yml")
         .arg(stage.join("copier/.github/workflows/release.yml")))?;
     run(Command::new("grep")

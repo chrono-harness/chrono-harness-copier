@@ -1,1 +1,1 @@
-{% include ("locales/en/" if language == "en" else "") ~ ".github/ISSUE_TEMPLATE/documentation.yml" %}
+{% include ".github/ISSUE_TEMPLATE/documentation.yml" if language == "en" else ".github/ISSUE_TEMPLATE/documentation.zh-CN.yml" -%}
