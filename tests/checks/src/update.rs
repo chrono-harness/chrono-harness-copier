@@ -9,7 +9,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 pub fn check(stage: &Path) -> Result<()> {
     let launcher = Path::new(".chrono-harness/ci/launch-hosted.sh");
     let default = stage.join("default");
-    if fs::read(default.join(launcher))? != fs::read(launcher)?
+    if fs::read(default.join(launcher))? != fs::read(stage.join("upgraded").join(launcher))?
         || default.join(".chrono-harness/ci/seeds").exists()
         || stage.join("empty").join(launcher).exists()
     {

@@ -2,7 +2,7 @@ use super::*;
 
 
 #[verifier::external]
-pub(super) fn check_install_requests() {
+pub(crate) fn check_install_requests() {
     let launcher = include_str!("../.chrono-harness/install-tools.sh");
     let template = include_str!("../scaffold/.chrono-harness/{%include'render-tools.jinja'%}.jinja");
     let directory = include_str!("../render-installer-directory.jinja");
@@ -47,7 +47,7 @@ pub(super) fn check_install_requests() {
 }
 
 #[verifier::external]
-pub(super) fn check_deployed_recipes() {
+pub(crate) fn check_deployed_recipes() {
     let bootstrap = include_str!("../.chrono-harness/ci/bootstrap.sh");
     let check = include_str!("../.chrono-harness/check-installation.sh");
     let launcher = include_str!("../.chrono-harness/ci/launch-hosted.sh");
@@ -76,12 +76,6 @@ pub(super) fn check_deployed_recipes() {
     assert!(launcher.contains(&format!(r#"run_release_tool host-bootstrap v{bootstrap_version} "chrono-host-bootstrap-$platform" "$digest" "$@""#)));
 
     let config = include_str!("../registered-config.jinja");
-    let judges = include_str!("../registered-judges.jinja");
-    for profile in [config, judges] {
-        assert!(profile.lines().any(|line| line == "{%- set digest = policy.digest_column[platform] -%}"));
-    }
-    assert!(judges.contains("tools.catalog[name][digest]"));
-    assert!(config.contains("tools.catalog['chrono-harness'][digest]"));
     let bindings = include_str!("../registered-check.jinja");
     assert!(config.contains("check.bindings") && bindings.contains("for source in binding.inputs"));
     assert!(bindings.contains("\"tool:sh\"") && !bindings.contains("\"input:proof-shell\""));

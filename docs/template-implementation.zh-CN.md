@@ -59,7 +59,7 @@
 | `copier.yml` 和 `scaffold/.chrono-harness/` 中按 render-tools.jinja 的 registered_check 决定生成的 JSON | Copier。输入为宿主的工具选择、检查命令、平台和分支 | runner 读取 config、检查配置和工作树配置。registration、FILEMAP、projects、CI 和 workflow 登记共同向本地与 PR 提供实际检查 | 每次新项目渲染一次，运行按变更选择 |
 | `scaffold/.chrono-harness/` 下生成的 check-installation.sh、ci/bootstrap.sh、ci/host_adapters.rs 及生成的 harness-check.yml | Copier 与已固定的 chrono-ci。输入是工具安装、当前宿主和登记的输入事件 | 原 sh 入口调用按平台获取并校验的 chrono-host-bootstrap。ubuntu-packages.json 声明 Ubuntu 包与源，installation-checks.json 声明链接、命令与输出去向。Rust 按顺序安装、绑定并检查宿主，Verus 验证执行顺序和首次失败停止 | 每次选中安装检查时发生，耗时随平台变化 |
 
-两个 sh 入口在安装 mise 前用 curl 下载固定的 [chrono-host-bootstrap v0.1.31](https://github.com/chrono-harness/chrono-harness-host-bootstrap/releases/tag/v0.1.31)。`installer/fetch.sh` 只接受 HTTPS，用 shasum 核对 SHA-256 后运行。临时文件随命令结束清理。`tests/test-fetch.sh` 模拟下载和摘要计算，核对原错误与拒绝执行。
+生成的两个 sh 入口在安装 mise 前用 curl 下载 chrono-host-bootstrap。启动脚本和生成的 mise 配方使用[模板清单](../tool-catalog.jinja)中的同一版本及平台摘要。`installer/fetch.sh` 只接受 HTTPS，用 shasum 核对 SHA-256 后运行。临时文件随命令结束清理。`tests/test-fetch.sh` 模拟下载和摘要计算，核对原错误与拒绝执行。
 
 外部观察由 POSIX `test -L/-e/-f`、GitHub JSON、正则匹配、POSIX 路径和文件元数据提供。
 Runner 保留的原件由 `retained-artifacts-v1` 校验并返回，发行标签、版本、验收和完整发布状态由固定的

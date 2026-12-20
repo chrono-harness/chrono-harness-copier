@@ -118,23 +118,10 @@
     }
   ]
 } -%}
-{%- set file_inputs = {
-  "linux-x86_64": [
-    {
-      "id": "proof-verus-launcher",
-      "location": ".chrono-harness/bin/verus",
-      "presence": "present",
-      "sha256": "e3ae645e2621ca57ad29425dbd440fde8ea6e9616b051daf8d08951849530cb8"
-    }
-  ],
-  "macos-aarch64": [
-    {
-      "id": "proof-verus-launcher",
-      "location": ".chrono-harness/bin/verus",
-      "presence": "present",
-      "sha256": "f354b71ad913747eb83da0667957e92d406c9e8ad89e3de934403bf5702c49b3"
-    }
-  ]
+{%- set verus_input = {
+  "id": "proof-verus-launcher",
+  "location": ".chrono-harness/bin/verus",
+  "presence": "present"
 } -%}
 {%- set bindings = [
   {
