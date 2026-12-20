@@ -172,7 +172,7 @@ impl Formatter<'_> {
 }
 
 impl Diagnostic {
-    // verus-boundary 6d2ecd811022d3166b30731aafe0c1c2647136df43eb4613eaf1935a55ef8320 Read interpreter metadata and materialize the selected trace via PyO3 using the verified diagnostic policies.
+    // verus-boundary cc41dcfd3cbbff980c5d3f65ab4483f300e2597bf894e05734e4b55b94a930e2 Read interpreter metadata and materialize trace_sites and the selected diagnostic via PyO3.
     fn display(
         &self,
         py: Python<'_>,
@@ -233,13 +233,7 @@ impl Diagnostic {
         } else {
             None
         };
-        let mut sites: Vec<&str> = self.frames.iter().map(String::as_str).collect();
-        if spawn_errno.is_some() {
-            sites.extend(["config.api", "api.check_output"]);
-        }
-        if let Some((_, frames)) = caught {
-            sites = frames.to_vec();
-        }
+        let sites = policy::trace_sites(&self.frames, caught.map(|(_, frames)| frames), spawn_errno.is_some());
         for site in sites {
             let (script, name, start, end, left, right) = match host {
                 Some(host) => host.frame(site),
@@ -451,7 +445,7 @@ fn write_report(py: Python<'_>, report: &Bound<'_, PyAny>, version: usize) -> Py
     Ok(())
 }
 
-// verus-boundary 6f46ab0a364768953c11f05ec49f36df1ba8b26858d8851e75882350bdb8d9b4 Spawn Host Release and read the temporary diagnostic receipt using child_exit for Unix status.
+// verus-boundary ab089a73247379a5558713f9957171e92eef253ce4e718e851a6db4d89a0fd6b Supply the Unix status and temporary receipt size to child_exit and has_receipt.
 #[pyfunction(signature=(command, entry, sources=None))]
 fn run(py: Python<'_>, command: &str, entry: PathBuf, sources: Option<PathBuf>) -> PyResult<i32> {
     let file = tempfile::NamedTempFile::new()?;
@@ -461,7 +455,7 @@ fn run(py: Python<'_>, command: &str, entry: PathBuf, sources: Option<PathBuf>) 
         .status()?;
     use std::os::unix::process::ExitStatusExt;
     let code = policy::child_exit(status.code(), status.signal());
-    if file.as_file().metadata()?.len() > 0 {
+    if policy::has_receipt(file.as_file().metadata()?.len()) {
         display_receipt(py, &entry, sources.as_deref(), file.as_file())?;
     }
     Ok(code)

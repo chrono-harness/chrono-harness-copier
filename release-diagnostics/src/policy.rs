@@ -5,6 +5,56 @@ use verus_builtin_macros::verus;
 use vstd::prelude::*;
 
 verus! {
+pub fn has_receipt(bytes: u64) -> (show: bool)
+    ensures show == (bytes > 0),
+{
+    bytes != 0
+}
+
+pub fn trace_sites<'a>(
+    recorded: &'a [String], caught: Option<&[&'a str]>, spawn_failed: bool,
+) -> (sites: Vec<&'a str>)
+    ensures match caught {
+        Some(frames) => sites@ == frames@,
+        None => {
+            &&& sites.len() == recorded.len() + if spawn_failed { 2int } else { 0int }
+            &&& forall|i: int| 0 <= i < recorded.len() ==> sites[i]@ == recorded[i]@
+            &&& spawn_failed ==> sites[recorded.len() as int]@ == "config.api"@
+            &&& spawn_failed ==> sites[recorded.len() + 1]@ == "api.check_output"@
+        },
+    },
+{
+    let mut sites: Vec<&str> = Vec::new();
+    if let Some(frames) = caught {
+        let mut j = 0usize;
+        while j < frames.len()
+            invariant j <= frames.len(), sites@ == frames@.take(j as int),
+            decreases frames.len() - j,
+        {
+            sites.push(frames[j]);
+            assert(sites@ =~= frames@.take(j + 1));
+            j += 1;
+        }
+        return sites;
+    }
+    let mut i = 0usize;
+    while i < recorded.len()
+        invariant
+            i <= recorded.len(),
+            sites.len() == i,
+            forall|k: int| 0 <= k < i ==> sites[k]@ == recorded[k]@,
+        decreases recorded.len() - i,
+    {
+        sites.push(recorded[i].as_str());
+        i += 1;
+    }
+    if spawn_failed {
+        sites.push("config.api");
+        sites.push("api.check_output");
+    }
+    sites
+}
+
 pub fn supported_script(script: &str) -> (accepted: bool)
     ensures accepted == (script@ == "plan"@ || script@ == "publish"@),
 {

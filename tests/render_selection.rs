@@ -2,6 +2,19 @@ use super::*;
 
 verus! {
 pub(super) fn boundary_expectations() {
+    use crate::release_diagnostic_policy::{has_receipt, trace_sites};
+    let empty = has_receipt(0);
+    let single = has_receipt(1);
+    assert(!empty && single);
+    let frames = ["caught"];
+    let original = vec!["outer".to_string()];
+    let normal = trace_sites(&original, None, false);
+    let spawned = trace_sites(&original, None, true);
+    let replaced = trace_sites(&original, Some(&frames), true);
+    assert(normal.len() == 1 && normal[0]@ == "outer"@);
+    assert(spawned.len() == 3 && spawned[0]@ == "outer"@
+        && spawned[1]@ == "config.api"@ && spawned[2]@ == "api.check_output"@);
+    assert(replaced.len() == 1 && replaced[0]@ == "caught"@);
     let both = retention(true, true);
     let native = retention(false, true);
     assert(both is Both && native is Native);
