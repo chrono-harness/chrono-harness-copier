@@ -118,7 +118,7 @@ fn fixed_action_oid(bytes: &[u8]) -> (valid: bool)
 
 } // verus!
 
-// verus-boundary 6cd82f053284d1333b04150173188bf85ed4a42f0b88773decedfb24b9741081 Write Jinja tables from the compiled render selection predicates.
+// verus-boundary c061957b481c4cd370bb540c4ff51de10a3173fbeedae5834860d315f66ef0a6 Check installation fixtures and print Jinja tables from the compiled render predicates.
 #[verifier::external]
 pub fn emit() {
     tests::check_sample_inputs();
