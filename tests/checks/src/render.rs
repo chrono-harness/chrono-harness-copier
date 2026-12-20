@@ -276,9 +276,15 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
         let source = fs::read_to_string(&path)?;
         let name = path.file_name().unwrap().to_str().unwrap();
         let localized = if name.contains(".zh-CN.") {
-            source.replace(&name.replace(".zh-CN.", "."), &name.replace(".zh-CN.", ".en."))
+            source.replace(
+                &name.replace(".zh-CN.", "."),
+                &name.replace(".zh-CN.", ".en."),
+            )
         } else {
-            source.replace(&name.replace(&format!(".{ext}"), &format!(".zh-CN.{ext}")), name)
+            source.replace(
+                &name.replace(&format!(".{ext}"), &format!(".zh-CN.{ext}")),
+                name,
+            )
         };
         ensure!(
             fs::read_to_string(full.join(&path))? == source
@@ -305,8 +311,10 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
         fs::read(manual.join(DEPENDABOT))? == fs::read(selected.join(DEPENDABOT))?
             && !manual.join(AUTO_MERGE).exists()
     );
-    ensure!(fs::read_to_string(selected.join(".github/landed_report.py"))?
-        .contains(r#""landed-report-python-trace", "copier", __file__"#));
+    ensure!(
+        fs::read_to_string(selected.join(".github/landed_report.py"))?
+            .contains(r#""landed-report-python-trace", "copier", __file__"#)
+    );
     for p in [LANDING, ".github/landed_report.py"] {
         ensure!(selected.join(p).is_file() && !full.join(p).exists());
     }
@@ -549,24 +557,25 @@ fn contracts(samples: &Samples) -> Result<()> {
             let runner = &manifest["tools"]["http:chrono-harness"];
             let version = semver::Version::parse(string(&runner["version"])?)?;
             ensure!(version >= semver::Version::new(0, 1, 35));
-            let core = format!("{}.{}.{}", version.major, version.minor, version.patch);
             let entry = read(&host, CONFIG)?;
             for (platform, mise) in PLATFORMS {
                 let profile = read(&host, string(&entry["platforms"][platform])?)?;
-                ensure!(
-                    profile["runner"]["version"] == core
-                        && runner["platforms"][mise]["checksum"]
-                            == format!("sha256:{}", string(&profile["runner"]["sha256"])?)
-                );
+                for recipe in [runner, pin] {
+                    let checksum = string(&recipe["platforms"][mise]["checksum"])?;
+                    ensure!(
+                        checksum.strip_prefix("sha256:").is_some_and(
+                            |s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
+                        )
+                    );
+                }
                 let registry = read(&host, string(&profile["registries"]["judges"])?)?;
                 let judge = item(&registry["judges"], "id", "registration")?;
                 let artifact = item(&profile["environment"]["inputs"], "id", COMMAND)?;
                 ensure!(
-                    judge["version"] == pin["version"]
-                        && judge["sha256"] == artifact["sha256"]
-                        && pin["platforms"][mise]["checksum"]
-                            == format!("sha256:{}", string(&judge["sha256"])?)
+                    judge["executable"] == artifact["location"]
+                        && artifact["presence"] == "present"
                 );
+                admission(&profile, &registry)?;
                 let binding = item(
                     &profile["input_closure"]["bindings"],
                     "id",
@@ -576,7 +585,11 @@ fn contracts(samples: &Samples) -> Result<()> {
                     rows(&binding["inputs"])?.contains(&json!("input:chrono-judge-registration"))
                 );
             }
-            let source = item(&inventory["files"], "path", ".chrono-harness/ci/setup_sequence.rs")?;
+            let source = item(
+                &inventory["files"],
+                "path",
+                ".chrono-harness/ci/setup_sequence.rs",
+            )?;
             let proof = &project["scripts"][0]["actions"]["verify-adapters"];
             ensure!(
                 source["owner"] == "installer"
@@ -689,9 +702,36 @@ fn guides(samples: &Samples) -> Result<()> {
     Ok(())
 }
 
+fn admission(profile: &Value, registry: &Value) -> Result<()> {
+    ensure!(
+        profile["schema_version"] == 5
+            && profile["runner"] == json!({"path":".chrono-harness/bin/chrono-harness"})
+    );
+    ensure!(registry["schema_version"] == 2);
+    for judge in rows(&registry["judges"])? {
+        ensure!(keys(judge)? == set(&["id", "executable", "argv", "selector", "modes", "after"]));
+    }
+    for input in rows(&profile["environment"]["inputs"])? {
+        ensure!(keys(input)? == set(&["id", "location", "presence"]));
+    }
+    for tool in rows(&profile["tools"])? {
+        ensure!(keys(tool)?.is_subset(&set(&[
+            "id",
+            "program",
+            "resolution",
+            "version_argv",
+            "version_requirements"
+        ])));
+    }
+    Ok(())
+}
+
 fn platform_registry(host: &Path, manifest: &Value) -> Result<()> {
     let entry = read(host, CONFIG)?;
     let worktree = read(host, ".chrono-harness/worktree.json")?;
+    ensure!(
+        entry["schema"] == "chrono-git-configs/v1" && worktree["git"] == json!({"program":"git"})
+    );
     let roles = &worktree["check_inputs"]["roles"];
     ensure!(roles["integration"] == "integration");
     ensure!(roles["feature"] == "delivery");
@@ -732,21 +772,36 @@ fn platform_registry(host: &Path, manifest: &Value) -> Result<()> {
                 || p["units"].as_object().is_some_and(|u| !u.is_empty())
         );
         ensure!(p["registration_config"] == CONFIG && p["facts_config"] == CONFIG);
-        let executables = judges
+        admission(&profile, &registry)?;
+        for (parent, key) in [
+            ("/runner", "sha256"),
+            ("/tools/0", "expected_version"),
+            ("/environment/inputs/0", "length"),
+        ] {
+            let mut invalid = profile.clone();
+            invalid
+                .pointer_mut(parent)
+                .ok_or("missing admission input")?[key] = Value::Null;
+            ensure!(admission(&invalid, &registry).is_err());
+        }
+        let mut invalid = registry.clone();
+        invalid["judges"][0]["version"] = json!("1.2.3");
+        ensure!(admission(&profile, &invalid).is_err());
+        for exe in judges
             .iter()
-            .map(|j| (&j["executable"], &j["sha256"]))
-            .chain(std::iter::once((
-                &profile["runner"]["path"],
-                &profile["runner"]["sha256"],
-            )));
-        for (exe, sha) in executables {
+            .map(|j| &j["executable"])
+            .chain(std::iter::once(&profile["runner"]["path"]))
+        {
             let basename = Path::new(string(exe)?)
                 .file_name()
                 .and_then(OsStr::to_str)
                 .ok_or("no program basename")?;
+            let checksum =
+                string(&manifest[format!("http:{basename}")]["platforms"][mise]["checksum"])?;
             ensure!(
-                manifest[format!("http:{basename}")]["platforms"][mise]["checksum"]
-                    == format!("sha256:{}", string(sha)?)
+                checksum
+                    .strip_prefix("sha256:")
+                    .is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
             );
         }
         last = read(host, string(&profile["registries"]["filemap"])?)?;
@@ -804,10 +859,11 @@ fn tools(samples: &Samples) -> Result<()> {
             ".chrono-harness/setup-maintenance.sh",
         )?;
         ensure!(
-            timer["verification"] == json!({
-                "role": "program",
-                "roots": [{"path": ".chrono-harness/ci/host_adapters.rs", "operation": "verify.host-adapters"}]
-            })
+            timer["verification"]
+                == json!({
+                    "role": "program",
+                    "roots": [{"path": ".chrono-harness/ci/host_adapters.rs", "operation": "verify.host-adapters"}]
+                })
         );
     }
     let config = toml(&full, MANIFEST)?;
@@ -840,7 +896,11 @@ fn tools(samples: &Samples) -> Result<()> {
     ensure!(request["bind_registered"] == true);
     request["bind_registered"] = json!(false);
     ensure!(read(&custom, ".chrono-harness/installer/tools-only.json")? == request);
-    ensure!(text(&custom, ".chrono-harness/.gitignore")?.lines().any(|line| line == "/bin/"));
+    ensure!(
+        text(&custom, ".chrono-harness/.gitignore")?
+            .lines()
+            .any(|line| line == "/bin/")
+    );
     ensure!(!disabled.join(INSTALLER).join("tools-only.json").exists());
     for host in [custom.as_path(), Path::new(".")] {
         ensure!(

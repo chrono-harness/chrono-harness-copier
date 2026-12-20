@@ -58,6 +58,39 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         ])
         .arg(root)
         .arg(stage.join("default")))?;
+    let upgraded = stage.join("upgraded");
+    run(copier(root)
+        .args([
+            "copy",
+            "--defaults",
+            "--vcs-ref",
+            "HEAD",
+            "-d",
+            "repository=sample/.github",
+            "-d",
+            r#"tool_versions={"chrono-harness":"preview","chrono-judge-registration":"preview"}"#,
+        ])
+        .arg(root)
+        .arg(&upgraded))?;
+    let default = stage.join("default/.chrono-harness");
+    let updated = upgraded.join(".chrono-harness");
+    if fs::read(default.join("installer/request.json"))?
+        == fs::read(updated.join("installer/request.json"))?
+    {
+        return say("missing installation selection change");
+    }
+    for file in [
+        "config.json",
+        "worktree.json",
+        "config-linux-x86_64.json",
+        "config-macos-aarch64.json",
+        "judges-linux-x86_64.json",
+        "judges-macos-aarch64.json",
+    ] {
+        if fs::read(default.join(file))? != fs::read(updated.join(file))? {
+            return say("an installation upgrade changed admission");
+        }
+    }
     run(copier(root)
         .args([
             "copy",
@@ -422,7 +455,9 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     }
     let request = write["steps"][0]["run"].as_str().unwrap_or_default();
     if !request.contains("pullRequest { id headRefOid }") || request.contains("autoMergeRequest") {
-        return say("Dependabot must request only the PR id and head without reading autoMergeRequest");
+        return say(
+            "Dependabot must request only the PR id and head without reading autoMergeRequest",
+        );
     }
     run(copier(root)
         .args([
@@ -520,20 +555,26 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         run(Command::new("cmp")
             .arg(".github/release/publish.py")
             .arg(stage.join(kind).join(".github/release/publish.py")))?;
-        let policy: Value = serde_json::from_slice(
-            &fs::read(stage.join(kind).join(".chrono-harness/release.json"))?,
-        )?;
+        let policy: Value = serde_json::from_slice(&fs::read(
+            stage.join(kind).join(".chrono-harness/release.json"),
+        )?)?;
         require(policy.get("consumer").is_none() && policy["kind"] == kind)?;
-        let workflow: Value = serde_yaml_ng::from_slice(
-            &fs::read(stage.join(kind).join(".github/workflows/release.yml"))?,
-        ).map_err(|e| Failure::Native(e.into()))?;
+        let workflow: Value = serde_yaml_ng::from_slice(&fs::read(
+            stage.join(kind).join(".github/workflows/release.yml"),
+        )?)
+        .map_err(|e| Failure::Native(e.into()))?;
         let inputs = &workflow["on"]["workflow_dispatch"]["inputs"];
-        require(inputs.as_object().is_some_and(|fields| fields.len() == 1)
-            && inputs["preview"]["required"] == true
-            && inputs["preview"]["type"] == "string")?;
+        require(
+            inputs.as_object().is_some_and(|fields| fields.len() == 1)
+                && inputs["preview"]["required"] == true
+                && inputs["preview"]["type"] == "string",
+        )?;
         let release = stage.join(kind).join(".github/release");
         require(!release.join("python").exists())?;
-        require(fs::read(release.join("diagnostics.sh"))? == fs::read(".github/release/diagnostics.sh")?)?;
+        require(
+            fs::read(release.join("diagnostics.sh"))?
+                == fs::read(".github/release/diagnostics.sh")?,
+        )?;
         let fetch = Path::new(".chrono-harness/installer/fetch.sh");
         require(fs::read(stage.join(kind).join(fetch))? == fs::read(fetch)?)?;
     }
@@ -728,7 +769,11 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     require(!stage.join("empty/.github/workflows/release.yml").exists())?;
     require(!stage.join("empty/.github/release").exists())?;
     require(!stage.join("empty/.github/delivery_decisions.py").exists())?;
-    require(!stage.join("selected/.github/delivery_decisions.py").exists())?;
+    require(
+        !stage
+            .join("selected/.github/delivery_decisions.py")
+            .exists(),
+    )?;
     for tool in [
         "instructions",
         "cache",

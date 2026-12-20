@@ -76,12 +76,6 @@ pub(super) fn check_deployed_recipes() {
     assert!(launcher.contains(&format!(r#"run_release_tool host-bootstrap v{bootstrap_version} "chrono-host-bootstrap-$platform" "$digest" "$@""#)));
 
     let config = include_str!("../registered-config.jinja");
-    let judges = include_str!("../registered-judges.jinja");
-    for profile in [config, judges] {
-        assert!(profile.lines().any(|line| line == "{%- set digest = policy.digest_column[platform] -%}"));
-    }
-    assert!(judges.contains("tools.catalog[name][digest]"));
-    assert!(config.contains("tools.catalog['chrono-harness'][digest]"));
     let bindings = include_str!("../registered-check.jinja");
     assert!(config.contains("check.bindings") && bindings.contains("for source in binding.inputs"));
     assert!(bindings.contains("\"tool:sh\"") && !bindings.contains("\"input:proof-shell\""));

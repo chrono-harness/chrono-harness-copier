@@ -1,15 +1,10 @@
-{%- import 'tool-catalog.jinja' as tools with context -%}
 {%- import 'registered-check.jinja' as check with context -%}
-{%- import 'render-selection.jinja' as policy -%}
-{%- set digest = policy.digest_column[platform] -%}
 {
-  "schema_version": 4,
+  "schema_version": 5,
   "status": "active",
   "enforcement": "enabled",
   "runner": {
-    "path": ".chrono-harness/bin/chrono-harness",
-    "version": {{ tools.catalog['chrono-harness'][1].split('-')[0] | to_json }},
-    "sha256": {{ tools.catalog['chrono-harness'][digest] | to_json }}
+    "path": ".chrono-harness/bin/chrono-harness"
   },
   "registries": {
     "judges": ".chrono-harness/judges-{{ platform }}.json",
@@ -104,11 +99,9 @@
     "values": {},
     "credential_environment": ["GH_TOKEN"],
     "inputs": [
-      {% for input in check.file_inputs[platform] -%}
-      {{ input | to_json }},
-      {% endfor -%}
+      {{ check.verus_input | to_json }},
       {% for name in check.commands -%}
-      {"id": "{{ name }}", "location": ".chrono-harness/bin/{{ name }}", "presence": "present", "sha256": {{ tools.catalog[name][digest] | to_json }}}{% if not loop.last %},{% endif %}
+      {"id": "{{ name }}", "location": ".chrono-harness/bin/{{ name }}", "presence": "present"}{% if not loop.last %},{% endif %}
       {% endfor -%}
     ]
   },
