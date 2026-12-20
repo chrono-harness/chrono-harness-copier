@@ -1,4 +1,6 @@
 [
+  {"requirement":"copier/default-host-check","criterion":"b5a7daa9c474591e36b268e730b6de5c68e4067c","kind":"source","path":"scaffold/.chrono-harness/{% import 'render-tools.jinja' as render with context %}{% if render.managed %}setup-maintenance.sh{% endif %}.jinja","owner":"copier-template"},
+  {"requirement":"copier/default-host-check","criterion":"b5a7daa9c474591e36b268e730b6de5c68e4067c","kind":"test","path":"tests/test-maintenance.sh","owner":"copier-tests"},
   {"requirement":"copier/template-version-roadmap","criterion":"6a0472887f8524732fae68b90f5eeac77e6e938d","kind":"host","path":".github/workflows/release.yml","owner":"host"},
   {"requirement":"copier/template-version-roadmap","criterion":"6a0472887f8524732fae68b90f5eeac77e6e938d","kind":"source","path":"scaffold/.github/{%if(release_plan)%}release{%endif%}/plan.py","owner":"copier-template"},
   {"requirement":"copier/template-version-roadmap","criterion":"6a0472887f8524732fae68b90f5eeac77e6e938d","kind":"source","path":"scaffold/.github/{%if(release_plan)%}release{%endif%}/publish.py","owner":"copier-template"},
