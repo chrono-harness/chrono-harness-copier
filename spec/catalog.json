@@ -42,12 +42,14 @@
         "Default v4 tool registrations for Linux and macOS retain version probes and input digests. Generate no version constraints unless a consumer uses a version-specific feature. Installation channels and pinned release selections remain independent.",
         "A default render includes all selected tools and machine registrations matching the rendered files. Ordinary changes select real operations. An unregistered file fails the check with its path. The final Workflow judge checks existing receipts when tests and producers retire together. Removing a test without registration fails.",
         "GitHub inputs cover initial commits, ordinary pushes and two-parent PR merge commits. Both local and remote checks use the installed runner.",
-        "New and updated hosts commit no compiled artifacts. Initial installation and reinstallation fetch Distribution from the pinned platform recipe and verify SHA-256. A mismatch stops installation. On success Distribution queries GitHub Releases with explicit authorization, an existing gh login or public access when signed out. Answers and selection receipts contain no credentials."
+        "New and updated hosts commit no compiled artifacts. Initial installation and reinstallation fetch Distribution from the pinned platform recipe and verify SHA-256. A mismatch stops installation. On success Distribution queries GitHub Releases with explicit authorization, an existing gh login or public access when signed out. Answers and selection receipts contain no credentials.",
+        "On a managed primary checkout, setup passes an explicitly selected local scope to the Worktree installer as one argument and preserves refusal. A fresh installation without a scope retains single-clone behavior. CI, linked checkouts and disabled maintenance never install a timer."
       ],
       "requires": [],
       "evidence": [
         "https://github.com/chrono-harness/chrono-harness-copier/issues/189",
-        "https://github.com/chrono-harness/chrono-harness-copier/issues/324"
+        "https://github.com/chrono-harness/chrono-harness-copier/issues/324",
+        "https://github.com/chrono-harness/chrono-harness-copier/issues/406"
       ]
     },
     {
