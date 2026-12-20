@@ -2,7 +2,24 @@ use super::*;
 
 verus! {
 pub(super) fn boundary_expectations() {
-    use crate::release_diagnostic_policy::{has_receipt, trace_sites};
+    use crate::release_diagnostic_policy::{
+        at_source_line, frame_range, has_receipt, source_line, trace_sites,
+    };
+    let missing = source_line(1, None);
+    let first = source_line(21, Some(0));
+    let last = source_line(usize::MAX - 2, Some(2));
+    let overflow = source_line(usize::MAX, Some(1));
+    assert(missing.is_none() && first == Some(21usize));
+    assert(last == Some(usize::MAX) && overflow.is_none());
+    let accepted = at_source_line(21, first);
+    let wrong = at_source_line(22, first);
+    let unknown = at_source_line(21, None);
+    assert(accepted && !wrong && !unknown);
+    let span = frame_range(21, Some(24), Some(7), Some(3));
+    let partial = frame_range(21, None, Some(0), None);
+    let right_only = frame_range(21, Some(22), None, Some(7));
+    assert(span == (24usize, Some((7usize, 3usize))));
+    assert(partial == (21usize, None) && right_only == (22usize, None));
     let empty = has_receipt(0);
     let single = has_receipt(1);
     assert(!empty && single);
