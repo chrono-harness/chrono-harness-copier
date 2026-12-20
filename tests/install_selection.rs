@@ -2,7 +2,7 @@ use super::*;
 
 
 #[verifier::external]
-pub(super) fn check_install_requests() {
+pub(crate) fn check_install_requests() {
     let launcher = include_str!("../.chrono-harness/install-tools.sh");
     let template = include_str!("../scaffold/.chrono-harness/{%include'render-tools.jinja'%}.jinja");
     let directory = include_str!("../render-installer-directory.jinja");
@@ -47,7 +47,7 @@ pub(super) fn check_install_requests() {
 }
 
 #[verifier::external]
-pub(super) fn check_deployed_recipes() {
+pub(crate) fn check_deployed_recipes() {
     let bootstrap = include_str!("../.chrono-harness/ci/bootstrap.sh");
     let check = include_str!("../.chrono-harness/check-installation.sh");
     let launcher = include_str!("../.chrono-harness/ci/launch-hosted.sh");

@@ -276,15 +276,9 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
         let source = fs::read_to_string(&path)?;
         let name = path.file_name().unwrap().to_str().unwrap();
         let localized = if name.contains(".zh-CN.") {
-            source.replace(
-                &name.replace(".zh-CN.", "."),
-                &name.replace(".zh-CN.", ".en."),
-            )
+            source.replace(&name.replace(".zh-CN.", "."), &name.replace(".zh-CN.", ".en."))
         } else {
-            source.replace(
-                &name.replace(&format!(".{ext}"), &format!(".zh-CN.{ext}")),
-                name,
-            )
+            source.replace(&name.replace(&format!(".{ext}"), &format!(".zh-CN.{ext}")), name)
         };
         ensure!(
             fs::read_to_string(full.join(&path))? == source
@@ -311,10 +305,8 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
         fs::read(manual.join(DEPENDABOT))? == fs::read(selected.join(DEPENDABOT))?
             && !manual.join(AUTO_MERGE).exists()
     );
-    ensure!(
-        fs::read_to_string(selected.join(".github/landed_report.py"))?
-            .contains(r#""landed-report-python-trace", "copier", __file__"#)
-    );
+    ensure!(fs::read_to_string(selected.join(".github/landed_report.py"))?
+        .contains(r#""landed-report-python-trace", "copier", __file__"#));
     for p in [LANDING, ".github/landed_report.py"] {
         ensure!(selected.join(p).is_file() && !full.join(p).exists());
     }
@@ -585,11 +577,7 @@ fn contracts(samples: &Samples) -> Result<()> {
                     rows(&binding["inputs"])?.contains(&json!("input:chrono-judge-registration"))
                 );
             }
-            let source = item(
-                &inventory["files"],
-                "path",
-                ".chrono-harness/ci/setup_sequence.rs",
-            )?;
+            let source = item(&inventory["files"], "path", ".chrono-harness/ci/setup_sequence.rs")?;
             let proof = &project["scripts"][0]["actions"]["verify-adapters"];
             ensure!(
                 source["owner"] == "installer"
@@ -859,11 +847,10 @@ fn tools(samples: &Samples) -> Result<()> {
             ".chrono-harness/setup-maintenance.sh",
         )?;
         ensure!(
-            timer["verification"]
-                == json!({
-                    "role": "program",
-                    "roots": [{"path": ".chrono-harness/ci/host_adapters.rs", "operation": "verify.host-adapters"}]
-                })
+            timer["verification"] == json!({
+                "role": "program",
+                "roots": [{"path": ".chrono-harness/ci/host_adapters.rs", "operation": "verify.host-adapters"}]
+            })
         );
     }
     let config = toml(&full, MANIFEST)?;
@@ -896,11 +883,7 @@ fn tools(samples: &Samples) -> Result<()> {
     ensure!(request["bind_registered"] == true);
     request["bind_registered"] = json!(false);
     ensure!(read(&custom, ".chrono-harness/installer/tools-only.json")? == request);
-    ensure!(
-        text(&custom, ".chrono-harness/.gitignore")?
-            .lines()
-            .any(|line| line == "/bin/")
-    );
+    ensure!(text(&custom, ".chrono-harness/.gitignore")?.lines().any(|line| line == "/bin/"));
     ensure!(!disabled.join(INSTALLER).join("tools-only.json").exists());
     for host in [custom.as_path(), Path::new(".")] {
         ensure!(

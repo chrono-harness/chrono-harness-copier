@@ -1,7 +1,7 @@
 use vstd::prelude::*;
 
 #[path = "../tests/install_selection.rs"]
-mod tests;
+pub(crate) mod tests;
 
 verus! {
 
@@ -56,11 +56,4 @@ pub(crate) fn channel(named: bool, safe: bool, exact: bool) -> (out: Override)
     else if exact { Override::Use } else { Override::Invalid }
 }
 
-}
-
-/// Check installer recipes separately from host admission.
-#[verifier::external]
-pub(crate) fn check_installer() {
-    tests::check_deployed_recipes();
-    tests::check_install_requests();
 }
