@@ -97,6 +97,54 @@ pub fn supported_script(script: &str) -> (accepted: bool)
     script == "plan" || script == "publish"
 }
 
+pub fn host_span(script: &str, start: usize, end: usize, lines: usize) -> (accepted: bool)
+    ensures accepted == ((script@ == "plan"@ || script@ == "publish"@)
+        && 0 < start <= end <= lines),
+{
+    supported_script(script) && valid_span(start, end, lines)
+}
+
+pub fn frame_source<H, T, F, G>(host: Option<H>, custom: F, original: G) -> (frame: Option<T>)
+    where F: FnOnce(H) -> Option<T>, G: FnOnce() -> Option<T>,
+    requires match host {
+        Some(h) => custom.requires((h,)), None => original.requires(()),
+    },
+    ensures match host {
+        Some(h) => custom.ensures((h,), frame), None => original.ensures((), frame),
+    },
+{
+    match host { Some(h) => custom(h), None => original() }
+}
+
+pub fn frame_path<'a>(script: &str, plan: &'a str, publish: &'a str) -> (path: &'a str)
+    ensures path == if script@ == "publish"@ { publish } else { plan },
+{
+    if script == "publish" { publish } else { plan }
+}
+
+pub enum Origin<T> { Caught(T), Spawn(i32), Recorded }
+
+pub fn origin<T>(caught: Option<T>, errno: Option<i32>) -> (choice: Origin<T>)
+    ensures match caught {
+        Some(value) => choice == Origin::Caught(value),
+        None => match errno {
+            Some(number) => choice == Origin::<T>::Spawn(number),
+            None => choice == Origin::<T>::Recorded,
+        },
+    },
+{
+    if let Some(value) = caught { Origin::Caught(value) }
+    else if let Some(number) = errno { Origin::Spawn(number) }
+    else { Origin::Recorded }
+}
+
+pub fn presentation<T>(positions: bool, end: usize, columns: Option<T>)
+    -> (show: Option<(usize, Option<T>)>)
+    ensures show == if positions { Some((end, columns)) } else { None },
+{
+    if positions { Some((end, columns)) } else { None }
+}
+
 pub fn opcode(raise: bool, raises: bool, calls: bool) -> (selected: bool)
     ensures selected == if raise { raises } else { calls },
 {
