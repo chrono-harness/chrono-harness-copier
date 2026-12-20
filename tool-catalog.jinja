@@ -18,7 +18,7 @@
     'chrono-judge-mixed': ('chrono-harness/chrono-harness-judge-mixed', '0.1.13', '6a6bc7058062105fe014fdbcc81a01869c69d981235dde800618c6842627a0c0', 'e5310fc3eb2e893aa00352cb57957c8ca75e812eea3acf3b70696a754cab8db4'),
     'chrono-judge-projects': ('chrono-harness/chrono-harness-judge-projects', '0.1.29', '9848a61921463434e301a6bcd1aa9d7d751bc5387fb64b38ac9f1b12b761026a', '90977900e36f4e076aab0f632adcb783e7fd730e7c0bcd8829dc8a26a2708936'),
     'chrono-judge-registration': ('chrono-harness/chrono-harness-judge-registration', '0.1.61', '66c10ba958045cc0c0a5a8c5b63d3e537925c1a189fce22d7dfdd7fd02fb2827', 'e7b30d55b6aabac0731f85ff8ea79dd03618e643f645dde0dba4686737831dd6'),
-    'chrono-judge-routes': ('chrono-harness/chrono-harness-judge-routes', '0.1.21', '74975142dc6b57e0ba270d286d4b6ddd52e4126f2d677e8b85c2524036932700', '66df377eb84fda6a09f1e9c7fc5497b70f3d6e362c23d9b09e08685f258bb87f'),
+    'chrono-judge-routes': ('chrono-harness/chrono-harness-judge-routes', '0.2.0', '4524f5fd0031f566e7a8fadd24d5802aab153d69ff327a13b30986e942856538', '0b4a2d73df941b7be7e8000e4aea4fc3dc7994c43daa013cc2b2d7b5fbc4a5b9'),
     'chrono-judge-workflow': ('chrono-harness/chrono-harness-judge-workflow', '0.1.16', '0fccb6793a61e851b95a57a15d7847faa2b8b0d1826f23725977d60617db24c7', '086b6cb4e90567a0a53810e66cb4c23c6684ae4cb365d5261e67b316e7341cda'),
     'chrono-pr': ('chrono-harness/chrono-harness-pr', '0.2.1', '977fce8a8d682a68811aff544a93c35bb73b72f226c87c15ede38f6f20a264af', 'a9cecbb80cbaaf61513a1a6092f6c06dac717669abad8ddf0234ca4a1e7b8814'),
     'chrono-test-git': ('chrono-harness/chrono-harness-test-git', '0.1.9', '6094c4d5983145685c558f990b4884185c9c7674b336d8766bf90c3bdbf10006', '8d7a89f3b2015e96e984874af509fb438c4e08dbe39c066774cac8e12a05d581'),
@@ -83,12 +83,13 @@
 {%- macro pins() -%}
 {{ pins_for(selected_tools) }}
 {%- endmacro -%}
-{%- macro pins_for(commands) -%}
+{%- macro pins_for(commands, aliases={}) -%}
 {% for command, record in catalog.items() if command in commands %}
-[tools."http:{{ command }}"]
+{% set name = aliases.get(command, command) -%}
+[tools."http:{{ name }}"]
 version = "{{ record[1] }}"
-bin = "{{ command }}"
-[tools."http:{{ command }}".platforms]
+bin = "{{ name }}"
+[tools."http:{{ name }}".platforms]
 linux-x64 = { url = "https://github.com/{{ record[0] }}/releases/download/v{{ record[1] }}/{{ command }}-linux-x86_64", checksum = "sha256:{{ record[2] }}" }
 macos-arm64 = { url = "https://github.com/{{ record[0] }}/releases/download/v{{ record[1] }}/{{ command }}-macos-aarch64", checksum = "sha256:{{ record[3] }}" }
 {% endfor %}

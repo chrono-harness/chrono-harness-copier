@@ -452,6 +452,9 @@ fn retention(samples: &Samples) -> Result<()> {
             && policy["producers"]["check-original"] == json!([".chrono-harness/state/"])
     );
     let setup = toml(&host, ".chrono-harness/retention-setup/mise.toml")?;
+    let mut expected_setup = config["tools"]["http:chrono-harness"].clone();
+    expected_setup["bin"] = json!("chrono-retention-setup");
+    ensure!(setup["tools"]["http:chrono-retention-setup"] == expected_setup);
     ensure!(
         keys(&setup["tools"])? == set(&["http:chrono-retention-setup"])
             && keys(&setup["tools"]["http:chrono-retention-setup"]["platforms"])?
