@@ -3,9 +3,23 @@ use super::*;
 verus! {
 pub(super) fn boundary_expectations() {
     use crate::release_diagnostic_policy::{
-        at_source_line, frame_range, has_receipt, source_line, trace_sites,
+        at_source_line, frame_range, has_receipt, source_line, trace, trace_sites, Trace,
     };
     let missing = source_line(1, None);
+    let input = [255u8];
+    let data = Some(input.as_slice());
+    let text = Some("{");
+    let bad_json = trace("json.decoder.JSONDecodeError", "", text, data);
+    let bad_bytes = trace("UnicodeDecodeError", "", text, data);
+    let absent_json = trace("json.decoder.JSONDecodeError", "", None, data);
+    let absent_bytes = trace("UnicodeDecodeError", "", text, None);
+    let read = trace("PermissionError", "plan.read_event", None, None);
+    let other = trace("PermissionError", "main.config", None, None);
+    let key = trace("KeyError", "request.token", None, None);
+    assert(bad_json matches Trace::Json(s) && s@ == "{"@);
+    assert(bad_bytes matches Trace::Unicode(b) && b@ == seq![255u8]);
+    assert(absent_json is Plain && absent_bytes is Plain);
+    assert(read is ReadEvent && other is Plain && key is Environment);
     let first = source_line(21, Some(0));
     let last = source_line(usize::MAX - 2, Some(2));
     let overflow = source_line(usize::MAX, Some(1));

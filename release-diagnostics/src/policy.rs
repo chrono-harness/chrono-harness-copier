@@ -136,12 +136,16 @@ pub fn config_failure(site: &str, class: &str) -> (spawn: bool)
         || site == "event.workflow_config" || site == "main.config")
 }
 
-pub fn environment_site(site: &str) -> (env: bool)
-    ensures env == (site@ == "plan.repository"@ || site@ == "plan.event_path"@
-        || site@ == "plan.event_name"@ || site@ == "plan.workflow_sha"@
-        || site@ == "plan.output_variable"@ || site@ == "publish.repository"@
-        || site@ == "request.token"@ || site@ == "main.input_generator"@
-        || site@ == "main.dist"@ || site@ == "main.preview"@),
+pub open spec fn needs_environment(site: Seq<char>) -> bool {
+    site == "plan.repository"@ || site == "plan.event_path"@
+        || site == "plan.event_name"@ || site == "plan.workflow_sha"@
+        || site == "plan.output_variable"@ || site == "publish.repository"@
+        || site == "request.token"@ || site == "main.input_generator"@
+        || site == "main.dist"@ || site == "main.preview"@
+}
+
+fn environment_site(site: &str) -> (env: bool)
+    ensures env == needs_environment(site@),
 {
     site == "plan.repository" || site == "plan.event_path" || site == "plan.event_name"
         || site == "plan.workflow_sha" || site == "plan.output_variable"
@@ -149,22 +153,29 @@ pub fn environment_site(site: &str) -> (env: bool)
         || site == "main.input_generator" || site == "main.dist" || site == "main.preview"
 }
 
-pub enum Trace { Environment, Json, Unicode, ReadEvent, Child, Http, Plain }
+pub enum Trace<'a> { Environment, Json(&'a str), Unicode(&'a [u8]), ReadEvent, Child, Http, Plain }
 
-pub fn trace(class: &str, env: bool, json: bool, bytes: bool, event: bool) -> (kind: Trace)
+pub fn trace<'a>(class: &str, site: &str, json: Option<&'a str>, bytes: Option<&'a [u8]>)
+    -> (kind: Trace<'a>)
     ensures
-        (kind is Environment) == (env && class@ == "KeyError"@),
-        (kind is Json) == (json && class@ == "json.decoder.JSONDecodeError"@),
-        (kind is Unicode) == (bytes && class@ == "UnicodeDecodeError"@),
-        (kind is ReadEvent) == (event && (class@ == "FileNotFoundError"@ || class@ == "IsADirectoryError"@
+        (kind is Environment) == (needs_environment(site@) && class@ == "KeyError"@),
+        (kind is Json) == (json.is_some() && class@ == "json.decoder.JSONDecodeError"@),
+        kind matches Trace::Json(text) ==> json == Some(text),
+        (kind is Unicode) == (bytes.is_some() && class@ == "UnicodeDecodeError"@),
+        kind matches Trace::Unicode(data) ==> bytes == Some(data),
+        (kind is ReadEvent) == (site@ == "plan.read_event"@ && (class@ == "FileNotFoundError"@ || class@ == "IsADirectoryError"@
             || class@ == "PermissionError"@ || class@ == "NotADirectoryError"@)),
         (kind is Child) == (class@ == "subprocess.CalledProcessError"@),
         (kind is Http) == (class@ == "urllib.error.HTTPError"@),
 {
-    if env && class == "KeyError" { Trace::Environment }
-    else if json && class == "json.decoder.JSONDecodeError" { Trace::Json }
-    else if bytes && class == "UnicodeDecodeError" { Trace::Unicode }
-    else if event && (class == "FileNotFoundError" || class == "IsADirectoryError"
+    if environment_site(site) && class == "KeyError" { return Trace::Environment; }
+    if let Some(text) = json {
+        if class == "json.decoder.JSONDecodeError" { return Trace::Json(text); }
+    }
+    if let Some(data) = bytes {
+        if class == "UnicodeDecodeError" { return Trace::Unicode(data); }
+    }
+    if site == "plan.read_event" && (class == "FileNotFoundError" || class == "IsADirectoryError"
         || class == "PermissionError" || class == "NotADirectoryError") { Trace::ReadEvent }
     else if class == "subprocess.CalledProcessError" { Trace::Child }
     else if class == "urllib.error.HTTPError" { Trace::Http }

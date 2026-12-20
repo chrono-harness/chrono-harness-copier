@@ -169,7 +169,7 @@ impl Formatter<'_> {
 }
 
 impl Diagnostic {
-    // verus-boundary cc41dcfd3cbbff980c5d3f65ab4483f300e2597bf894e05734e4b55b94a930e2 Read interpreter metadata and materialize trace_sites and the selected diagnostic via PyO3.
+    // verus-boundary 7334fcf7ac9ac5593f2e7b59d662e8edafd7fc9d5a01ed0c96b7774f3e48d395 Read interpreter metadata and pass the selected JSON text or undecodable bytes to CPython's decoder.
     fn display(
         &self,
         py: Python<'_>,
@@ -282,10 +282,9 @@ impl Diagnostic {
         }
         match policy::trace(
             &class,
-            policy::environment_site(site),
-            self.json_source.is_some(),
-            self.undecodable.is_some(),
-            site == "plan.read_event",
+            site,
+            self.json_source.as_deref(),
+            self.undecodable.as_deref(),
         ) {
             Trace::Environment => {
                 let mapping = os.getattr("environ")?;
@@ -311,10 +310,10 @@ impl Diagnostic {
                     )?;
                 }
             }
-            Trace::Json => {
+            Trace::Json(text) => {
                 let error = py
                     .import("json")?
-                    .call_method1("loads", (self.json_source.as_deref().unwrap(),))
+                    .call_method1("loads", (text,))
                     .err()
                     .ok_or_else(|| {
                         PyValueError::new_err("the original and current JSON decoders disagree")
@@ -327,7 +326,7 @@ impl Diagnostic {
                     )?;
                 }
             }
-            Trace::Unicode => {
+            Trace::Unicode(bytes) => {
                 if policy::split_pathlib(version) {
                     formatter.library("pathlib", "Path.read_text", "return PathBase.read_text(")?;
                     formatter.library("pathlib._abc", "PathBase.read_text", "return f.read(")?;
@@ -337,10 +336,7 @@ impl Diagnostic {
                 let io = py.import("io")?;
                 let source = io.call_method1(
                     "BytesIO",
-                    (pyo3::types::PyBytes::new(
-                        py,
-                        self.undecodable.as_deref().unwrap(),
-                    ),),
+                    (pyo3::types::PyBytes::new(py, bytes),),
                 )?;
                 let stream = io.call_method1("TextIOWrapper", (source, "utf-8"))?;
                 let error = stream.call_method0("read").err().ok_or_else(|| {
