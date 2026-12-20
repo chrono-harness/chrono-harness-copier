@@ -1,0 +1,10 @@
+{%- import 'render-tools.jinja' as render with context -%}
+{%- import 'tool-catalog.jinja' as tools with context -%}
+{%- set install_command = 'sh .chrono-harness/install-tools.sh' -%}
+{%- set final_steps = ([tools.retention_setup_command] if local_check_retention else []) + (['sh .chrono-harness/setup-maintenance.sh'] if render.managed else []) -%}
+{%- set basic_setup_length = 1 + final_steps | length -%}
+use super::*;
+
+verus! {
+{% include "setup-sequence.jinja" %}
+}

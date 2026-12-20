@@ -2,6 +2,9 @@ use crate::delivery::{artifact_path, expect};
 use crate::render_selection::table;
 use vstd::prelude::*;
 
+#[path = "../tests/template_admission.rs"]
+mod tests;
+
 verus! {
 
 fn native_limit() -> (limit: u64)
@@ -94,65 +97,17 @@ fn auto_merge(base: bool, dependabot: bool, same_repository: bool, fork: bool, d
 {
     base && dependabot && same_repository && !fork && !draft
 }
-
-fn boundary_expectations() {
-    let limit = native_limit() as i128;
-    let below = -1i128;
-    let zero = 0i128;
-    let above = 18446744073709551616i128;
-    expect(native_seconds(zero >= 0, zero <= limit));
-    expect(native_seconds(limit >= 0, limit <= limit));
-    expect(!native_seconds(below >= 0, below <= limit));
-    expect(!native_seconds(above >= 0, above <= limit));
-
-    expect(array(true, false, false));
-    expect(!array(true, true, false));
-    expect(!array(true, false, true));
-    expect(!array(false, false, false));
-    expect(matches!(report_slots(false, false, false), ReportSlots::NotArray));
-    expect(matches!(report_slots(true, false, false), ReportSlots::NotStrings));
-    expect(matches!(report_slots(true, true, false), ReportSlots::Duplicates));
-    expect(matches!(report_slots(true, true, true), ReportSlots::InspectPaths));
-    expect(report_slot(true, true, false, false, false));
-    expect(!report_slot(false, true, false, false, false));
-    expect(!report_slot(true, false, false, false, false));
-    expect(!report_slot(true, true, true, false, false));
-    expect(!report_slot(true, true, false, true, false));
-    expect(!report_slot(true, true, false, false, true));
-
-    expect(adapter_keys(true, false, true, false, false));
-    expect(adapter_keys(false, true, true, true, true));
-    expect(!adapter_keys(false, false, true, true, false));
-    expect(!adapter_keys(false, true, false, true, true));
-    expect(!adapter_keys(false, false, true, true, true));
-    expect(!adapter_crate(true, false));
-    expect(!adapter_crate(false, true));
-    expect(adapter_crate(true, true));
-    expect(adapter_tools(true, true, true, true));
-    expect(!adapter_tools(false, true, true, true));
-    expect(!adapter_tools(true, false, true, true));
-    expect(!adapter_tools(true, true, false, true));
-    expect(!adapter_tools(true, true, true, false));
-    expect(adapter_name(true, true));
-    expect(!adapter_name(false, true));
-    expect(!adapter_name(true, false));
-
-    expect(enable_auto_merge(true, true));
-    expect(!enable_auto_merge(true, false));
-    expect(!enable_auto_merge(false, true));
-    expect(auto_merge(true, true, true, false, false));
-    expect(!auto_merge(false, true, true, false, false));
-    expect(!auto_merge(true, false, true, false, false));
-    expect(!auto_merge(true, true, false, false, false));
-    expect(!auto_merge(true, true, true, true, false));
-    expect(!auto_merge(true, true, true, false, true));
+fn merge_terms() -> (terms: [bool; 5])
+    ensures terms@[0] && terms@[1] && terms@[2] && !terms@[3] && !terms@[4],
+{
+    [true, true, true, false, false]
 }
-
 } // verus!
 
+// verus-boundary ea92259ffb0f0f90ec25004f015709d8508456d328b82aa5e7182e8ed158d941 Format the admitted template settings as Jinja literals.
 #[verifier::external]
 pub fn emit() {
-    boundary_expectations();
+    tests::boundary_expectations();
     println!("{{%- set native_limit = {} -%}}", native_limit());
     table("native_seconds", |[at_least_zero, at_most_limit]| {
         native_seconds(at_least_zero, at_most_limit).to_string()
@@ -181,32 +136,20 @@ pub fn emit() {
     emit_auto_merge();
 }
 
+// verus-boundary b7fb53f3f4fae1ef9a4e6d952170ab29bebc8765609b867767def04b7c2f2f0d Print the signed workflow terms from merge_terms after all 32 rows agree.
 #[verifier::external]
 fn emit_auto_merge() {
     let observations = [
-        ("github.event.pull_request.base.ref == {{ base }}", true),
-        ("github.event.pull_request.user.login == 'dependabot[bot]'", true),
-        ("github.event.pull_request.head.repo.full_name == github.repository", true),
-        ("github.event.pull_request.head.repo.fork", false),
-        ("github.event.pull_request.draft", false),
+        "github.event.pull_request.base.ref == {{ base }}",
+        "github.event.pull_request.user.login == 'dependabot[bot]'",
+        "github.event.pull_request.head.repo.full_name == github.repository",
+        "github.event.pull_request.head.repo.fork",
+        "github.event.pull_request.draft",
     ];
-    let decide = |[base, dependabot, same_repository, fork, draft]: [bool; 5]| {
-        auto_merge(base, dependabot, same_repository, fork, draft)
-    };
-    let accepted = observations.map(|(_, value)| value);
-    assert!(decide(accepted));
-    let required = std::array::from_fn::<_, 5, _>(|index| {
-        let mut input = accepted;
-        input[index] = !input[index];
-        !decide(input)
-    });
-    for bits in 0..(1 << required.len()) {
-        let input = std::array::from_fn(|index| bits & (1 << index) != 0);
-        let projected = (0..required.len()).all(|index| !required[index] || input[index] == accepted[index]);
-        assert_eq!(decide(input), projected, "auto-merge decision differs from the emitted conjunction");
-    }
-    let terms: Vec<_> = observations.into_iter().zip(required).filter_map(|((term, positive), needed)| {
-        needed.then(|| if positive { term.to_string() } else { format!("!{term}") })
+    let accepted = merge_terms();
+    tests::check_projection(accepted);
+    let terms: Vec<_> = observations.into_iter().zip(accepted).map(|(term, positive)| {
+        if positive { term.to_string() } else { format!("!{term}") }
     }).collect();
     println!("{{%- macro auto_merge(base) -%}}");
     println!("{}", terms.join(" &&\n"));

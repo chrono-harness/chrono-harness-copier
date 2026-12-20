@@ -1,4 +1,7 @@
 use vstd::prelude::*;
+
+#[path = "../tests/delivery.rs"]
+mod tests;
 use vstd::vpanic as panic;
 
 verus! {
@@ -101,66 +104,53 @@ fn landing_publication(preview: bool, has_receipt: bool) -> (accepted: bool)
 {
     preview && has_receipt
 }
-
-pub(crate) fn expect(condition: bool)
-    requires condition,
+// Adjacent rows differ in the next callback's value.
+fn branch_rows<'a>(rows: &[&'a str], positive: bool) -> (branch: Vec<&'a str>)
+    requires rows.len() % 2 == 0,
+    ensures branch.len() == rows.len() / 2,
+        forall|i: int| 0 <= i < branch.len() ==> #[trigger] branch@[i] == rows@[2*i + if positive { 1int } else { 0int }],
 {
-    if !condition {
-        panic!();
+    let mut branch = Vec::new();
+    while branch.len() < rows.len() / 2
+        invariant
+            branch.len() <= rows.len() / 2,
+            forall|i: int| 0 <= i < branch.len() ==> #[trigger] branch@[i] == rows@[2*i + if positive { 1int } else { 0int }],
+        decreases rows.len() / 2 - branch.len(),
+    {
+        branch.push(rows[2 * branch.len() + if positive { 1 } else { 0 }]);
     }
+    branch
 }
 
-fn boundary_expectations() {
-    expect(codeql_source(true, true, true, true, true, true, true));
-    expect(!codeql_source(true, true, true, true, true, true, false));
-    expect(!codeql_source(false, true, true, true, true, true, true));
-    expect(codeql_attempt(true, true));
-    expect(!codeql_attempt(true, false));
-    expect(merge_candidate(true, true, true, true, true));
-    expect(!merge_candidate(true, true, true, true, false));
-    let outcome = pull_count(true, false);
-    assert(outcome is Missing);
-    let outcome = pull_count(false, true);
-    assert(outcome is Unique);
-    let outcome = pull_count(false, false);
-    assert(outcome is Ambiguous);
-    expect(landed_pull(true, true, true, true, true, true, true));
-    expect(!landed_pull(true, true, false, true, true, true, true));
-    expect(actions_merge(true, true));
-    expect(!actions_merge(false, true));
-    expect(!actions_merge(true, false));
-    expect(merge_parents(true, true, true, true, true));
-    expect(!merge_parents(true, false, true, true, true));
-    expect(!merge_parents(true, true, true, true, false));
-    expect(artifact_path(true, true, true, true, true));
-    expect(!artifact_path(true, true, true, true, false));
-    expect(!artifact_path(true, true, false, true, true));
-    expect(preview_reference(true, true, true, true));
-    expect(!preview_reference(true, true, true, false));
-    expect(!preview_reference(false, true, true, true));
-    expect(published_preview(true, true));
-    expect(!published_preview(true, false));
-    expect(!published_preview(false, true));
-    expect(recorded_landing(true, true, true));
-    expect(!recorded_landing(true, true, false));
-    expect(!recorded_landing(true, false, true));
-    expect(landing_workflow(true, true, true, true, true, true));
-    expect(!landing_workflow(true, false, true, true, true, true));
-    expect(landing_enabled(true, true));
-    expect(!landing_enabled(false, true));
-    expect(landing_publication(true, true));
-    expect(!landing_publication(false, true));
+fn constant_branch(outcomes: &[&str]) -> (constant: bool)
+    requires outcomes.len() > 0,
+    ensures constant == (forall|i: int| 0 <= i < outcomes.len() ==> #[trigger] outcomes@[i]@ == outcomes@[0]@),
+{
+    let mut i = 0;
+    while i < outcomes.len()
+        invariant
+            i <= outcomes.len(), outcomes.len() > 0,
+            forall|j: int| 0 <= j < i ==> #[trigger] outcomes@[j]@ == outcomes@[0]@,
+        decreases outcomes.len() - i,
+    {
+        if outcomes[i] != outcomes[0] {
+            assert(outcomes@[i as int]@ != outcomes@[0]@);
+            return false;
+        }
+        i += 1;
+    }
+    true
 }
-
 } // verus!
 
 // Evaluate the compiled predicates over all observations, then serialize their
 // results. The generated callbacks preserve the adapter's lookup order.
+// verus-boundary 7463809c44b6dc961fa0f476790aa04d714fe5b607762956cddb0e10cd24120b Serialize callback results using the verified observation order.
 #[verifier::external]
 fn emit_rule(name: &str, args: &[&str], decide: impl Fn(&[bool]) -> &'static str) {
     let outcomes = (0..(1usize << args.len()))
         .map(|index| {
-            let facts: Vec<bool> = (0..args.len()).map(|bit| index & (1 << bit) != 0).collect();
+            let facts: Vec<bool> = (0..args.len()).map(|bit| crate::observation(index, args.len(), bit, false)).collect();
             decide(&facts)
         })
         .collect::<Vec<_>>();
@@ -168,18 +158,21 @@ fn emit_rule(name: &str, args: &[&str], decide: impl Fn(&[bool]) -> &'static str
     emit_branch(args, &outcomes, "    ");
 }
 
+// verus-boundary 94bd4ac8e7556a3a68355a09d1a61e8fdc6d7c8a687e8b03a76112c08eea011b Print Python branches using constant_branch and branch_rows.
 #[verifier::external]
 fn emit_branch(args: &[&str], outcomes: &[&str], indent: &str) {
-    if outcomes.iter().all(|value| *value == outcomes[0]) {
+    if constant_branch(outcomes) {
         println!("{indent}return {}", outcomes[0]);
         return;
     }
-    let (when_false, when_true): (Vec<_>, Vec<_>) =
-        outcomes.chunks_exact(2).map(|pair| (pair[0], pair[1])).unzip();
+    let when_false = branch_rows(outcomes, false);
+    let when_true = branch_rows(outcomes, true);
     println!("{indent}if not {}():", args[0]);
     emit_branch(&args[1..], &when_false, &format!("{indent}    "));
     emit_branch(&args[1..], &when_true, indent);
 }
+
+pub(crate) use self::tests::expect;
 
 macro_rules! project_rule {
     ($rule:ident($($arg:ident),+)) => {
@@ -190,9 +183,10 @@ macro_rules! project_rule {
     };
 }
 
+// verus-boundary c082047fb1f96deeff26187759b66a54edc2466f3777496c1fb75c12f4bba205 Format the named release predicates as a Python module on stdout.
 #[verifier::external]
 pub fn emit() {
-    boundary_expectations();
+    tests::boundary_expectations();
     let pin = include_str!("../scaffold/.github/{%if(release_plan)%}release{%endif%}/publish_pin.py");
     let pin_test = include_str!("../tests/test_publish_pin.py");
     let setup = include_str!("../scaffold/.github/{%if(release_plan)%}release{%endif%}/setup-component.yml");

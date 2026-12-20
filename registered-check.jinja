@@ -285,7 +285,7 @@
   },
   {
     "id": "compile-host-adapters",
-    "consumer": "script:host-installation",
+    "consumer": "script:installer" if rust_contracts else "script:host-installation",
     "kind": "verus-library-verification",
     "inputs": [
       "tool:verus",

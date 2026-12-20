@@ -8,6 +8,7 @@ use std::process::Command;
 
 mod frames;
 mod policy;
+use policy::Trace;
 
 #[derive(Deserialize)]
 struct Diagnostic {
@@ -27,10 +28,11 @@ struct HostSources {
 }
 
 impl HostSources {
+    // verus-boundary ff1d83c13c67054f8c0657e04a8750cf9df4c1db231e7a6c1af735f444b0bcf8 Resolve deserialized host line tables using supported_script and valid_span.
     fn frame(&self, site: &str) -> Option<(&str, &str, usize, usize, usize, usize)> {
         let (script, name, start, end, left, right) = self.sites.get(site)?;
         let lines = self.lines.get(script)?;
-        if !matches!(script.as_str(), "plan" | "publish")
+        if !policy::supported_script(script)
             || !policy::valid_span(*start, *end, lines.len())
         {
             return None;
@@ -39,6 +41,7 @@ impl HostSources {
     }
 }
 
+// verus-boundary e0c696cb90eb12c4f1542f5133b396eba8d33c72943573f2a0f2a483607f0009 Import and traverse Python attributes in the active interpreter.
 fn function<'py>(py: Python<'py>, module: &str, name: &str) -> PyResult<Bound<'py, PyAny>> {
     let mut object = py.import(module)?.into_any();
     for part in name.split('.') {
@@ -55,6 +58,7 @@ struct Formatter<'py> {
 }
 
 impl Formatter<'_> {
+    // verus-boundary 9e604187bd7d2c3e4c608879b0e2a878b433a16946f5e5ad5d80d2a43ce57d0e Populate CPython FrameSummary keyword arguments and append to its stack.
     fn append(
         &self,
         path: &str,
@@ -78,6 +82,7 @@ impl Formatter<'_> {
         )
     }
 
+    // verus-boundary ebb416ff44923bb908d1af5cfedd23aff87b3e61e93c3d32465468788272ec97 Inspect interpreter bytecode and source lines using the verified opcode selector.
     fn library(&self, module: &str, name: &str, starts: &str) -> PyResult<()> {
         let func = function(self.py, module, name)?;
         let code = func.getattr("__code__")?;
@@ -107,9 +112,11 @@ impl Formatter<'_> {
             {
                 let instruction = instruction?;
                 let opname = instruction.getattr("opname")?.extract::<String>()?;
-                if !((starts.starts_with("raise ") && opname == "RAISE_VARARGS")
-                    || (!starts.starts_with("raise ") && opname.starts_with("CALL")))
-                {
+                if !policy::opcode(
+                    starts.starts_with("raise "),
+                    opname == "RAISE_VARARGS",
+                    opname.starts_with("CALL"),
+                ) {
                     continue;
                 }
                 let pos = instruction.getattr("positions")?;
@@ -136,6 +143,7 @@ impl Formatter<'_> {
         )
     }
 
+    // verus-boundary ad76b4aa0ef5a23512f2e3db1909f1e8b496841aaedeead18eac5345b0e7c267 Populate CPython linecache from host lines or retained excerpts.
     fn install_source(&self, path: &str, script: &str, host: Option<&HostSources>) -> PyResult<()> {
         let text = if let Some(host) = host {
             host.lines
@@ -164,6 +172,7 @@ impl Formatter<'_> {
 }
 
 impl Diagnostic {
+    // verus-boundary 6d2ecd811022d3166b30731aafe0c1c2647136df43eb4613eaf1935a55ef8320 Read interpreter metadata and materialize the selected trace via PyO3 using the verified diagnostic policies.
     fn display(
         &self,
         py: Python<'_>,
@@ -183,7 +192,7 @@ impl Diagnostic {
             "eval",
         ))?;
         let mut positions = false;
-        if version >= 11 {
+        if policy::read_positions(version) {
             for value in code.call_method0("co_positions")?.try_iter()? {
                 if !value?.get_item(2)?.is_none() {
                     positions = true;
@@ -213,16 +222,8 @@ impl Diagnostic {
         }
         // The fixed config reader's only operation with this publication error
         // at these sites is spawning gh. The publisher preserved its OS errno.
-        let config_reader = self.frames.last().is_some_and(|site| {
-            matches!(
-                site.as_str(),
-                "event.source_config"
-                    | "event.receipt_config"
-                    | "event.workflow_config"
-                    | "main.config"
-            )
-        });
-        let spawn_errno = if config_reader && self.class == "ValueError" {
+        let site = self.frames.last().map_or("", String::as_str);
+        let spawn_errno = if policy::config_failure(site, &self.class) {
             self.message
                 .strip_prefix("E_RELEASE_PUBLICATION: ")
                 .and_then(|reason| {
@@ -288,24 +289,14 @@ impl Diagnostic {
                 formatter.library("subprocess", name, source)?;
             }
         }
-        match class.as_str() {
-            "KeyError"
-                if self.frames.last().is_some_and(|s| {
-                    matches!(
-                        s.as_str(),
-                        "plan.repository"
-                            | "plan.event_path"
-                            | "plan.event_name"
-                            | "plan.workflow_sha"
-                            | "plan.output_variable"
-                            | "publish.repository"
-                            | "request.token"
-                            | "main.input_generator"
-                            | "main.dist"
-                            | "main.preview"
-                    )
-                }) =>
-            {
+        match policy::trace(
+            &class,
+            policy::environment_site(site),
+            self.json_source.is_some(),
+            self.undecodable.is_some(),
+            site == "plan.read_event",
+        ) {
+            Trace::Environment => {
                 let mapping = os.getattr("environ")?;
                 // The reported key was just observed missing. A private empty mapping
                 // of the standard type gives its original traceback without rereading a mutable environment.
@@ -329,7 +320,7 @@ impl Diagnostic {
                     )?;
                 }
             }
-            "json.decoder.JSONDecodeError" if self.json_source.is_some() => {
+            Trace::Json => {
                 let error = py
                     .import("json")?
                     .call_method1("loads", (self.json_source.as_deref().unwrap(),))
@@ -345,8 +336,8 @@ impl Diagnostic {
                     )?;
                 }
             }
-            "UnicodeDecodeError" if self.undecodable.is_some() => {
-                if version == 13 {
+            Trace::Unicode => {
+                if policy::split_pathlib(version) {
                     formatter.library("pathlib", "Path.read_text", "return PathBase.read_text(")?;
                     formatter.library("pathlib._abc", "PathBase.read_text", "return f.read(")?;
                 } else {
@@ -372,25 +363,19 @@ impl Diagnostic {
                     )?;
                 }
             }
-            "FileNotFoundError" | "IsADirectoryError" | "PermissionError"
-            | "NotADirectoryError"
-                if self
-                    .frames
-                    .last()
-                    .is_some_and(|site| site == "plan.read_event") =>
-            {
-                if version == 13 {
+            Trace::ReadEvent => {
+                if policy::split_pathlib(version) {
                     formatter.library("pathlib", "Path.read_text", "return PathBase.read_text(")?;
                     formatter.library("pathlib._abc", "PathBase.read_text", "with self.open(")?;
                 } else {
                     formatter.library("pathlib", "Path.read_text", "with self.open(")?;
                 }
                 formatter.library("pathlib", "Path.open", "return io.open(")?;
-                if version <= 9 {
+                if policy::legacy_opener(version) {
                     formatter.library("pathlib", "Path._opener", "return self._accessor.open(")?;
                 }
             }
-            "subprocess.CalledProcessError" => {
+            Trace::Child => {
                 if let Some((status, argv)) = &self.child {
                     message = function(py, "subprocess", "CalledProcessError")?
                         .call1((*status, argv))?
@@ -400,7 +385,7 @@ impl Diagnostic {
                 formatter.library("subprocess", "check_output", "return run(")?;
                 formatter.library("subprocess", "run", "raise CalledProcessError(")?;
             }
-            "urllib.error.HTTPError" => {
+            Trace::Http => {
                 for (function, source) in [
                     ("urlopen", "return opener.open("),
                     ("OpenerDirector.open", "response = meth("),
@@ -418,7 +403,7 @@ impl Diagnostic {
                     formatter.library("urllib.request", function, source)?;
                 }
             }
-            _ => {}
+            Trace::Plain => {}
         }
         let cls = py.import("builtins")?.getattr("Exception")?;
         let error = cls.call1((&message,))?;
@@ -436,7 +421,7 @@ impl Diagnostic {
             .rsplit_once('.')
             .unwrap_or(("builtins", class.as_str()));
         let exception = function(py, module, name)?;
-        if version >= 13 {
+        if policy::modern_traceback(version) {
             report.setattr("exc_type_qualname", name)?;
             report.setattr("exc_type_module", module)?;
         } else {
@@ -446,10 +431,11 @@ impl Diagnostic {
     }
 }
 
+// verus-boundary 983ddb0251484efbf2f11322dc0cd44eb7b09cb9137ef9e3210d82fc553f7705 Write interpreter-formatted lines to stderr using its available color API.
 fn write_report(py: Python<'_>, report: &Bound<'_, PyAny>, version: usize) -> PyResult<()> {
     let kwargs = PyDict::new(py);
     let stderr = py.import("sys")?.getattr("stderr")?;
-    if version >= 13 {
+    if policy::modern_traceback(version) {
         let args = PyDict::new(py);
         args.set_item("file", &stderr)?;
         let color = py
@@ -465,6 +451,7 @@ fn write_report(py: Python<'_>, report: &Bound<'_, PyAny>, version: usize) -> Py
     Ok(())
 }
 
+// verus-boundary 6f46ab0a364768953c11f05ec49f36df1ba8b26858d8851e75882350bdb8d9b4 Spawn Host Release and read the temporary diagnostic receipt using child_exit for Unix status.
 #[pyfunction(signature=(command, entry, sources=None))]
 fn run(py: Python<'_>, command: &str, entry: PathBuf, sources: Option<PathBuf>) -> PyResult<i32> {
     let file = tempfile::NamedTempFile::new()?;
@@ -481,6 +468,7 @@ fn run(py: Python<'_>, command: &str, entry: PathBuf, sources: Option<PathBuf>) 
 }
 
 /// Format a receipt from a Host Release library call in the invoking Python interpreter.
+// verus-boundary 8d7d62fd0321740e02ac9fe575831141c0bed61484d67066c8106beb6121d290 Forward an open receipt to the Python exception adapter.
 pub fn display_receipt(
     py: Python<'_>,
     entry: &Path,
@@ -491,6 +479,7 @@ pub fn display_receipt(
 }
 
 /// Add original source frames to an exception caught at the invoking interpreter's I/O boundary.
+// verus-boundary e5e02c754f501ede79d017d60a2546c8f26771751444f4219d8bf1550254da8b Decode JSON from the producer file and translate decoder errors to PyErr.
 pub fn display_receipt_with_exception(
     py: Python<'_>,
     entry: &Path,
@@ -504,6 +493,7 @@ pub fn display_receipt_with_exception(
 }
 
 /// Display an in-process producer's existing receipt without opening a temporary file.
+// verus-boundary 89ae69958d38a2f32990a982cc78ca2d3a2a6719afe554a2c8d9fc054fc11d36 Deserialize the receipt and optional host source file for the active Python interpreter.
 pub fn display_value(
     py: Python<'_>,
     entry: &Path,
@@ -522,6 +512,7 @@ pub fn display_value(
     diagnostic.display(py, entry, host.as_ref(), exception)
 }
 
+// verus-boundary d8e7a1a05eeb35c6636be1b161bdc9c1d076a687aff3db77fac6d74f00390278 Register the native entry point with CPython.
 #[pymodule]
 fn release_diagnostics(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(run, module)?)?;

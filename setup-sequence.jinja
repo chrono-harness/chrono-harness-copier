@@ -1,0 +1,12 @@
+/// A mise setup installs tools first and refreshes the rules only when selected.
+pub fn setup_sequence(commands: &[String], instructions: bool) -> (accepted: bool)
+    ensures accepted == (commands.len() == (if instructions { {{ basic_setup_length + 1 }}usize } else { {{ basic_setup_length }}usize })
+        && commands@[0]@ == "{{ install_command }}"@
+        && (!instructions || commands@[1]@ == "mise exec -- chrono-instructions sync-rules --host-root ."@){% for step in final_steps %}
+        && commands@[commands@.len() - {{ loop.revindex }}]@ == "{{ step }}"@{% endfor %}),
+{
+    if commands.len() != (if instructions { {{ basic_setup_length + 1 }}usize } else { {{ basic_setup_length }}usize }) { return false; }
+    commands[0].as_str() == "{{ install_command }}" && (!instructions
+        || commands[1].as_str() == "mise exec -- chrono-instructions sync-rules --host-root ."){% for step in final_steps %}
+        && commands[commands.len() - {{ loop.revindex }}].as_str() == "{{ step }}"{% endfor %}
+}
