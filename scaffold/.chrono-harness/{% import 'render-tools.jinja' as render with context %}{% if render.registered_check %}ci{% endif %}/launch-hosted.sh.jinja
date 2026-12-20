@@ -1,1 +1,10 @@
-{% include ".chrono-harness/ci/launch-hosted.sh" -%}
+{% import 'tool-catalog.jinja' as tools with context -%}
+{% set bootstrap = tools.catalog['chrono-host-bootstrap'] -%}
+#!/bin/sh
+case "$(/usr/bin/uname -sm)" in
+    'Linux x86_64') platform=linux-x86_64 digest={{ bootstrap[2] }} ;;
+    'Darwin arm64') platform=macos-aarch64 digest={{ bootstrap[3] }} ;;
+    *) echo "Unsupported hosted platform" >&2; exit 1 ;;
+esac
+. .chrono-harness/installer/fetch.sh
+run_release_tool host-bootstrap v{{ bootstrap[1] }} "chrono-host-bootstrap-$platform" "$digest" "$@"

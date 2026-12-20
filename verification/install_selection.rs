@@ -1,7 +1,7 @@
 use vstd::prelude::*;
 
 #[path = "../tests/install_selection.rs"]
-mod tests;
+pub(crate) mod tests;
 
 verus! {
 
@@ -56,18 +56,4 @@ pub(crate) fn channel(named: bool, safe: bool, exact: bool) -> (out: Override)
     else if exact { Override::Use } else { Override::Invalid }
 }
 
-}
-
-/// Project the installer's verified catalog columns into the registered profiles.
-// verus-boundary 28ba133b9e6df6ff5eaefef9311bbbe7e2dcb995776d09000b3cbbc82005016d Print platform_fields as installer digest columns after fixture checks.
-#[verifier::external]
-pub(crate) fn emit_digest_columns() {
-    tests::check_deployed_recipes();
-    tests::check_install_requests();
-    println!("{{%- set digest_column = {{");
-    for platform in [Platform::Linux, Platform::Mac] {
-        let fields = platform_fields(platform);
-        println!("    '{}': {},", fields.asset, fields.seed);
-    }
-    println!("}} -%}}");
 }

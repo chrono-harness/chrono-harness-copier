@@ -58,6 +58,40 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         ])
         .arg(root)
         .arg(stage.join("default")))?;
+    let upgraded = stage.join("upgraded");
+    run(copier(root)
+        .args([
+            "copy",
+            "--defaults",
+            "--vcs-ref",
+            "HEAD",
+            "-d",
+            "repository=sample/.github",
+            "-d",
+            r#"tool_versions={"chrono-harness":"preview","chrono-judge-registration":"preview"}"#,
+        ])
+        .arg(root)
+        .arg(&upgraded))?;
+    let default = stage.join("default/.chrono-harness");
+    let updated = upgraded.join(".chrono-harness");
+    if fs::read(default.join("installer/request.json"))?
+        == fs::read(updated.join("installer/request.json"))?
+    {
+        return say("missing installation selection change");
+    }
+    for file in [
+        "config.json",
+        "worktree.json",
+        "workflow.json",
+        "config-linux-x86_64.json",
+        "config-macos-aarch64.json",
+        "judges-linux-x86_64.json",
+        "judges-macos-aarch64.json",
+    ] {
+        if fs::read(default.join(file))? != fs::read(updated.join(file))? {
+            return say("an installation upgrade changed admission");
+        }
+    }
     run(copier(root)
         .args([
             "copy",

@@ -1,9 +1,6 @@
-{%- import 'tool-catalog.jinja' as tools with context -%}
 {%- import 'registered-check.jinja' as check -%}
-{%- import 'render-selection.jinja' as policy -%}
-{%- set digest = policy.digest_column[platform] -%}
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "status": "active",
   "migration_validator": "workflow",
   "judges": [
@@ -12,8 +9,6 @@
     {
       "id": {{ id | to_json }},
       "executable": ".chrono-harness/bin/{{ name }}",
-      "version": {{ tools.catalog[name][1].split('-')[0] | to_json }},
-      "sha256": {{ tools.catalog[name][digest] | to_json }},
       "argv": ["--protocol", "chrono-judge/v1"],
       "selector": "every-delta",
       "modes": ["evaluate"],

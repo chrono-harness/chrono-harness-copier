@@ -167,21 +167,31 @@ fn installer(samples: &Samples) -> Result<()> {
         );
         for tool in rows(&r["tools"])? {
             let command = string(&tool["command"])?;
-            let url =
-                string(&pins["tools"][format!("http:{command}")]["platforms"]["linux-x64"]["url"])?;
-            let repo = url
-                .split_once("github.com/")
-                .ok_or("invalid tool URL")?
-                .1
-                .split_once("/releases/")
-                .ok_or("invalid release URL")?
-                .0;
+            let repo = string(&tool["repository"])?;
+            let pin = &pins["tools"][format!("http:{command}")];
+            let version = string(&pin["version"])?;
+            for (platform, suffix) in [("linux-x64", "linux-x86_64"), ("macos-arm64", "macos-aarch64")] {
+                let artifact = &pin["platforms"][platform];
+                ensure!(artifact["url"] == format!(
+                    "https://github.com/{repo}/releases/download/v{version}/{command}-{suffix}"
+                ));
+                let digest = string(&artifact["checksum"])?
+                    .strip_prefix("sha256:").ok_or("missing installer checksum")?;
+                ensure!(digest.len() == 64 && digest.bytes().all(|b| b.is_ascii_hexdigit()));
+                if command == "chrono-host-bootstrap" && host.join(CONFIG).is_file() {
+                    let script = text(&host, ".chrono-harness/ci/launch-hosted.sh")?;
+                    ensure!(script.contains(&format!("platform={suffix} digest={digest} ;;")));
+                    ensure!(script.contains(&format!(
+                        r#"run_release_tool host-bootstrap v{version} "chrono-host-bootstrap-$platform" "$digest" "$@""#
+                    )));
+                }
+            }
             let selector = match (host.file_name().and_then(OsStr::to_str), command) {
                 (Some("install-channels"), "chrono-test-git") => "v1.2.3",
                 (Some("install-channels"), "chrono-test-git-profile") => "preview",
                 _ => "pinned",
             };
-            ensure!(tool["repository"] == repo && tool["selector"] == selector);
+            ensure!(tool["selector"] == selector);
         }
         ensure!(
             fs::read(host.join(".chrono-harness/install-tools.sh"))?
@@ -442,6 +452,9 @@ fn retention(samples: &Samples) -> Result<()> {
             && policy["producers"]["check-original"] == json!([".chrono-harness/state/"])
     );
     let setup = toml(&host, ".chrono-harness/retention-setup/mise.toml")?;
+    let mut expected_setup = config["tools"]["http:chrono-harness"].clone();
+    expected_setup["bin"] = json!("chrono-retention-setup");
+    ensure!(setup["tools"]["http:chrono-retention-setup"] == expected_setup);
     ensure!(
         keys(&setup["tools"])? == set(&["http:chrono-retention-setup"])
             && keys(&setup["tools"]["http:chrono-retention-setup"]["platforms"])?
@@ -485,7 +498,7 @@ fn retention(samples: &Samples) -> Result<()> {
         &workflow,
         &[
             "uses: chrono-harness/chrono-harness-instructions@478a7567952feec2842d321b13beeb08ecdb8d3a",
-            "uses: chrono-harness/chrono-harness-ci@fac4733d5ea899560f210391bd3a79f602c216a8",
+            "uses: chrono-harness/chrono-harness-ci@f153c0568071fbde7c533a8f29f1fc71b1286bd6",
         ],
     )?;
     ensure!(!workflow.contains("uses: chrono-harness/chrono-harness-pr@"));
@@ -549,24 +562,25 @@ fn contracts(samples: &Samples) -> Result<()> {
             let runner = &manifest["tools"]["http:chrono-harness"];
             let version = semver::Version::parse(string(&runner["version"])?)?;
             ensure!(version >= semver::Version::new(0, 1, 35));
-            let core = format!("{}.{}.{}", version.major, version.minor, version.patch);
             let entry = read(&host, CONFIG)?;
             for (platform, mise) in PLATFORMS {
                 let profile = read(&host, string(&entry["platforms"][platform])?)?;
-                ensure!(
-                    profile["runner"]["version"] == core
-                        && runner["platforms"][mise]["checksum"]
-                            == format!("sha256:{}", string(&profile["runner"]["sha256"])?)
-                );
+                for recipe in [runner, pin] {
+                    let checksum = string(&recipe["platforms"][mise]["checksum"])?;
+                    ensure!(
+                        checksum.strip_prefix("sha256:").is_some_and(
+                            |s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
+                        )
+                    );
+                }
                 let registry = read(&host, string(&profile["registries"]["judges"])?)?;
                 let judge = item(&registry["judges"], "id", "registration")?;
                 let artifact = item(&profile["environment"]["inputs"], "id", COMMAND)?;
                 ensure!(
-                    judge["version"] == pin["version"]
-                        && judge["sha256"] == artifact["sha256"]
-                        && pin["platforms"][mise]["checksum"]
-                            == format!("sha256:{}", string(&judge["sha256"])?)
+                    judge["executable"] == artifact["location"]
+                        && artifact["presence"] == "present"
                 );
+                admission(&profile, &registry)?;
                 let binding = item(
                     &profile["input_closure"]["bindings"],
                     "id",
@@ -689,9 +703,36 @@ fn guides(samples: &Samples) -> Result<()> {
     Ok(())
 }
 
+fn admission(profile: &Value, registry: &Value) -> Result<()> {
+    ensure!(
+        profile["schema_version"] == 5
+            && profile["runner"] == json!({"path":".chrono-harness/bin/chrono-harness"})
+    );
+    ensure!(registry["schema_version"] == 2);
+    for judge in rows(&registry["judges"])? {
+        ensure!(keys(judge)? == set(&["id", "executable", "argv", "selector", "modes", "after"]));
+    }
+    for input in rows(&profile["environment"]["inputs"])? {
+        ensure!(keys(input)? == set(&["id", "location", "presence"]));
+    }
+    for tool in rows(&profile["tools"])? {
+        ensure!(keys(tool)?.is_subset(&set(&[
+            "id",
+            "program",
+            "resolution",
+            "version_argv",
+            "version_requirements"
+        ])));
+    }
+    Ok(())
+}
+
 fn platform_registry(host: &Path, manifest: &Value) -> Result<()> {
     let entry = read(host, CONFIG)?;
     let worktree = read(host, ".chrono-harness/worktree.json")?;
+    ensure!(
+        entry["schema"] == "chrono-git-configs/v1" && worktree["git"] == json!({"program":"git"})
+    );
     let roles = &worktree["check_inputs"]["roles"];
     ensure!(roles["integration"] == "integration");
     ensure!(roles["feature"] == "delivery");
@@ -703,6 +744,15 @@ fn platform_registry(host: &Path, manifest: &Value) -> Result<()> {
         let registry = read(host, string(&profile["registries"]["judges"])?)?;
         let judges = rows(&registry["judges"])?;
         ensure!(registry["migration_validator"] == "workflow");
+        let policy = read(host, string(&profile["registries"]["workflow"])?)?;
+        let migrations = rows(&policy["migrations"])?;
+        for (from, to) in [(4, 5), (1, 2)] {
+            let mut matches = migrations
+                .iter()
+                .filter(|m| m["from_version"] == from && m["to_version"] == to);
+            let migration = matches.next().ok_or("missing schema transition")?;
+            ensure!(matches.next().is_none() && migration["mappings"] == json!([]));
+        }
         let workflow = item(&registry["judges"], "id", "workflow")?;
         for id in ["routes", "projects"] {
             ensure!(rows(&workflow["after"])?.contains(&json!(id)));
@@ -732,21 +782,36 @@ fn platform_registry(host: &Path, manifest: &Value) -> Result<()> {
                 || p["units"].as_object().is_some_and(|u| !u.is_empty())
         );
         ensure!(p["registration_config"] == CONFIG && p["facts_config"] == CONFIG);
-        let executables = judges
+        admission(&profile, &registry)?;
+        for (parent, key) in [
+            ("/runner", "sha256"),
+            ("/tools/0", "expected_version"),
+            ("/environment/inputs/0", "length"),
+        ] {
+            let mut invalid = profile.clone();
+            invalid
+                .pointer_mut(parent)
+                .ok_or("missing admission input")?[key] = Value::Null;
+            ensure!(admission(&invalid, &registry).is_err());
+        }
+        let mut invalid = registry.clone();
+        invalid["judges"][0]["version"] = json!("1.2.3");
+        ensure!(admission(&profile, &invalid).is_err());
+        for exe in judges
             .iter()
-            .map(|j| (&j["executable"], &j["sha256"]))
-            .chain(std::iter::once((
-                &profile["runner"]["path"],
-                &profile["runner"]["sha256"],
-            )));
-        for (exe, sha) in executables {
+            .map(|j| &j["executable"])
+            .chain(std::iter::once(&profile["runner"]["path"]))
+        {
             let basename = Path::new(string(exe)?)
                 .file_name()
                 .and_then(OsStr::to_str)
                 .ok_or("no program basename")?;
+            let checksum =
+                string(&manifest[format!("http:{basename}")]["platforms"][mise]["checksum"])?;
             ensure!(
-                manifest[format!("http:{basename}")]["platforms"][mise]["checksum"]
-                    == format!("sha256:{}", string(sha)?)
+                checksum
+                    .strip_prefix("sha256:")
+                    .is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
             );
         }
         last = read(host, string(&profile["registries"]["filemap"])?)?;
@@ -848,7 +913,9 @@ fn tools(samples: &Samples) -> Result<()> {
                 == ".chrono-harness/cleanup.json"
         );
         ensure!(read(host, ".chrono-harness/cleanup.json")? == cleanup);
-        ensure!(toml(host, ".chrono-harness/maintenance-worker.toml")? == worker);
+        let deployed = toml(host, ".chrono-harness/maintenance-worker.toml")?;
+        let worktree_pin = &toml(host, MANIFEST)?["tools"]["http:chrono-worktree"];
+        ensure!(deployed["tools"] == json!({"http:chrono-worktree": worktree_pin}));
         ensure!(
             toml(host, MANIFEST)?["tasks"]["harness-setup"]["run"]
                 == config["tasks"]["harness-setup"]["run"]
@@ -874,7 +941,7 @@ fn tools(samples: &Samples) -> Result<()> {
             == "sh .chrono-harness/install-tools.sh"
     );
     ensure!(
-        *tools == toml(Path::new("."), MANIFEST)?["tools"]
+        keys(tools)? == keys(&toml(Path::new("."), MANIFEST)?["tools"])?
             && tools["rust"] == json!({"version":"1.100.1","profile":"minimal"})
     );
     let mut expected = set(&[
