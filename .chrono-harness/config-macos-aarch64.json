@@ -123,7 +123,7 @@
         "id": "chrono-judge-registration",
         "location": ".chrono-harness/bin/chrono-judge-registration",
         "presence": "present",
-        "sha256": "ac09910677885d86d3151a96738f8fd2a8ac9654fec6e0cd0b26aa90ed2d059c"
+        "sha256": "e7b30d55b6aabac0731f85ff8ea79dd03618e643f645dde0dba4686737831dd6"
       },
       {
         "id": "chrono-judge-filemap",
@@ -371,7 +371,7 @@
       },
       {
         "id": "verify-copier-configuration",
-        "consumer": "script:host-installation",
+        "consumer": "project:copier-template",
         "kind": "verus-library-verification",
         "inputs": [
           "tool:verus",
@@ -404,7 +404,9 @@
           "tool:uv",
           "environment:UV_CACHE_DIR",
           "tool:chrono-host-bootstrap",
-          "input:chrono-host-bootstrap"
+          "input:chrono-host-bootstrap",
+          "tool:chrono-judge-registration",
+          "input:chrono-judge-registration"
         ]
       }
     ]

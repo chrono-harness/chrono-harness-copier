@@ -19,6 +19,9 @@ use vstd::prelude::*;
 use roadmap_lock::{roadmap_action, RoadmapAction};
 
 {% endif -%}
+{% if rust_contracts and render.registered_check %}mod setup_sequence;
+pub use self::setup_sequence::setup_sequence;
+{% endif -%}
 verus! {
 {% if verify_ci -%}
 pub enum Manager { Existing, Platform, Unavailable }
@@ -51,18 +54,7 @@ pub fn requires_success(needs_id: &str, predecessor: &str, explicit_if: bool, al
 { needs_id == predecessor && !explicit_if && !allow_failure }
 
 {% endif -%}
-{% if render.install %}/// A mise setup installs tools first and refreshes the rules only when selected.
-pub fn setup_sequence(commands: &[String], instructions: bool) -> (accepted: bool)
-    ensures accepted == (commands.len() == (if instructions { {{ basic_setup_length + 1 }}usize } else { {{ basic_setup_length }}usize })
-        && commands@[0]@ == "{{ install_command }}"@
-        && (!instructions || commands@[1]@ == "mise exec -- chrono-instructions sync-rules --host-root ."@){% for step in final_steps %}
-        && commands@[commands@.len() - {{ loop.revindex }}]@ == "{{ step }}"@{% endfor %}),
-{
-    if commands.len() != (if instructions { {{ basic_setup_length + 1 }}usize } else { {{ basic_setup_length }}usize }) { return false; }
-    commands[0].as_str() == "{{ install_command }}" && (!instructions
-        || commands[1].as_str() == "mise exec -- chrono-instructions sync-rules --host-root ."){% for step in final_steps %}
-        && commands[commands.len() - {{ loop.revindex }}].as_str() == "{{ step }}"{% endfor %}
-}
+{% if render.install %}{% if not (rust_contracts and render.registered_check) %}{% include "setup-sequence.jinja" %}{% endif %}
 
 pub fn mise_manifest() -> (s: &'static str) {
     include_str!("../../.config/mise/conf.d/chrono-harness.toml")

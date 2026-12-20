@@ -1,6 +1,7 @@
 //! Source coordinates and excerpts printed by the original plan and publish commands.
 pub type OriginalFrame = (&'static str, &'static str, usize, usize, usize, usize);
 
+// verus-boundary 5d39e7c9f4153519f5a5d8af4176d47c345e06c25dbe0f8231a84c7a0636d5a5 Look up static historical CPython frame coordinates by receipt key.
 pub fn original(site: &str) -> Option<OriginalFrame> {
     Some(match site {
         "config.require" => (r##"plan"##, r##"config_at"##, 32, 32, 4, 87),
@@ -65,6 +66,7 @@ pub fn original(site: &str) -> Option<OriginalFrame> {
     })
 }
 
+// verus-boundary 7a93c3f9ba17ed3f9ff7cae5f16efa92a611ffd24bdbfbe6e877e279898be322 Read the retained Python source excerpts for a named script.
 pub fn excerpts(script: &str) -> &'static [(usize, &'static str)] {
     match script {
         "plan" => &[

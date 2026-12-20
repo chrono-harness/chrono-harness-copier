@@ -576,6 +576,15 @@ fn contracts(samples: &Samples) -> Result<()> {
                     rows(&binding["inputs"])?.contains(&json!("input:chrono-judge-registration"))
                 );
             }
+            let source = item(&inventory["files"], "path", ".chrono-harness/ci/setup_sequence.rs")?;
+            let proof = &project["scripts"][0]["actions"]["verify-adapters"];
+            ensure!(
+                source["owner"] == "installer"
+                    && source["surface"] == "product"
+                    && source["verification"]["roots"][0]["operation"] == proof["operation"]
+                    && proof["tool"] == "verus"
+                    && rows(plan)?.contains(&proof["operation"])
+            );
             let adapter = item(
                 &inventory["files"],
                 "path",

@@ -1,3 +1,27 @@
+{% set verify_adapters %}
+        "verify-adapters": {
+          "operation": "verify.host-adapters",
+          "tool": "verus",
+          "argv": [
+            "--crate-type=lib",
+            "--no-cheating",
+            "--no-external-by-default",
+            "--num-threads",
+            "2",
+            "--output-json",
+            "--compile",
+            "--emit=link={operation_state}/verify.host-adapters.rlib,dep-info={operation_state}/verify.host-adapters.rlib.d",
+            ".chrono-harness/ci/host_adapters.rs",
+            "-o",
+            "{operation_state}/verify.host-adapters.rlib",
+            "-Zchecksum-hash-algorithm=sha256"
+          ],
+          "output_contract": {
+            "version": "0.2026.12.06.d8ac11a",
+            "commit": "d8ac11accc6e2977d3f2b528d81cca437b47f18f"
+          }
+        }
+{% endset -%}
 {
   "schema_version": 2,
   "status": "active",
@@ -21,7 +45,7 @@
             "run",
             "harness-setup"
           ]
-        }
+        }{% if rust_contracts %},{{ verify_adapters }}{% endif %}
       }
     },
     {
@@ -36,36 +60,12 @@
           "argv": [
             ".chrono-harness/check-installation.sh"
           ]
-        },
-{% if rust_contracts -%}
+        }{% if rust_contracts %},
         "rust-contracts": {
           "operation": "validate.rust-contracts",
           "tool": "chrono-judge-registration",
           "argv": ["rust-contracts", ".chrono-harness/config.json"]
-        },
-{% endif -%}
-        "verify-adapters": {
-          "operation": "verify.host-adapters",
-          "tool": "verus",
-          "argv": [
-            "--crate-type=lib",
-            "--no-cheating",
-            "--no-external-by-default",
-            "--num-threads",
-            "2",
-            "--output-json",
-            "--compile",
-            "--emit=link={operation_state}/verify.host-adapters.rlib,dep-info={operation_state}/verify.host-adapters.rlib.d",
-            ".chrono-harness/ci/host_adapters.rs",
-            "-o",
-            "{operation_state}/verify.host-adapters.rlib",
-            "-Zchecksum-hash-algorithm=sha256"
-          ],
-          "output_contract": {
-            "version": "0.2026.12.06.d8ac11a",
-            "commit": "d8ac11accc6e2977d3f2b528d81cca437b47f18f"
-          }
-        }
+        }{% else %},{{ verify_adapters }}{% endif %}
       }
     }
   ]
