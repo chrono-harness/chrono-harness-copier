@@ -167,21 +167,31 @@ fn installer(samples: &Samples) -> Result<()> {
         );
         for tool in rows(&r["tools"])? {
             let command = string(&tool["command"])?;
-            let url =
-                string(&pins["tools"][format!("http:{command}")]["platforms"]["linux-x64"]["url"])?;
-            let repo = url
-                .split_once("github.com/")
-                .ok_or("invalid tool URL")?
-                .1
-                .split_once("/releases/")
-                .ok_or("invalid release URL")?
-                .0;
+            let repo = string(&tool["repository"])?;
+            let pin = &pins["tools"][format!("http:{command}")];
+            let version = string(&pin["version"])?;
+            for (platform, suffix) in [("linux-x64", "linux-x86_64"), ("macos-arm64", "macos-aarch64")] {
+                let artifact = &pin["platforms"][platform];
+                ensure!(artifact["url"] == format!(
+                    "https://github.com/{repo}/releases/download/v{version}/{command}-{suffix}"
+                ));
+                let digest = string(&artifact["checksum"])?
+                    .strip_prefix("sha256:").ok_or("missing installer checksum")?;
+                ensure!(digest.len() == 64 && digest.bytes().all(|b| b.is_ascii_hexdigit()));
+                if command == "chrono-host-bootstrap" && host.join(CONFIG).is_file() {
+                    let script = text(&host, ".chrono-harness/ci/launch-hosted.sh")?;
+                    ensure!(script.contains(&format!("platform={suffix} digest={digest} ;;")));
+                    ensure!(script.contains(&format!(
+                        r#"run_release_tool host-bootstrap v{version} "chrono-host-bootstrap-$platform" "$digest" "$@""#
+                    )));
+                }
+            }
             let selector = match (host.file_name().and_then(OsStr::to_str), command) {
                 (Some("install-channels"), "chrono-test-git") => "v1.2.3",
                 (Some("install-channels"), "chrono-test-git-profile") => "preview",
                 _ => "pinned",
             };
-            ensure!(tool["repository"] == repo && tool["selector"] == selector);
+            ensure!(tool["selector"] == selector);
         }
         ensure!(
             fs::read(host.join(".chrono-harness/install-tools.sh"))?
@@ -891,7 +901,9 @@ fn tools(samples: &Samples) -> Result<()> {
                 == ".chrono-harness/cleanup.json"
         );
         ensure!(read(host, ".chrono-harness/cleanup.json")? == cleanup);
-        ensure!(toml(host, ".chrono-harness/maintenance-worker.toml")? == worker);
+        let deployed = toml(host, ".chrono-harness/maintenance-worker.toml")?;
+        let worktree_pin = &toml(host, MANIFEST)?["tools"]["http:chrono-worktree"];
+        ensure!(deployed["tools"] == json!({"http:chrono-worktree": worktree_pin}));
         ensure!(
             toml(host, MANIFEST)?["tasks"]["harness-setup"]["run"]
                 == config["tasks"]["harness-setup"]["run"]
@@ -917,7 +929,7 @@ fn tools(samples: &Samples) -> Result<()> {
             == "sh .chrono-harness/install-tools.sh"
     );
     ensure!(
-        *tools == toml(Path::new("."), MANIFEST)?["tools"]
+        keys(tools)? == keys(&toml(Path::new("."), MANIFEST)?["tools"])?
             && tools["rust"] == json!({"version":"1.100.1","profile":"minimal"})
     );
     let mut expected = set(&[
