@@ -82,6 +82,7 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     for file in [
         "config.json",
         "worktree.json",
+        "workflow.json",
         "config-linux-x86_64.json",
         "config-macos-aarch64.json",
         "judges-linux-x86_64.json",

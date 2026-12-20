@@ -744,6 +744,15 @@ fn platform_registry(host: &Path, manifest: &Value) -> Result<()> {
         let registry = read(host, string(&profile["registries"]["judges"])?)?;
         let judges = rows(&registry["judges"])?;
         ensure!(registry["migration_validator"] == "workflow");
+        let policy = read(host, string(&profile["registries"]["workflow"])?)?;
+        let migrations = rows(&policy["migrations"])?;
+        for (from, to) in [(4, 5), (1, 2)] {
+            let mut matches = migrations
+                .iter()
+                .filter(|m| m["from_version"] == from && m["to_version"] == to);
+            let migration = matches.next().ok_or("missing schema transition")?;
+            ensure!(matches.next().is_none() && migration["mappings"] == json!([]));
+        }
         let workflow = item(&registry["judges"], "id", "workflow")?;
         for id in ["routes", "projects"] {
             ensure!(rows(&workflow["after"])?.contains(&json!(id)));
