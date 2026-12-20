@@ -1,10 +1,10 @@
 {%- import 'render-tools.jinja' as render with context -%}
 {%- set selected_tools = render.selected_tools | unique | list -%}
-{%- set runner_release = ('0.1.52', '4736f39edc7931999dc4f6805846917ed57b117a23b6c67a9c33c6cc04d0ae9e', '0662340b0474c30d82dd14ac7d5fb7d5dbccd41fa8e98d472e9398bb4df04bed') -%}
+{%- set runner_release = ('0.2.0', '8857b84dcb3abe85efee5be81fe0a8619fde68816d05f33800e8f2110fee9166', 'bf3c071bdfb65d0137d2708340b6b1ed313d46c3a24e1661b0f91ea7ce36aa50') -%}
 {%- set retention_setup_command = 'mise -C .chrono-harness/retention-setup exec http:chrono-retention-setup -- chrono-retention-setup retention --host-root ../.. --install-default .chrono-harness/default-retention.json' -%}
 {%- set catalog = {
     'chrono-cache': ('chrono-harness/chrono-harness-cache', '0.1.14', '293fc5862503a07ff4740dcf8a2318c190337227a19bc9ab8190b8f1b2ce9d18', '3a48d82af046fe805dd90b5f1d830188b0975c01647fbc3aa41fada047be2d4a'),
-    'chrono-ci': ('chrono-harness/chrono-harness-ci', '0.1.40', 'e9dbd25cf57a86a7567076d8c6872bfacab925c362ae3e9c032bbd63ca1b6fce', '1362d0968b972f7e731ad95169736e10a21311e0286f4e30bfdcd81fa02a9408'),
+    'chrono-ci': ('chrono-harness/chrono-harness-ci', '0.2.0', '2b7feb4dd1107ba31705ad21baeea6d4cea32c1ce1803702230addb1b2b0f761', '1a36f1de45ee7255431b389ac698eff574fee2d40ed221eb91fab0547cbbcf35'),
     'chrono-diagnostics': ('chrono-harness/chrono-harness-diagnostics', '0.1.9', 'ea85af8c761de0424eb2fe186ddaca28ec77615849eae37bb56cab4c9d7835ed', '0be4db7667a261f43af920eff0ba12056473c734b3e0fb6f37abdd9553a7bbc5'),
     'chrono-distribution': ('chrono-harness/chrono-harness-distribution', '0.1.15', '7f48b10ff1ca7ca46b5c1557a5b34b6ed0970050722d9f6c4805d8178a7f545c', 'b43a3ac1f5e486c7f7cd2d4887bd7bb86742424a91b39510c661f32e4c2f9e78'),
     'chrono-harness': ('chrono-harness/chrono-harness-runner',) + runner_release,
@@ -27,7 +27,7 @@
 } -%}
 {# These public recipe commits seed the host workflow. Dependabot owns subsequent host updates. #}
 {%- set component_actions = {
-    'chrono-ci': 'fac4733d5ea899560f210391bd3a79f602c216a8',
+    'chrono-ci': '0f7a36e2ee1ac1dcc0b4283a5ef450c95fe94609',
     'chrono-host-bootstrap': '80e1872b999f728b905936ae71cd47add10e69c3',
     'chrono-instructions': '478a7567952feec2842d321b13beeb08ecdb8d3a',
     'chrono-pr': 'bb036f11f6e87885e1e7f783e811d12a2c39a88e',
