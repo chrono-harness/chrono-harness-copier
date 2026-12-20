@@ -111,21 +111,29 @@
       "baseline_unit_originals": {
         "setup": {
           "branch": "dev",
-          "commit": "fb7c977967f810257cd60378d65c6ad145c6218e",
-          "run": 48963753191,
+          "commit": "dc033eb90a0ec49c14f00bbb6d36da3021a8b6e6",
+          "run": 50634619455,
           "attempt": 1,
-          "artifact_id": 16612346843,
-          "archive_sha256": "2bd426e8b39de158110a2c7550a969066ecde1273af0253ed3b78731906275b1",
-          "download_action": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
+          "artifact_id": 17369711635,
+          "archive_sha256": "ed0880bcfd31810c8a44eabd791b5d1c18bc2afa5434e0aa93278315a30a7ee2",
+          "download_action": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+          "detector_artifact": {
+            "artifact_id": 17369069798,
+            "archive_sha256": "cd02120b2250b0ed94de4fc8f329fa82be3004ba9da3cd7e6d9800c2542924d3"
+          }
         },
         "copier": {
           "branch": "dev",
-          "commit": "fb7c977967f810257cd60378d65c6ad145c6218e",
-          "run": 48963753191,
+          "commit": "dc033eb90a0ec49c14f00bbb6d36da3021a8b6e6",
+          "run": 50634619455,
           "attempt": 1,
-          "artifact_id": 16612681211,
-          "archive_sha256": "409111e9b04f77fe7fcabc55dc4afb4a979c374953c50d68b683281479828ea2",
-          "download_action": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
+          "artifact_id": 17369149839,
+          "archive_sha256": "9027bc93a2b790b4a47052004915ee4f2414b339ba74bcb24399a62011f35e3e",
+          "download_action": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+          "detector_artifact": {
+            "artifact_id": 17369069798,
+            "archive_sha256": "cd02120b2250b0ed94de4fc8f329fa82be3004ba9da3cd7e6d9800c2542924d3"
+          }
         }
       }
     }
