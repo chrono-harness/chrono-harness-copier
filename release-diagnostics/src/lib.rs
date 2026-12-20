@@ -82,7 +82,7 @@ impl Formatter<'_> {
         )
     }
 
-    // verus-boundary ebb416ff44923bb908d1af5cfedd23aff87b3e61e93c3d32465468788272ec97 Inspect interpreter bytecode and source lines using the verified opcode selector.
+    // verus-boundary d2e9f5af4563366b7e025b383a8b4fd62b7e56dcd4d6e3d77b078831d7c6812f Supply the first trimmed prefix match and CPython instruction fields to the verified line and range checks.
     fn library(&self, module: &str, name: &str, starts: &str) -> PyResult<()> {
         let func = function(self.py, module, name)?;
         let code = func.getattr("__code__")?;
@@ -94,11 +94,10 @@ impl Formatter<'_> {
             .extract()?;
         let offset = lines
             .iter()
-            .position(|line| line.trim_start().starts_with(starts))
-            .ok_or_else(|| {
-                PyValueError::new_err(format!("unknown {module}.{name} source location"))
-            })?;
-        let line = offset + first;
+            .position(|line| line.trim_start().starts_with(starts));
+        let line = policy::source_line(first, offset).ok_or_else(|| {
+            PyValueError::new_err(format!("unknown {module}.{name} source location"))
+        })?;
         let mut end = line;
         let mut columns = None;
         if self.positions {
@@ -120,17 +119,15 @@ impl Formatter<'_> {
                     continue;
                 }
                 let pos = instruction.getattr("positions")?;
-                if pos.getattr("lineno")?.extract::<Option<usize>>()? != Some(line) {
+                if !policy::at_source_line(line, pos.getattr("lineno")?.extract()?) {
                     continue;
                 }
-                end = pos
-                    .getattr("end_lineno")?
-                    .extract::<Option<usize>>()?
-                    .unwrap_or(line);
-                columns = pos
-                    .getattr("col_offset")?
-                    .extract::<Option<usize>>()?
-                    .zip(pos.getattr("end_col_offset")?.extract()?);
+                (end, columns) = policy::frame_range(
+                    line,
+                    pos.getattr("end_lineno")?.extract()?,
+                    pos.getattr("col_offset")?.extract()?,
+                    pos.getattr("end_col_offset")?.extract()?,
+                );
                 break;
             }
         }

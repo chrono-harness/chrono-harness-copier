@@ -5,6 +5,42 @@ use verus_builtin_macros::verus;
 use vstd::prelude::*;
 
 verus! {
+pub fn source_line(first: usize, offset: Option<usize>) -> (line: Option<usize>)
+    ensures match offset {
+        Some(i) if first + i <= usize::MAX => line matches Some(n) && n == first + i,
+        _ => line.is_none(),
+    },
+{
+    match offset {
+        Some(i) if i <= usize::MAX - first => Some(first + i),
+        _ => None,
+    }
+}
+
+pub fn at_source_line(expected: usize, reported: Option<usize>) -> (selected: bool)
+    ensures selected == (reported == Some(expected)),
+{
+    reported == Some(expected)
+}
+
+pub fn frame_range(
+    line: usize, end: Option<usize>, left: Option<usize>, right: Option<usize>,
+) -> (range: (usize, Option<(usize, usize)>))
+    ensures
+        range.0 == match end { Some(n) => n, None => line },
+        range.1 == match (left, right) {
+            (Some(a), Some(b)) => Some((a, b)),
+            _ => None,
+        },
+{
+    let last = match end { Some(n) => n, None => line };
+    let columns = match (left, right) {
+        (Some(a), Some(b)) => Some((a, b)),
+        _ => None,
+    };
+    (last, columns)
+}
+
 pub fn has_receipt(bytes: u64) -> (show: bool)
     ensures show == (bytes > 0),
 {
