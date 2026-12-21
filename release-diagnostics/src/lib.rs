@@ -80,7 +80,7 @@ impl Formatter<'_> {
         )
     }
 
-    // verus-boundary d2e9f5af4563366b7e025b383a8b4fd62b7e56dcd4d6e3d77b078831d7c6812f Supply the first trimmed prefix match and CPython instruction fields to the verified line and range checks.
+    // verus-boundary 58cd8fe1fd2108b72896b47129ce75b82f67cdfd3be2d2efe4ac69cb70c703fe Supply trimmed prefix observations to first_source and CPython instruction fields to the line and range checks.
     fn library(&self, module: &str, name: &str, starts: &str) -> PyResult<()> {
         let func = function(self.py, module, name)?;
         let code = func.getattr("__code__")?;
@@ -90,9 +90,7 @@ impl Formatter<'_> {
             .import("inspect")?
             .call_method1("getsourcelines", (&func,))?
             .extract()?;
-        let offset = lines
-            .iter()
-            .position(|line| line.trim_start().starts_with(starts));
+        let offset = policy::first_source(lines.len(), |i| lines[i].trim_start().starts_with(starts));
         let line = policy::source_line(first, offset).ok_or_else(|| {
             PyValueError::new_err(format!("unknown {module}.{name} source location"))
         })?;
@@ -169,7 +167,7 @@ impl Formatter<'_> {
 }
 
 impl Diagnostic {
-    // verus-boundary 98417bfed00e08d33393ff477202af08b531ef3345b355231dd01be6bb81bf9a Bind CPython sources and exceptions to frame_source, frame_path, origin and trace, then render the selected traceback.
+    // verus-boundary 92f5818ed7636dad12a38cc58acaf9cdf33dedb19b5f970830c98b917f2745b1 Supply CPython loaders to install_sources, bind frames to frame_source and frame_path, then render origin and trace.
     fn display(
         &self,
         py: Python<'_>,
@@ -213,10 +211,11 @@ impl Diagnostic {
         } else {
             path.clone()
         };
-        formatter.install_source(&plan, "plan", host)?;
-        if publish {
-            formatter.install_source(&path, "publish", host)?;
-        }
+        policy::install_sources(
+            publish,
+            || formatter.install_source(&plan, "plan", host),
+            || formatter.install_source(&path, "publish", host),
+        )?;
         // The fixed config reader's only operation with this publication error
         // at these sites is spawning gh. The publisher preserved its OS errno.
         let site = self.frames.last().map_or("", String::as_str);
