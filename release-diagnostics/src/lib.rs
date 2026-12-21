@@ -426,7 +426,7 @@ fn write_report(py: Python<'_>, report: &Bound<'_, PyAny>, version: usize) -> Py
     Ok(())
 }
 
-// verus-boundary ab089a73247379a5558713f9957171e92eef253ce4e718e851a6db4d89a0fd6b Supply the Unix status and temporary receipt size to child_exit and has_receipt.
+// verus-boundary eef9dc9aa82ac8cbe7641f4cea57e35912bea34acbad0e159449b163408730b1 Supply the Unix status, receipt length and interpreter callback to complete_child.
 #[pyfunction(signature=(command, entry, sources=None))]
 fn run(py: Python<'_>, command: &str, entry: PathBuf, sources: Option<PathBuf>) -> PyResult<i32> {
     let file = tempfile::NamedTempFile::new()?;
@@ -435,11 +435,12 @@ fn run(py: Python<'_>, command: &str, entry: PathBuf, sources: Option<PathBuf>) 
         .arg(file.path())
         .status()?;
     use std::os::unix::process::ExitStatusExt;
-    let code = policy::child_exit(status.code(), status.signal());
-    if policy::has_receipt(file.as_file().metadata()?.len()) {
-        display_receipt(py, &entry, sources.as_deref(), file.as_file())?;
-    }
-    Ok(code)
+    policy::complete_child(
+        status.code(),
+        status.signal(),
+        file.as_file().metadata()?.len(),
+        || display_receipt(py, &entry, sources.as_deref(), file.as_file()),
+    )
 }
 
 /// Format a receipt from a Host Release library call in the invoking Python interpreter.

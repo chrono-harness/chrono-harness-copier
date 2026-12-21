@@ -313,6 +313,26 @@ pub fn source_columns(supported: bool, multiline: bool, left: usize, right: usiz
     if supported && (multiline || left <= right) { Some((left, right)) } else { None }
 }
 
+/// Return the child status only once any diagnostic has been displayed.
+pub fn complete_child<E, F: FnOnce() -> Result<(), E>>(
+    exit: Option<i32>, signal: Option<i32>, bytes: u64, display: F,
+) -> (out: Result<i32, E>)
+    requires match signal { Some(value) => 0 <= value < 128, None => true },
+        bytes > 0 ==> display.requires(()),
+    ensures match out {
+        Ok(code) => (bytes == 0 || display.ensures((), Ok(())))
+            && code as int == match exit {
+                Some(value) => value as int,
+                None => match signal { Some(value) => 128 + value, None => 1 },
+            },
+        Err(error) => bytes > 0 && display.ensures((), Err(error)),
+    },
+{
+    let code = child_exit(exit, signal);
+    if has_receipt(bytes) { display()?; }
+    Ok(code)
+}
+
 pub fn child_exit(exit: Option<i32>, signal: Option<i32>) -> (code: i32)
     requires match signal { Some(value) => 0 <= value < 128, None => true },
     ensures code as int == match exit { Some(value) => value as int, None => match signal {

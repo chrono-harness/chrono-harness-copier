@@ -83,6 +83,14 @@ pub(super) fn boundary_expectations() {
     let empty = has_receipt(0);
     let single = has_receipt(1);
     assert(!empty && single);
+    use crate::release_diagnostic_policy::complete_child;
+    let skipped = complete_child(Some(7), None, 0,
+        || -> (r: Result<(), u8>) requires false, { Err(1) });
+    let signaled = complete_child(None, Some(15), 1, ok);
+    let missing = complete_child(None, None, 1, ok);
+    let overridden = complete_child(Some(0), None, 9, err2);
+    assert(skipped == Ok(7i32) && signaled == Ok(143i32));
+    assert(missing == Ok(1i32) && overridden == Err(2u8));
     let frames = ["caught"];
     let original = vec!["outer".to_string()];
     let normal = trace_sites(&original, None, false);
