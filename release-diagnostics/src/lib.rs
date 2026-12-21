@@ -138,26 +138,28 @@ impl Formatter<'_> {
         )
     }
 
-    // verus-boundary ad76b4aa0ef5a23512f2e3db1909f1e8b496841aaedeead18eac5345b0e7c267 Populate CPython linecache from host lines or retained excerpts.
+    // verus-boundary 0e5be18f52411ca92369136ea18f094d59712f01850c0a7aabcbc4239252f736 Populate CPython linecache using frame_source for script selection and put_excerpt for retained one-based positions.
     fn install_source(&self, path: &str, script: &str, host: Option<&HostSources>) -> PyResult<()> {
-        let text = if let Some(host) = host {
-            host.lines
-                .get(script)
-                .ok_or_else(|| {
-                    PyValueError::new_err(format!("missing diagnostic source {script}"))
-                })?
-                .iter()
-                .map(|line| format!("{line}\n"))
-                .collect()
-        } else {
-            let rows = frames::excerpts(script);
-            let count = rows.last().map_or(0, |r| r.0);
-            let mut text = vec!["\n".to_owned(); count];
-            for (line, source) in rows {
-                text[*line - 1] = format!("{source}\n");
-            }
-            text
-        };
+        let text = policy::frame_source(
+            host,
+            |map| {
+                map.lines
+                    .get(script)
+                    .map(|lines| lines.iter().map(|line| format!("{line}\n")).collect())
+            },
+            || {
+                let rows = frames::excerpts(script);
+                let count = rows.last().map_or(0, |r| r.0);
+                let mut text = vec!["\n".to_owned(); count];
+                for (line, source) in rows {
+                    if !policy::put_excerpt(&mut text, *line, format!("{source}\n")) {
+                        return None;
+                    }
+                }
+                Some(text)
+            },
+        )
+        .ok_or_else(|| PyValueError::new_err(format!("missing diagnostic source {script}")))?;
         self.py
             .import("linecache")?
             .getattr("cache")?

@@ -3,8 +3,15 @@ use super::*;
 verus! {
 pub(super) fn boundary_expectations() {
     use crate::release_diagnostic_policy::{
-        at_source_line, frame_range, has_receipt, source_line, trace, trace_sites, Trace,
+        at_source_line, frame_range, has_receipt, put_excerpt, source_line, trace, trace_sites, Trace,
     };
+    let mut lines = vec![0u8, 0u8, 0u8];
+    let first_row = put_excerpt(&mut lines, 1, 11);
+    let last_row = put_excerpt(&mut lines, 3, 33);
+    let zero = put_excerpt(&mut lines, 0, 44);
+    let beyond = put_excerpt(&mut lines, 4, 55);
+    assert(first_row && last_row && !zero && !beyond);
+    assert(lines@ =~= seq![11u8, 0u8, 33u8]);
     let missing = source_line(1, None);
     let input = [255u8];
     let data = Some(input.as_slice());
