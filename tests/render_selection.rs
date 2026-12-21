@@ -1,6 +1,28 @@
 use super::*;
 
 verus! {
+pub(super) fn path_trace_expectations() {
+    use crate::release_diagnostic_policy::path_frames;
+    let legacy = path_frames(9, false);
+    let decoded = path_frames(9, true);
+    let current = path_frames(10, false);
+    let split = path_frames(13, false);
+    let split_decode = path_frames(13, true);
+    let unified = path_frames(14, true);
+    assert(legacy[0].is_none() && legacy[1] == Some(("pathlib", "Path.read_text", "with self.open(")));
+    assert(legacy[2] == Some(("pathlib", "Path.open", "return io.open(")));
+    assert(legacy[3] == Some(("pathlib", "Path._opener", "return self._accessor.open(")));
+    assert(decoded[1] == Some(("pathlib", "Path.read_text", "return f.read(")));
+    assert(decoded[2].is_none() && decoded[3].is_none());
+    assert(current[2] == legacy[2] && current[3].is_none());
+    assert(split[0] == Some(("pathlib", "Path.read_text", "return PathBase.read_text(")));
+    assert(split[1] == Some(("pathlib._abc", "PathBase.read_text", "with self.open(")));
+    assert(split[2] == legacy[2] && split[3].is_none());
+    assert(split_decode[0] == split[0] && split_decode[2].is_none() && split_decode[3].is_none());
+    assert(split_decode[1] == Some(("pathlib._abc", "PathBase.read_text", "return f.read(")));
+    assert(unified[0].is_none() && unified[1] == decoded[1]);
+}
+
 pub(super) fn boundary_expectations() {
     use crate::release_diagnostic_policy::{
         at_source_line, first_source, frame_range, has_receipt, install_sources,

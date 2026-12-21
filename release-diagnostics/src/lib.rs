@@ -167,7 +167,7 @@ impl Formatter<'_> {
 }
 
 impl Diagnostic {
-    // verus-boundary 92f5818ed7636dad12a38cc58acaf9cdf33dedb19b5f970830c98b917f2745b1 Supply CPython loaders to install_sources, bind frames to frame_source and frame_path, then render origin and trace.
+    // verus-boundary 8b3dc6c927aa4939ae4712e40f365bf014c66ed70a5d2dbdc3dd8c4ec7af7897 Supply CPython loaders to install_sources, bind frames to frame_source and frame_path, and render origin, trace and ordered path_frames.
     fn display(
         &self,
         py: Python<'_>,
@@ -325,11 +325,8 @@ impl Diagnostic {
                 }
             }
             Trace::Unicode(bytes) => {
-                if policy::split_pathlib(version) {
-                    formatter.library("pathlib", "Path.read_text", "return PathBase.read_text(")?;
-                    formatter.library("pathlib._abc", "PathBase.read_text", "return f.read(")?;
-                } else {
-                    formatter.library("pathlib", "Path.read_text", "return f.read(")?;
+                for (module, name, source) in policy::path_frames(version, true).into_iter().flatten() {
+                    formatter.library(module, name, source)?;
                 }
                 let io = py.import("io")?;
                 let source = io.call_method1(
@@ -349,15 +346,8 @@ impl Diagnostic {
                 }
             }
             Trace::ReadEvent => {
-                if policy::split_pathlib(version) {
-                    formatter.library("pathlib", "Path.read_text", "return PathBase.read_text(")?;
-                    formatter.library("pathlib._abc", "PathBase.read_text", "with self.open(")?;
-                } else {
-                    formatter.library("pathlib", "Path.read_text", "with self.open(")?;
-                }
-                formatter.library("pathlib", "Path.open", "return io.open(")?;
-                if policy::legacy_opener(version) {
-                    formatter.library("pathlib", "Path._opener", "return self._accessor.open(")?;
+                for (module, name, source) in policy::path_frames(version, false).into_iter().flatten() {
+                    formatter.library(module, name, source)?;
                 }
             }
             Trace::Child => {

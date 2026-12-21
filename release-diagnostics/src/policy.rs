@@ -197,16 +197,36 @@ pub fn modern_traceback(minor: usize) -> (modern: bool)
     minor >= 13
 }
 
-pub fn split_pathlib(minor: usize) -> (split: bool)
-    ensures split == (minor == 13),
-{
-    minor == 13
-}
+pub type LibraryFrame = (&'static str, &'static str, &'static str);
 
-pub fn legacy_opener(minor: usize) -> (legacy: bool)
-    ensures legacy == (minor <= 9),
+// An open failure descends into Path.open. A decoding failure stops at f.read.
+pub fn path_frames(minor: usize, decoding: bool) -> (frames: [Option<LibraryFrame>; 4])
+    ensures
+        frames[0] == if minor == 13 {
+            Some(("pathlib", "Path.read_text", "return PathBase.read_text("))
+        } else { None },
+        frames[1] == Some((
+            if minor == 13 { "pathlib._abc" } else { "pathlib" },
+            if minor == 13 { "PathBase.read_text" } else { "Path.read_text" },
+            if decoding { "return f.read(" } else { "with self.open(" },
+        )),
+        frames[2] == if decoding { None } else { Some(("pathlib", "Path.open", "return io.open(")) },
+        frames[3] == if !decoding && minor <= 9 {
+            Some(("pathlib", "Path._opener", "return self._accessor.open("))
+        } else { None },
 {
-    minor <= 9
+    let source = if decoding { "return f.read(" } else { "with self.open(" };
+    let (wrapper, read) = if minor == 13 {
+        (Some(("pathlib", "Path.read_text", "return PathBase.read_text(")),
+            ("pathlib._abc", "PathBase.read_text", source))
+    } else {
+        (None, ("pathlib", "Path.read_text", source))
+    };
+    let open = if decoding { None } else { Some(("pathlib", "Path.open", "return io.open(")) };
+    let opener = if !decoding && minor <= 9 {
+        Some(("pathlib", "Path._opener", "return self._accessor.open("))
+    } else { None };
+    [wrapper, Some(read), open, opener]
 }
 
 pub fn config_failure(site: &str, class: &str) -> (spawn: bool)
