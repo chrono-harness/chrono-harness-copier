@@ -28,13 +28,11 @@ struct HostSources {
 }
 
 impl HostSources {
-    // verus-boundary ff1d83c13c67054f8c0657e04a8750cf9df4c1db231e7a6c1af735f444b0bcf8 Resolve deserialized host line tables using supported_script and valid_span.
+    // verus-boundary 49fbb1bb2da0047c9be2fa43c78f9bcc04b7516d978da7864518a25e0dc16fb0 Resolve deserialized host line tables and check the script and line bounds with host_span.
     fn frame(&self, site: &str) -> Option<(&str, &str, usize, usize, usize, usize)> {
         let (script, name, start, end, left, right) = self.sites.get(site)?;
         let lines = self.lines.get(script)?;
-        if !policy::supported_script(script)
-            || !policy::valid_span(*start, *end, lines.len())
-        {
+        if !policy::host_span(script, *start, *end, lines.len()) {
             return None;
         }
         Some((script, name, *start, *end, *left, *right))
@@ -58,7 +56,7 @@ struct Formatter<'py> {
 }
 
 impl Formatter<'_> {
-    // verus-boundary 9e604187bd7d2c3e4c608879b0e2a878b433a16946f5e5ad5d80d2a43ce57d0e Populate CPython FrameSummary keyword arguments and append to its stack.
+    // verus-boundary f265a7250981745d0f971f374a21149a4a0b3c3f8f89614ed972ec2a3bd7ae9d Populate CPython FrameSummary with presentation's coordinates and append to its stack.
     fn append(
         &self,
         path: &str,
@@ -68,7 +66,7 @@ impl Formatter<'_> {
         columns: Option<(usize, usize)>,
     ) -> PyResult<()> {
         let kwargs = PyDict::new(self.py);
-        if self.positions {
+        if let Some((end, columns)) = policy::presentation(self.positions, end, columns) {
             kwargs.set_item("end_lineno", end)?;
             if let Some((left, right)) = columns {
                 kwargs.set_item("colno", left)?;
@@ -169,7 +167,7 @@ impl Formatter<'_> {
 }
 
 impl Diagnostic {
-    // verus-boundary 7334fcf7ac9ac5593f2e7b59d662e8edafd7fc9d5a01ed0c96b7774f3e48d395 Read interpreter metadata and pass the selected JSON text or undecodable bytes to CPython's decoder.
+    // verus-boundary 98417bfed00e08d33393ff477202af08b531ef3345b355231dd01be6bb81bf9a Bind CPython sources and exceptions to frame_source, frame_path, origin and trace, then render the selected traceback.
     fn display(
         &self,
         py: Python<'_>,
@@ -232,13 +230,11 @@ impl Diagnostic {
         };
         let sites = policy::trace_sites(&self.frames, caught.map(|(_, frames)| frames), spawn_errno.is_some());
         for site in sites {
-            let (script, name, start, end, left, right) = match host {
-                Some(host) => host.frame(site),
-                None => frames::original(site),
-            }
-            .ok_or_else(|| PyValueError::new_err(format!("unknown release frame {site}")))?;
+            let (script, name, start, end, left, right) =
+                policy::frame_source(host, |map| map.frame(site), || frames::original(site))
+                    .ok_or_else(|| PyValueError::new_err(format!("unknown release frame {site}")))?;
             formatter.append(
-                if script == "publish" { &path } else { &plan },
+                policy::frame_path(script, &plan, &path),
                 name,
                 start,
                 end,
@@ -246,7 +242,8 @@ impl Diagnostic {
             )?;
         }
 
-        if let Some((exception, _)) = caught {
+        let origin = policy::origin(caught.map(|(exception, _)| exception), spawn_errno);
+        if let policy::Origin::Caught(exception) = origin {
             let report = formatter
                 .traceback
                 .getattr("TracebackException")?
@@ -263,7 +260,7 @@ impl Diagnostic {
         }
         let mut class = self.class.clone();
         let mut message = self.message.clone();
-        if let Some(errno) = spawn_errno {
+        if let policy::Origin::Spawn(errno) = origin {
             let description = os.call_method1("strerror", (errno,))?;
             let error = function(py, "builtins", "OSError")?.call1((errno, description, "gh"))?;
             class = error.get_type().getattr("__name__")?.extract()?;
