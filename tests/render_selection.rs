@@ -3,8 +3,25 @@ use super::*;
 verus! {
 pub(super) fn boundary_expectations() {
     use crate::release_diagnostic_policy::{
-        at_source_line, frame_range, has_receipt, put_excerpt, source_line, trace, trace_sites, Trace,
+        at_source_line, first_source, frame_range, has_receipt, install_sources,
+        put_excerpt, source_line, trace, trace_sites, Trace,
     };
+    let matches = |i: usize| -> (b: bool)
+        ensures b == (i == 1 || i == 2)
+    { i == 1 || i == 2 };
+    let hit = first_source(3, matches);
+    assert(!matches.ensures((1usize,), false));
+    let none = first_source(2, |i: usize| -> (b: bool)
+        ensures b == (i == 2)
+    { i == 2 });
+    assert(hit == Some(1usize) && none.is_none());
+    let ok = || -> (r: Result<(), u8>) ensures r.is_ok() { Ok(()) };
+    let err1 = || -> (r: Result<(), u8>) ensures r == Err(1u8) { Err(1u8) };
+    let err2 = || -> (r: Result<(), u8>) ensures r == Err(2u8) { Err(2u8) };
+    let plan_only = install_sources(false, ok, err2);
+    let first_failure = install_sources(true, err1, err2);
+    let second_failure = install_sources(true, ok, err2);
+    assert(plan_only.is_ok() && first_failure == Err(1u8) && second_failure == Err(2u8));
     let mut lines = vec![0u8, 0u8, 0u8];
     let first_row = put_excerpt(&mut lines, 1, 11);
     let last_row = put_excerpt(&mut lines, 3, 33);

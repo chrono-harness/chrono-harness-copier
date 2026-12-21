@@ -5,6 +5,40 @@ use verus_builtin_macros::verus;
 use vstd::prelude::*;
 
 verus! {
+pub fn first_source<F: Fn(usize) -> bool>(count: usize, matches_line: F)
+    -> (offset: Option<usize>)
+    requires forall|k: usize| k < count ==> matches_line.requires((k,)),
+    ensures match offset {
+        Some(i) => i < count && matches_line.ensures((i,), true)
+            && forall|j: usize| j < i ==> matches_line.ensures((j,), false),
+        None => forall|j: usize| j < count ==> matches_line.ensures((j,), false),
+    },
+{
+    let mut i = 0usize;
+    while i < count
+        invariant
+            i <= count,
+            forall|k: usize| k < count ==> matches_line.requires((k,)),
+            forall|j: usize| j < i ==> matches_line.ensures((j,), false),
+        decreases count - i,
+    {
+        if matches_line(i) { return Some(i); }
+        i += 1;
+    }
+    None
+}
+
+pub fn install_sources<E, P, U>(publish: bool, plan: P, publisher: U) -> (out: Result<(), E>)
+    where P: FnOnce() -> Result<(), E>, U: FnOnce() -> Result<(), E>,
+    requires plan.requires(()), publish ==> publisher.requires(()),
+    ensures exists|first: Result<(), E>| #[trigger] plan.ensures((), first)
+        && if first.is_ok() && publish { publisher.ensures((), out) } else { out == first },
+{
+    let first = plan();
+    assert(plan.ensures((), first));
+    if first.is_ok() && publish { publisher() } else { first }
+}
+
 pub fn source_line(first: usize, offset: Option<usize>) -> (line: Option<usize>)
     ensures match offset {
         Some(i) if first + i <= usize::MAX => line matches Some(n) && n == first + i,
