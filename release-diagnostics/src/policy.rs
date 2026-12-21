@@ -236,6 +236,22 @@ pub fn valid_span(start: usize, end: usize, lines: usize) -> (valid: bool)
     0 < start && start <= end && end <= lines
 }
 
+pub fn put_excerpt<T>(text: &mut Vec<T>, line: usize, source: T) -> (written: bool)
+    ensures
+        written == (0 < line <= old(text).len()),
+        final(text)@ == if written {
+            old(text)@.update(line - 1, source)
+        } else {
+            old(text)@
+        },
+{
+    if !valid_span(line, line, text.len()) {
+        return false;
+    }
+    text[line - 1] = source;
+    true
+}
+
 pub fn source_columns(supported: bool, multiline: bool, left: usize, right: usize) -> (columns: Option<(usize, usize)>)
     ensures
         columns == if supported && (multiline || left <= right) { Some((left, right)) } else { None },
