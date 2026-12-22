@@ -53,7 +53,11 @@ pub fn check(stage: &Path) -> Result<()> {
                 let request: Value = serde_json::from_slice(&fs::read(
                     rendered.join(".chrono-harness/installer/request.json"),
                 )?)?;
-                let tool = json!({"command":"chrono-test-git-profile","repository":"chrono-harness/chrono-harness-test-git","selector":"pinned"});
+                let tool = json!({
+                    "command": "chrono-test-git-profile",
+                    "repository": "chrono-harness/chrono-harness-test-git",
+                    "selector": "stable",
+                });
                 if !config.contains("http:chrono-test-git-profile")
                     || !request["tools"]
                         .as_array()

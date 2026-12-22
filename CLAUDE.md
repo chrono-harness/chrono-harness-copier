@@ -133,7 +133,9 @@ Register judges first. Assign applicable machine-checkable default/project rules
 
 ## policy.evolution
 
-Revise rules autonomously. Try existing rules first. Explain why judges/policies change, their impact and check costs; finish applicable checks/migration. Broader impact needs broader checks; self-checks and reviews prove no absolute correctness.
+Before changing or bypassing a regression safeguard, obtain explicit user authorization for the specific change. This includes this authorization rule, acceptance criteria, required tests and counterexamples, what runs, how results are combined, and branch or organization protections. Judge the effect, including indirect changes. Admin access and requests to fix CI do not grant this authorization. If it is missing, leave the safeguard in place, explain the proposed change and its impact, and continue independent work. Honor authorization already given within its scope. Run checks and repair implementations that preserve or restore the existing requirements autonomously.
+
+Try existing rules first. Explain why a judge or policy needs to change, its impact and verification cost. Complete the applicable checks and migration. Broader changes need broader checks. Self-checks and reviews cannot guarantee correctness.
 
 ## policy.mixed-warning
 

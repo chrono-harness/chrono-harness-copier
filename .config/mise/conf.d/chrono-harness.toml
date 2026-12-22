@@ -180,7 +180,7 @@ run = [
 
 
 [tasks.refresh-template-rules]
-description = "Refresh the offline guide data from the pinned instructions release"
+description = "Refresh offline guides from the selected Instructions release"
 run = """
 set -eu
 snapshot=$(mktemp -d .chrono-harness/.published-rules.XXXXXXXX)

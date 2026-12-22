@@ -68,7 +68,9 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
             "-d",
             "repository=sample/.github",
             "-d",
-            r#"tool_versions={"chrono-harness":"preview","chrono-judge-registration":"preview"}"#,
+            "tool_install_channels=pinned",
+            "-d",
+            r#"tool_versions={"chrono-harness":"preview","chrono-judge-registration":"preview","chrono-pr":"stable"}"#,
         ])
         .arg(root)
         .arg(&upgraded))?;
@@ -127,14 +129,14 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     run(Command::new("grep")
         .args(["-Fq", "'.chrono-harness/ci/bootstrap.sh'"])
         .arg(stage.join("default/.github/workflows/harness-check.yml")))?;
-    // Replay a host that had selected Verus before the per-function policy existed.
+    // Replay a pinned host that had selected Verus before the per-function policy existed.
     let rust_host = stage.join("rust-contracts");
     run(Command::new("mkdir")
         .arg("-p")
         .arg(rust_host.join(".chrono-harness")))?;
     run(Command::new("sed")
         .arg("/^rust_contracts: /d")
-        .arg(stage.join("default/.chrono-harness/template-answers.yml"))
+        .arg(updated.join("template-answers.yml"))
         .stdout(File::create(
             rust_host.join(".chrono-harness/template-answers.yml"),
         )?))?;

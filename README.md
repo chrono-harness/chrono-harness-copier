@@ -61,7 +61,7 @@ All installable components and Verus are selected by default. mise verifies rele
 
 ### Select versions and recover installation
 
-The default `tool_install_channels: pinned` reads `.config/mise/conf.d/chrono-harness.toml`. Choose `stable` for the latest public stable releases, `preview` for the latest public previews or an exact `v` tag. With a preview default, `tool_versions` set to `{"chrono-pr":"stable","chrono-diagnostics":"v0.1.0"}` tracks stable PR tools and pins diagnostics. Rust and Verus stay paired.
+Projects created from this template revision default to `tool_install_channels: stable`. Each setup resolves the latest public stable release of each selected Chrono tool. Updates reuse saved choices. Choose `pinned` for the versions in `.config/mise/conf.d/chrono-harness.toml`, `preview` for public previews or an exact `v` tag. With a preview default, `tool_versions` set to `{"chrono-pr":"stable","chrono-diagnostics":"v0.1.0"}` tracks stable PR tools and pins diagnostics. Rust and Verus stay paired. This choice leaves the Copier template revision and fixed CI Action references unchanged.
 
 Run `CHRONO_TOOL_CHANNEL=preview mise run harness-setup` for a one-time override of all selected organization tools. It also accepts `stable` or an exact tag such as `v0.1.0-alpha.3`. Every selected tool must publish that tag for both platforms. Remove the override and rerun setup to restore selection by command, then project default. Branches, tags and detached commits use this same order.
 
@@ -192,7 +192,7 @@ For Copier itself specify `copier.yml`. Omit `--dispatch` to inspect the source 
 
 Branch from dev. Edit questions in `copier.yml`, translated copy in `locales/`, contribution forms under `.github/` and host files in `scaffold/`. Run `mise exec -- ./tests/check.sh` at the root to verify selections, customization, updates and publication.
 
-The first offline render reads `.chrono-harness/published-rules.en.json` or `.chrono-harness/published-rules.json` from the downloaded template. After updating the pinned Instructions release, run `mise run refresh-template-rules` to refresh both snapshots from `publish-rules`. Check the first guide with the template tests.
+The first offline render reads `.chrono-harness/published-rules.en.json` or `.chrono-harness/published-rules.json` from the downloaded template. When setup selects a newer Instructions release, run `mise run refresh-template-rules` to refresh both snapshots from `publish-rules`. Check the first guide with the template tests.
 
 Self-checks pass rendered copies to comparison and update checks. Linked Git worktrees use `copier-renders/`. Managed worktrees register that directory for removal with expired worktrees, including copies left after interruption. Actions uses RUNNER_TEMP. Source archives and redirected renders use TMPDIR (default /tmp), managed by the temporary directory owner.
 
