@@ -12,6 +12,7 @@ use std::{
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const MANIFEST: &str = ".config/mise/conf.d/chrono-harness.toml";
+const SELECTED: &str = ".config/mise/conf.d/selected-chrono-harness.toml";
 const INSTALLER: &str = ".chrono-harness/installer";
 const ANSWERS: &str = ".chrono-harness/template-answers.yml";
 const USAGE: &str = ".chrono-harness/USAGE.md";
@@ -131,7 +132,8 @@ fn installer(samples: &Samples) -> Result<()> {
         Ok(crate::policy::command_list_matches(&actual, &expected))
     };
     ensure!(
-        request["selection"] == "mise-overlay"
+        request["selection"] == "receipt"
+            && request["bind_receipt_inputs"] == true
             && request["bind_registered"] == true
             && commands(&request, &pins["tools"])?
             && answers["tool_install_channels"] == "stable"
@@ -140,6 +142,10 @@ fn installer(samples: &Samples) -> Result<()> {
                 .iter()
                 .all(|tool| tool["selector"] == "stable")
     );
+    // The development host consumes the same receipt expressions as a full render.
+    let selected = toml(own, SELECTED)?;
+    ensure!(commands(&request, &selected["tools"])?);
+    ensure!(selected == toml(&samples.host("default"), SELECTED)?);
     let fetch = fs::read(own.join(INSTALLER).join("fetch.sh"))?;
     for name in [
         "default",

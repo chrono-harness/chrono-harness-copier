@@ -106,7 +106,8 @@
       "selector": "stable"
     }
   ],
-  "selection": "mise-overlay",
+  "selection": "receipt",
+  "bind_receipt_inputs": true,
   "foreign_startup": {
     "installed_request": ".chrono-harness/installer/request.json",
     "sources": [

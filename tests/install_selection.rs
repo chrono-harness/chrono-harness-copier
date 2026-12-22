@@ -14,6 +14,7 @@ pub(crate) fn check_install_requests() {
     assert_eq!(paths.len(), 2);
     for selection in paths {
         assert!(selection.split(", ").any(|path| path == ".chrono-harness/installer/**"));
+        assert!(selection.split(", ").any(|path| path == ".config/mise/conf.d/selected-chrono-harness.toml"));
     }
     assert!(workflow.contains("os: [ubuntu-24.04, macos-15]"));
     assert!(workflow.contains("- run: mise run harness-setup"));
@@ -32,7 +33,12 @@ pub(crate) fn check_install_requests() {
     // conjunction to the verified selection policy, assuming mise supplies
     // the two file digests.
     let catalog = include_str!("../tool-catalog.jinja");
-    assert!(catalog.contains(r#"{% if receipt["_chrono_pins_sha256"] == pins and receipt["_chrono_request_sha256"] == request %}"#));
+    let guard = r#"{% if receipt["_chrono_pins_sha256"] == pins and receipt["_chrono_request_sha256"] == request %}"#;
+    assert!(catalog.contains(guard));
+    let deployed = include_str!("../.config/mise/conf.d/selected-chrono-harness.toml");
+    let snapshot = deployed.lines().find(|line| line.starts_with("chrono_snapshot = "))
+        .expect("missing installation snapshot");
+    assert!(snapshot.contains(guard.replace('"', "\\\"").as_str()));
     assert_eq!([use_receipt(false, false), use_receipt(false, true),
                 use_receipt(true, false), use_receipt(true, true)],
                [false, false, false, true]);
