@@ -108,6 +108,7 @@ fn files(root: &Path) -> Result<BTreeSet<String>> {
 fn installer(samples: &Samples) -> Result<()> {
     let own = Path::new(".");
     let request = read(own, ".chrono-harness/installer/request.json")?;
+    let answers: Value = serde_yaml_ng::from_str(&text(own, ANSWERS)?)?;
     let pins = toml(own, MANIFEST)?;
     let commands = |request: &Value, pins: &Value| -> Result<bool> {
         let got = rows(&request["tools"])?
@@ -133,10 +134,17 @@ fn installer(samples: &Samples) -> Result<()> {
         request["selection"] == "mise-overlay"
             && request["bind_registered"] == true
             && commands(&request, &pins["tools"])?
+            && answers["tool_install_channels"] == "stable"
+            && answers["tool_versions"] == json!({})
+            && rows(&request["tools"])?
+                .iter()
+                .all(|tool| tool["selector"] == "stable")
     );
     let fetch = fs::read(own.join(INSTALLER).join("fetch.sh"))?;
     for name in [
         "default",
+        "upgraded",
+        "rust-contracts",
         "selected",
         "diagnostics",
         "host-bootstrap",
@@ -156,6 +164,10 @@ fn installer(samples: &Samples) -> Result<()> {
         let host = samples.host(name);
         let pins = toml(&host, MANIFEST)?;
         let r = read(&host, ".chrono-harness/installer/request.json")?;
+        let pinned = matches!(name, "upgraded" | "rust-contracts");
+        let channel = if pinned { "pinned" } else { "stable" };
+        let saved: Value = serde_yaml_ng::from_str(&text(&host, ANSWERS)?)?;
+        ensure!(saved["tool_install_channels"] == channel);
         ensure!(files(&host.join(INSTALLER))? == set(&["fetch.sh", "request.json"]));
         ensure!(fs::read(host.join(INSTALLER).join("fetch.sh"))? == fetch);
         ensure!(
@@ -186,10 +198,12 @@ fn installer(samples: &Samples) -> Result<()> {
                     )));
                 }
             }
-            let selector = match (host.file_name().and_then(OsStr::to_str), command) {
-                (Some("install-channels"), "chrono-test-git") => "v1.2.3",
-                (Some("install-channels"), "chrono-test-git-profile") => "preview",
-                _ => "pinned",
+            let selector = match (name, command) {
+                ("install-channels", "chrono-test-git") => "v1.2.3",
+                ("install-channels", "chrono-test-git-profile") => "preview",
+                (_, "chrono-harness" | "chrono-judge-registration") if pinned => "preview",
+                (_, "chrono-pr") if pinned => "stable",
+                _ => channel,
             };
             ensure!(tool["selector"] == selector);
         }

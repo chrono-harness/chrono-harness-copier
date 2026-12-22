@@ -42,7 +42,7 @@ uvx --from copier==9.19.1 copier update --vcs-ref :current: --answers-file .chro
 
 ## 工具与检查
 
-在已有仓库的根目录运行 Copier。默认勾选全部可安装组件和 Verus。`test-git` 提供两个测试命令 `chrono-test-git` 和 `chrono-test-git-profile`。用空格取消任意工具，也可以全部取消。工具从各自版本固定的发行下载，mise 按 SHA-256 校验，安装在工作树外。选中 Verus 会一并安装其依赖的 Rust 1.100.1。
+在已有仓库的根目录运行 Copier。默认勾选全部可安装组件和 Verus。`test-git` 提供两个测试命令 `chrono-test-git` 和 `chrono-test-git-profile`。用空格取消任意工具，也可以全部取消。工具从各自选定的发行下载，mise 按 SHA-256 校验，安装在工作树外。选中 Verus 会一并安装其依赖的 Rust 1.100.1。
 
 单选 cache 会安装 runner，恢复缓存、运行命令探测和保管原件时使用。默认选中 diagnostics，也可单选用来回收宿主滚动日志。只选 worktree 的宿主若启用 `.chrono-harness/logging.json`，须同时选择 diagnostics；未启用日志的宿主可取消。
 
@@ -70,7 +70,7 @@ uvx --from copier==9.19.1 copier update --vcs-ref :current: --answers-file .chro
 
 ### 选择版本并恢复安装
 
-每个仓库可以独立选择各工具的发行版本。默认 `tool_install_channels: pinned` 读取宿主的 `.config/mise/conf.d/chrono-harness.toml` 固定配方。也可以把默认值设为 `stable`（最新公开正式版）、`preview`（最新公开测试版）或精确的 `v` 标签。按命令设置 `tool_versions`，同一仓库可以混用通道和精确标签。例如仓库选 `preview`，在 `tool_versions` 中填写 `{"chrono-pr":"stable","chrono-diagnostics":"v0.1.0"}`，其余工具继续跟随最新测试版。Rust 和 Verus 使用配对的固定工具链。
+每个仓库可以独立选择各工具的发行版本。用本版模板新建项目时，默认采用 `tool_install_channels: stable`，每次安装时解析各个已选 Chrono 工具的最新公开正式版。更新模板时沿用已保存的选择。选择 `pinned` 可读取宿主的 `.config/mise/conf.d/chrono-harness.toml` 固定配方，也可以选择 `preview`（最新公开测试版）或精确的 `v` 标签。按命令设置 `tool_versions`，同一仓库可以混用通道和精确标签。例如仓库选 `preview`，在 `tool_versions` 中填写 `{"chrono-pr":"stable","chrono-diagnostics":"v0.1.0"}`，其余工具继续跟随最新测试版。Rust 和 Verus 使用配对的固定工具链。工具选版不改变 Copier 模板版本或 CI 固定的 Action 引用。
 
 临时试用测试版可运行 `CHRONO_TOOL_CHANNEL=preview mise run harness-setup`。该环境变量也接受 `stable` 或精确标签，如 `v0.1.0-alpha.3`，覆盖本次安装的所有已选组织工具。移除变量后再次运行安装，先采用每个工具的 `tool_versions`，其余工具采用 `tool_install_channels`。本地分支、标签和 detached HEAD 都遵循相同顺序。选择同一个精确标签时，每个启用的组织工具都须公开该标签及两平台资产。
 
@@ -204,7 +204,7 @@ Copier 自身使用 `copier.yml`。省略 `--dispatch` 可只读取来源。JSON
 
 模板选项在 `copier.yml`，写入宿主的文件在 `scaffold/`。修改模板后，从仓库根目录运行 `./tests/check.sh`。
 
-Copier 首次渲染从模板内的 `.chrono-harness/published-rules.en.json` 和 `.chrono-harness/published-rules.json` 读取发布数据。更新本仓固定的 chrono-instructions 后，运行 `mise run refresh-template-rules` 从该发行的 `publish-rules` 输出刷新快照，并通过本仓自检核对首份指南。下载模板后，本地首次生成可以离线进行。
+Copier 首次渲染从模板内的 `.chrono-harness/published-rules.en.json` 和 `.chrono-harness/published-rules.json` 读取发布数据。本仓安装选中新版 chrono-instructions 后，运行 `mise run refresh-template-rules` 从该发行的 `publish-rules` 输出刷新快照，并通过本仓自检核对首份指南。下载模板后，本地首次生成可以离线进行。
 
 本仓自检将渲染副本交给比较和更新检查。在 Git 关联工作树中，副本位于工作树的 `copier-renders/`。托管工作树的宿主把该业务目录登记为可回收，独立维护任务回收到期工作树时一起清除中断遗留的副本。GitHub Actions 使用作业的 `RUNNER_TEMP`。源码归档及重定向的渲染目录使用 `TMPDIR`（缺省 `/tmp`），由临时目录持有者维护。
 

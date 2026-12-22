@@ -328,7 +328,7 @@ release_plan:
 
 tool_install_channels:
   type: str
-  default: pinned
+  default: stable
   help: "{{ messages.tool_install_channels }}"
   validator: >-
     {%- import 'render-tools.jinja' as render with context -%}

@@ -12,7 +12,7 @@
 
 ## 安装或恢复工具
 
-首次检出运行 `mise trust` 和 `mise run harness-setup`。本仓默认安装策略为 `pinned`。固定配方读取 [.config/mise/conf.d/chrono-harness.toml](../.config/mise/conf.d/chrono-harness.toml)。模板答案 `tool_versions` 可以为每个工具选择 stable、preview 或精确标签。临时运行 `CHRONO_TOOL_CHANNEL=preview mise run harness-setup` 会为已选组织工具安装各自最新测试版，也可以把 `preview` 换成 `stable` 或精确的 `v` 标签。再次运行普通安装即可恢复本仓选择。本仓的 Install base tools 工作流在 Ubuntu 和 macOS 上通过同一入口安装。各分支、标签和 detached HEAD 使用相同规则。
+首次检出运行 `mise trust` 和 `mise run harness-setup`。本仓的[安装请求](installer/request.json)为每个 Chrono 工具选择 `stable`，每次安装时解析最新公开正式版并核对下载摘要。选择 `pinned` 时读取固定配方 [.config/mise/conf.d/chrono-harness.toml](../.config/mise/conf.d/chrono-harness.toml)。模板答案 `tool_versions` 可以为每个工具选择 stable、preview 或精确标签。临时运行 `CHRONO_TOOL_CHANNEL=preview mise run harness-setup` 会为已选组织工具安装各自最新测试版，也可以把 `preview` 换成 `stable` 或精确的 `v` 标签。再次运行普通安装即可恢复本仓选择。本仓的 Install base tools 工作流在 Ubuntu 和 macOS 上通过同一入口安装。各分支、标签和 detached HEAD 使用相同规则。
 
 刷新根指南使用 `mise run harness-setup`。本仓选择在 [.chrono-harness/rules.json](rules.json)。模板答案和 mise 语言均为 `en`。[同版中文规则](https://github.com/chrono-harness/chrono-harness-instructions/blob/8ca5c8c09a47aeececce1a963678d4263520e0eb/rules.json)。根指南的生成块之外可以写本仓说明。
 
