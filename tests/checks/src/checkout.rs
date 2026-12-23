@@ -202,6 +202,9 @@ fn execute(script: &Path, first: Option<&OsStr>) -> Result<()> {
         .prefix("copier-check.")
         .rand_bytes(8)
         .tempdir_in(fs::canonicalize(parent)?)?;
+    if first == Some(OsStr::new("--release-diagnostics")) {
+        return crate::cases::release_hosts(&root, stage.path()).map(|_| ());
+    }
     crate::cases::check(&root, stage.path())
 }
 pub fn check(script: &Path, first: Option<&OsStr>) -> ExitCode {

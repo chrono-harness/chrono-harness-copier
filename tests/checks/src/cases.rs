@@ -7,6 +7,66 @@ use std::{
     process::Command,
 };
 
+pub(crate) fn release_hosts(root: &Path, stage: &Path) -> Result<(String, String)> {
+    // Render the self-hosted publisher and both choices of the host release contract.
+    let source_plan = fs::read_to_string(".chrono-harness/release.json")?;
+    let mut binary: Value = serde_json::from_str(&source_plan)?;
+    for (key, value) in [
+        ("kind", "binary"),
+        ("version_policy", "explicit"),
+        ("binary", "demo"),
+        ("build", "tools/build.sh"),
+    ] {
+        binary[key] = Value::from(value);
+    }
+    // Existing binary hosts may still have the old downstream setting in their saved answers.
+    let mut saved_binary = binary.clone();
+    saved_binary["consumer"] = serde_json::json!({"repository": "sample/previous-consumer"});
+    let binary_plan = serde_json::to_string(&saved_binary)?;
+    for kind in ["copier", "binary"] {
+        let plan = if kind == "binary" {
+            &binary_plan
+        } else {
+            &source_plan
+        };
+        run(copier(root)
+            .args([
+                "copy",
+                "--defaults",
+                "--vcs-ref",
+                "HEAD",
+                "-d",
+                "features=[]",
+                "-d",
+            ])
+            .arg(format!("release_plan={plan}"))
+            .arg(".")
+            .arg(stage.join(kind)))?;
+        for name in ["plan.py", "publish.py"] {
+            let entry = Path::new(".github/release").join(name);
+            require(fs::read(&entry)? == fs::read(stage.join(kind).join(&entry))?)?;
+        }
+        let policy: Value = serde_json::from_slice(
+            &fs::read(stage.join(kind).join(".chrono-harness/release.json"))?,
+        )?;
+        require(policy.get("consumer").is_none() && policy["kind"] == kind)?;
+        let workflow: Value = serde_yaml_ng::from_slice(
+            &fs::read(stage.join(kind).join(".github/workflows/release.yml"))?,
+        ).map_err(|e| Failure::Native(e.into()))?;
+        let inputs = &workflow["on"]["workflow_dispatch"]["inputs"];
+        require(inputs.as_object().is_some_and(|fields| fields.len() == 1)
+            && inputs["preview"]["required"] == true
+            && inputs["preview"]["type"] == "string")?;
+        let release = stage.join(kind).join(".github/release");
+        require(!release.join("python").exists())?;
+        require(fs::read(release.join("diagnostics.sh"))? == fs::read(".github/release/diagnostics.sh")?)?;
+        let fetch = Path::new(".chrono-harness/installer/fetch.sh");
+        require(fs::read(stage.join(kind).join(fetch))? == fs::read(fetch)?)?;
+    }
+    crate::diagnostics::check(root, stage)?;
+    Ok((source_plan, binary_plan))
+}
+
 pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     let verifier = stage.join("install-target");
     run(Command::new("mise")
@@ -516,63 +576,7 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         "accepted a report path outside the state directory",
         "Enter a fixed file path under .chrono-harness/state/",
     )?;
-    // Render the self-hosted publisher and both choices of the host release contract.
-    let source_plan = fs::read_to_string(".chrono-harness/release.json")?;
-    let mut binary: Value = serde_json::from_str(&source_plan)?;
-    for (key, value) in [
-        ("kind", "binary"),
-        ("version_policy", "explicit"),
-        ("binary", "demo"),
-        ("build", "tools/build.sh"),
-    ] {
-        binary[key] = Value::from(value);
-    }
-    // Existing binary hosts may still have the old downstream setting in their saved answers.
-    let mut saved_binary = binary.clone();
-    saved_binary["consumer"] = serde_json::json!({"repository": "sample/previous-consumer"});
-    let binary_plan = serde_json::to_string(&saved_binary)?;
-    for kind in ["copier", "binary"] {
-        let plan = if kind == "binary" {
-            &binary_plan
-        } else {
-            &source_plan
-        };
-        run(copier(root)
-            .args([
-                "copy",
-                "--defaults",
-                "--vcs-ref",
-                "HEAD",
-                "-d",
-                "features=[]",
-                "-d",
-            ])
-            .arg(format!("release_plan={plan}"))
-            .arg(".")
-            .arg(stage.join(kind)))?;
-        run(Command::new("cmp")
-            .arg(".github/release/plan.py")
-            .arg(stage.join(kind).join(".github/release/plan.py")))?;
-        run(Command::new("cmp")
-            .arg(".github/release/publish.py")
-            .arg(stage.join(kind).join(".github/release/publish.py")))?;
-        let policy: Value = serde_json::from_slice(
-            &fs::read(stage.join(kind).join(".chrono-harness/release.json"))?,
-        )?;
-        require(policy.get("consumer").is_none() && policy["kind"] == kind)?;
-        let workflow: Value = serde_yaml_ng::from_slice(
-            &fs::read(stage.join(kind).join(".github/workflows/release.yml"))?,
-        ).map_err(|e| Failure::Native(e.into()))?;
-        let inputs = &workflow["on"]["workflow_dispatch"]["inputs"];
-        require(inputs.as_object().is_some_and(|fields| fields.len() == 1)
-            && inputs["preview"]["required"] == true
-            && inputs["preview"]["type"] == "string")?;
-        let release = stage.join(kind).join(".github/release");
-        require(!release.join("python").exists())?;
-        require(fs::read(release.join("diagnostics.sh"))? == fs::read(".github/release/diagnostics.sh")?)?;
-        let fetch = Path::new(".chrono-harness/installer/fetch.sh");
-        require(fs::read(stage.join(kind).join(fetch))? == fs::read(fetch)?)?;
-    }
+    let (source_plan, binary_plan) = release_hosts(root, stage)?;
     // The setup-owned retention policy is part of the combined host's first commit.
     run(copier(root)
         .args([

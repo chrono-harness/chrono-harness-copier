@@ -3,6 +3,12 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
 target="$root/.chrono-harness/state/copier-tests"
 case $1 in
+    diagnostics)
+        rustc -Vv
+        cargo --version
+        python3 --version
+        cargo build --locked --release --manifest-path "$root/release-diagnostics/Cargo.toml" --target-dir "$target"
+        exit 0 ;;
     checks) name=chrono-copier-checks ;;
     roadmap) name=chrono-copier-roadmap-test ;;
     *) exit 2 ;;

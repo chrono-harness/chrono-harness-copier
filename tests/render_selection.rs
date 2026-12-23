@@ -282,6 +282,7 @@ pub(super) fn check_sample_inputs() {
     check_file!("verification/compatible_update.py");
     check_file!("tests/fixtures/compatible-update.json");
     check_file!("tests/checks/src/compatible.rs");
+    check_file!("tests/checks/src/diagnostics.rs");
     check_file!("scaffold/.github/{%if(manage_roadmap)%}roadmap.cjs{%endif%}");
     check_file!("scaffold/.github/workflows/{%include'render-auto-merge-filename.jinja'%}.jinja");
     check_file!("scaffold/.chrono-harness/{% if release_plan %}release.json{% endif %}.jinja");

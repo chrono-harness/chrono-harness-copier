@@ -1,0 +1,326 @@
+//! Run the unmodified Python launchers with the freshly built library.
+//! The installer stand-in supplies candidate bytes, never a release checksum.
+//! Exercise the unmodified installer separately with failed offline downloads.
+use crate::checkout::{Result, file_sha, require, say};
+use sha2::{Digest, Sha256};
+use std::{
+    env, fs,
+    io::{self, Read, Write},
+    os::unix::fs::symlink,
+    path::Path,
+    process::{Command, ExitCode},
+};
+
+const MODULE: &str = "release_diagnostics.abi3.so";
+
+fn platform() -> &'static str {
+    match (env::consts::OS, env::consts::ARCH) {
+        ("linux", "x86_64") => "linux-x86_64",
+        ("linux", "aarch64") => "linux-aarch64",
+        ("macos", "aarch64") => "darwin-arm64",
+        _ => panic!("unsupported release diagnostics host"),
+    }
+}
+
+fn record(event: &str) {
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(env::var_os("CALLS").unwrap())
+        .unwrap();
+    writeln!(file, "{event}").unwrap();
+}
+
+// Only the selected interpreter and this executable are reachable in the test
+// process. A wrong command, extra call or changed argument fails the parent.
+pub fn mock() -> Option<ExitCode> {
+    let mut args = env::args();
+    let exe = args.next()?;
+    let name = Path::new(&exe).file_name()?.to_str()?;
+    if !matches!(name, "sh" | "curl" | "shasum" | "chrono-host-release") {
+        return None;
+    }
+    let args: Vec<_> = args.collect();
+    let case = env::var("SCENARIO").unwrap();
+    let root = env::current_dir().unwrap();
+    let temp = env::temp_dir();
+    record(name);
+    match name {
+        "sh" => {
+            assert_eq!(args.len(), 4);
+            assert_eq!(
+                Path::new(&args[0]),
+                root.join(".github/release/diagnostics.sh")
+            );
+            assert_eq!(Path::new(&args[1]), root);
+            assert_eq!(args[2], platform());
+            let dir = Path::new(&args[3]);
+            assert_eq!(dir.parent(), Some(temp.as_path()));
+            let module = dir.join(MODULE);
+            assert!(!module.exists());
+            if case == "invalid-module" {
+                fs::write(module, b"not an extension").unwrap();
+            } else {
+                fs::copy(env::var_os("CANDIDATE").unwrap(), &module).unwrap();
+                assert_eq!(file_sha(&module).ok().unwrap(), env::var("DIGEST").unwrap());
+            }
+        }
+        "curl" => {
+            assert_eq!(args.len(), 9);
+            assert_eq!(
+                &args[..7],
+                [
+                    "-q",
+                    "--proto",
+                    "=https",
+                    "--proto-redir",
+                    "=https",
+                    "-fsSL",
+                    "-o"
+                ]
+            );
+            assert_eq!(Path::new(&args[7]), temp.join(MODULE));
+            assert_eq!(
+                args[8],
+                format!(
+                    "https://github.com/chrono-harness/chrono-harness-copier/releases/download/v0.1.88/release_diagnostics-{}.abi3.so",
+                    platform()
+                )
+            );
+            if case == "missing" {
+                return Some(ExitCode::from(22));
+            }
+            fs::write(&args[7], b"damaged").unwrap();
+        }
+        "shasum" => {
+            assert_eq!(args, ["-a", "256"]);
+            let mut bytes = Vec::new();
+            io::stdin().read_to_end(&mut bytes).unwrap();
+            assert_eq!(bytes, b"damaged");
+            let sum = Sha256::digest(bytes);
+            for byte in sum {
+                print!("{byte:02x}");
+            }
+            println!("  -");
+        }
+        "chrono-host-release" => {
+            assert_eq!(args.len(), 3);
+            assert_eq!(args[0], env::var("COMMAND").unwrap());
+            assert_eq!(args[1], "--copier-diagnostic");
+            let receipt = Path::new(&args[2]);
+            assert_eq!(receipt.parent(), Some(temp.as_path()));
+            assert!(fs::read(receipt).unwrap().is_empty());
+            io::stdout().write_all(b"plan\xff\n").unwrap();
+            io::stderr().write_all(b"first\xfe\n").unwrap();
+            match case.as_str() {
+                "success" => {
+                    fs::write(env::var_os("GITHUB_OUTPUT").unwrap(), b"mode=preview\n").unwrap()
+                }
+                "exit" => return Some(ExitCode::from(7)),
+                "malformed" => fs::write(receipt, b"{").unwrap(),
+                "decode" | "frames" => {
+                    let diagnostic = if case == "decode" {
+                        serde_json::json!({"class":"UnicodeDecodeError","message":"unused",
+                            "frames":["plan.read_event"],"undecodable":[65,255]})
+                    } else {
+                        serde_json::json!({"class":"ValueError","message":"refused",
+                            "frames":["publish.call","main.config","config.require","require.raise"]})
+                    };
+                    fs::write(receipt, diagnostic.to_string()).unwrap();
+                    return Some(ExitCode::from(9));
+                }
+                _ => panic!("unexpected business command"),
+            }
+        }
+        _ => unreachable!(),
+    }
+    Some(ExitCode::SUCCESS)
+}
+
+fn ordered(mut output: &str, fragments: &[&str]) -> bool {
+    for fragment in fragments {
+        let Some((_, rest)) = output.split_once(fragment) else {
+            return false;
+        };
+        output = rest;
+    }
+    true
+}
+
+fn exercise(
+    root: &Path,
+    bin: &Path,
+    candidate: &Path,
+    digest: &str,
+    script: &str,
+    case: &str,
+) -> Result<()> {
+    let run = tempfile::tempdir_in(bin)?;
+    let temp = run.path();
+    let calls = temp.join("calls");
+    let output = temp.join("output");
+    let install = script == "diagnostics.sh";
+    let entry = root.join(".github/release").join(script);
+    let mut cmd = if install {
+        let mut cmd = Command::new("/bin/sh");
+        cmd.arg(&entry).arg(root).arg(platform()).arg(temp);
+        cmd
+    } else {
+        let mut cmd = Command::new(env::var_os("COPIER_TEST_PYTHON").unwrap());
+        cmd.args(["-I", "-B", "-S"]).arg(&entry);
+        cmd
+    };
+    let command = if script == "plan.py" {
+        "plan-template-release"
+    } else {
+        "publish-template-release"
+    };
+    let result = cmd
+        .current_dir(root)
+        .env_clear()
+        .env("TMPDIR", temp)
+        .env("PATH", bin)
+        .env("SCENARIO", case)
+        .env("CALLS", &calls)
+        .env("COMMAND", command)
+        .env("CANDIDATE", candidate)
+        .env("DIGEST", digest)
+        .env("GITHUB_OUTPUT", &output)
+        .output()?;
+    let seen = fs::read_to_string(&calls).unwrap_or_default();
+    let stderr = &result.stderr;
+    let trace = stderr
+        .strip_prefix(b"first\xfe\n")
+        .and_then(|s| std::str::from_utf8(s).ok());
+    let (code, expected_calls, valid) = match case {
+        "missing" => (22, "curl\n", stderr.is_empty()),
+        "wrong" => (
+            1,
+            "curl\nshasum\n",
+            stderr
+                == format!(
+                    "SHA-256 mismatch for release_diagnostics-{}.abi3.so\n",
+                    platform()
+                )
+                .as_bytes(),
+        ),
+        "invalid-module" => (
+            1,
+            "sh\n",
+            String::from_utf8_lossy(stderr).contains("ImportError"),
+        ),
+        "success" => (0, "sh\nchrono-host-release\n", trace == Some("")),
+        "exit" => (7, "sh\nchrono-host-release\n", trace == Some("")),
+        "malformed" => (
+            1,
+            "sh\nchrono-host-release\n",
+            trace.is_some_and(|s| s.contains("RuntimeError: EOF")),
+        ),
+        "decode" => (
+            9,
+            "sh\nchrono-host-release\n",
+            trace.is_some_and(|s| {
+                ordered(
+                    s,
+                    &[
+                        "Traceback (most recent call last):",
+                        "plan.py\", line 359, in <module>",
+                        "in read_text",
+                        "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 1",
+                    ],
+                )
+            }),
+        ),
+        "frames" => (
+            9,
+            "sh\nchrono-host-release\n",
+            trace.is_some_and(|s| {
+                let plan = entry.canonicalize().unwrap().with_file_name("plan.py");
+                s.starts_with("Traceback (most recent call last):\n")
+                    && s.ends_with("ValueError: refused\n")
+                    && s.lines().filter(|l| l.starts_with("  File ")).eq([
+                        format!("  File \"{}\", line 224, in <module>", entry.display()),
+                        format!("  File \"{}\", line 145, in main", entry.display()),
+                        format!("  File \"{}\", line 32, in config_at", plan.display()),
+                        format!("  File \"{}\", line 19, in require", plan.display()),
+                    ])
+            }),
+        ),
+        _ => unreachable!(),
+    };
+    let stdout: &[u8] = if expected_calls.contains("chrono-host-release") {
+        b"plan\xff\n"
+    } else {
+        b""
+    };
+    let output_ok = if case == "success" {
+        fs::read(&output).is_ok_and(|v| v == b"mode=preview\n")
+    } else {
+        !output.exists()
+    };
+    if !valid
+        || !output_ok
+        || result.status.code() != Some(code)
+        || result.stdout != stdout
+        || seen != expected_calls
+    {
+        return say(&format!(
+            "{} {case}: observed {seen:?}, output_ok={output_ok}, {result:?}",
+            entry.display()
+        ));
+    }
+    Ok(())
+}
+
+pub fn check(root: &Path, stage: &Path) -> Result<()> {
+    let host = platform();
+    if let Some(selected) = env::var_os("COPIER_DIAGNOSTICS_PLATFORM") {
+        require(selected == host)?;
+    }
+    let manifest: toml::Value =
+        toml::from_str(&fs::read_to_string("release-diagnostics/Cargo.toml")?)
+            .map_err(|e| crate::checkout::Failure::Native(e.into()))?;
+    let pyo3 = &manifest["dependencies"]["pyo3"];
+    require(pyo3["features"].as_array().is_some_and(|features| {
+        features.iter().any(|f| f.as_str() == Some("abi3-py39"))
+            && features
+                .iter()
+                .any(|f| f.as_str() == Some("extension-module"))
+    }))?;
+    println!("candidate PyO3 {} abi3-py39", pyo3["version"]);
+    let target = root.join(".chrono-harness/state/copier-tests");
+    let library = target.join("release").join(format!(
+        "librelease_diagnostics.{}",
+        env::consts::DLL_EXTENSION
+    ));
+    let digest = file_sha(&library)?;
+    let bin = tempfile::tempdir_in(stage)?;
+    for command in ["sh", "curl", "shasum", "chrono-host-release"] {
+        symlink(env::current_exe()?, bin.path().join(command))?;
+    }
+    for dir in [root.to_owned(), stage.join("copier"), stage.join("binary")] {
+        let dir = dir.canonicalize()?;
+        let sample = |script, case| exercise(&dir, bin.path(), &library, &digest, script, case);
+        sample("diagnostics.sh", "missing")?;
+        sample("diagnostics.sh", "wrong")?;
+        for script in ["plan.py", "publish.py"] {
+            for case in ["invalid-module", "success", "exit", "malformed"] {
+                sample(script, case)?;
+            }
+        }
+        sample("plan.py", "decode")?;
+        sample("publish.py", "frames")?;
+        println!(
+            "candidate diagnostics passed: {} plan.py publish.py",
+            dir.display()
+        );
+    }
+    let upload = target.join(MODULE);
+    let bytes = fs::copy(library, &upload)?;
+    require(file_sha(&upload)? == digest)?;
+    println!(
+        "candidate {host} {MODULE} bytes={bytes} sha256={digest} Cargo.lock={}",
+        file_sha(&root.join("release-diagnostics/Cargo.lock"))?
+    );
+    Ok(())
+}

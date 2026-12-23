@@ -1,6 +1,7 @@
 mod cases;
 mod checkout;
 mod compatible;
+mod diagnostics;
 mod policy;
 mod release_tests;
 mod render;
@@ -9,6 +10,9 @@ mod update;
 use std::{env, path::PathBuf, process::ExitCode};
 
 fn main() -> ExitCode {
+    if let Some(code) = diagnostics::mock() {
+        return code;
+    }
     if let Some(status) = render::timer_mock() {
         return status;
     }
