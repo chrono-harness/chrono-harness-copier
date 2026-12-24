@@ -81,7 +81,7 @@ jobs:
           persist-credentials: false
       - name: Install the pinned landing report reader
         id: report-reader
-        uses: chrono-harness/chrono-harness-ci@e5200e3fd13ad4c5bc7c82a2007967c20258c3c4
+        uses: chrono-harness/chrono-harness-ci@b3f18c1e5c815e317e5dd85676b550d76eb9e19f
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: refs/heads/dev
@@ -104,8 +104,8 @@ jobs:
       - name: Install the registered host tools
         working-directory: host
         run: /bin/sh .chrono-harness/ci/install.sh
-      - name: Check the landed commit against its first parent
-        id: check
+      - name: Prepare the registered local check
+        id: prepare
         working-directory: host
         shell: bash
         env:
@@ -113,28 +113,80 @@ jobs:
           CANDIDATE: ${{ needs.source.outputs.sha || needs.pr-source.outputs.sha }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$CANDIDATE"
-          test "$(git rev-parse HEAD^1)" = "$BASE"
+          observed=$(git rev-parse HEAD)
+          test "$observed" = "$CANDIDATE"
+          parent=$(git rev-parse HEAD^1)
+          test "$parent" = "$BASE"
+          runner=.chrono-harness/bin/chrono-harness
+          config=$("$runner" selected-host-config-v1 <<< '".chrono-harness/config.json"')
+          profile=$(jq -ec '.canonical_check.profile | strings' <<< "$config")
+          if [[ "$profile" != '".chrono-harness/config.json"' ]]; then
+            config=$("$runner" selected-host-config-v1 <<< "$profile")
+          fi
+          kind=$(jq -er '.schema // .schema_version' <<< "$config")
           # The registered local input provider fetches dev. Bind that ref to
           # the selected merge parent even if GitHub dev moves during the check.
           git update-ref refs/heads/dev "$BASE"
           git remote set-url origin "$PWD"
+          case "$kind" in
+            chrono-ci-check/v1|chrono-ci-check/v2|chrono-ci-check/v3)
+              echo 'root=host' >> "$GITHUB_OUTPUT"
+              ;;
+            5)
+              .chrono-harness/bin/chrono-worktree start --host-root . --config .chrono-harness/worktree.json --kind integration --name dependency-landing --path "$GITHUB_WORKSPACE/landing"
+              cd "$GITHUB_WORKSPACE/landing"
+              observed=$(git rev-parse HEAD)
+              test "$observed" = "$BASE"
+              git merge --ff-only "$CANDIDATE"
+              observed=$(git rev-parse HEAD)
+              test "$observed" = "$CANDIDATE"
+              echo 'root=landing' >> "$GITHUB_OUTPUT"
+              # The published ledger references its plan and operation siblings.
+              {
+                echo 'originals<<END_PATHS'
+                echo 'landing/.chrono-harness/state/run-*.json.operations-*/plan.json'
+                for file in result.json launch.json stdout stderr; do
+                  echo "landing/.chrono-harness/state/run-*.json.operations-*.operation-*/$file"
+                done
+                echo 'END_PATHS'
+              } >> "$GITHUB_OUTPUT"
+              ;;
+            *) echo "Unsupported local check profile: $kind" >&2; exit 2 ;;
+          esac
+      - name: Check the landed commit against its first parent
+        id: check
+        working-directory: ${{ steps.prepare.outputs.root }}
+        shell: bash
+        env:
+          BASE: ${{ needs.source.outputs.base || needs.pr-source.outputs.base }}
+          CANDIDATE: ${{ needs.source.outputs.sha || needs.pr-source.outputs.sha }}
+        run: |
+          set -euo pipefail
           ./check.sh
       - name: Read the published check and its original evidence
         if: always() && steps.check.outcome != 'skipped'
         id: landing
-        working-directory: host
+        working-directory: ${{ steps.prepare.outputs.root }}
+        shell: bash
         env:
+          CHECK_ROOT: ${{ steps.prepare.outputs.root }}
           REPORT_READER: ${{ steps.report-reader.outputs.executable }}
           BASE: ${{ needs.source.outputs.base || needs.pr-source.outputs.base }}
           CANDIDATE: ${{ needs.source.outputs.sha || needs.pr-source.outputs.sha }}
-        run: python3 ../workflow/.github/landed_report.py "$BASE" "$CANDIDATE"
+        run: |
+          if [[ "$CHECK_ROOT" == landing ]]; then
+            "$REPORT_READER" landed-report "$BASE" "$CANDIDATE" --runner .chrono-harness/bin/chrono-harness --upload-prefix landing
+          else
+            python3 ../workflow/.github/landed_report.py "$BASE" "$CANDIDATE"
+          fi
       - name: Preserve the landed check and its original operations
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: landed-check-${{ needs.source.outputs.sha || needs.pr-source.outputs.sha }}
-          path: ${{ steps.landing.outputs.paths || 'host/.chrono-harness/state/collection/' }}
+          path: |
+            ${{ steps.landing.outputs.paths || (steps.prepare.outputs.root == 'landing' && 'landing/.chrono-harness/state/report.json') || 'host/.chrono-harness/state/collection/' }}
+            ${{ steps.prepare.outputs.originals }}
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1

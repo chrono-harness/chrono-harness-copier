@@ -247,7 +247,7 @@ pub(super) fn check_landing_reader() {
     assert!(fixed_action_oid(revision.as_bytes()), "landing reader needs a fixed action revision");
     assert!(checkout.contains("ref: ${{ github.workflow_sha }}\n          path: workflow\n          sparse-checkout: .github/landed_report.py\n          sparse-checkout-cone-mode: false"));
     let (_, reader) = steps.split_once("id: check\n").expect("missing landed check");
-    let (_, output) = reader.split_once(r#"run: python3 ../workflow/.github/landed_report.py "$BASE" "$CANDIDATE""#)
+    let (_, output) = reader.split_once(r#"python3 ../workflow/.github/landed_report.py "$BASE" "$CANDIDATE""#)
         .expect("landing reader must use the selected host and its runner");
     assert!(reader.contains("REPORT_READER: ${{ steps.report-reader.outputs.executable }}"));
     let launcher = include_str!("../scaffold/.github/{%if(check_landed_dependencies)%}landed_report.py{%endif%}.jinja");
@@ -256,7 +256,9 @@ pub(super) fn check_landing_reader() {
     let integration = include_str!("../tests/test_landed_dependency.py");
     assert!(integration.contains(r#"runpy.run_path(str(script), run_name="__main__")"#));
     assert!(output.contains("if: always()"));
-    assert!(output.contains("path: ${{ steps.landing.outputs.paths || 'host/.chrono-harness/state/collection/' }}"));
+    assert!(output.contains("steps.landing.outputs.paths ||"));
+    assert!(output.contains("'host/.chrono-harness/state/collection/' }}"));
+    assert!(output.contains("${{ steps.prepare.outputs.originals }}"));
 }
 
 #[verifier::external]
@@ -295,6 +297,7 @@ pub(super) fn check_sample_inputs() {
     check_file!(".chrono-harness/installer/fetch.sh");
     check_file!("scaffold/.chrono-harness/{% import 'tool-catalog.jinja' as tools with context %}{% if release_plan or tools.selected_tools | select('in', tools.catalog) | list %}installer{% endif %}/fetch.sh.jinja");
     check_file!("tests/test-fetch.sh");
+    check_file!("tests/test-landing.sh");
     check_file!("tests/roadmap/src/main.rs");
     check_file!("tests/roadmap/Cargo.lock");
     check_file!("tests/roadmap.test.cjs");
