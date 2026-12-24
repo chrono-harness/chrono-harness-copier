@@ -25,6 +25,18 @@ fn array(sequence: bool, string: bool, mapping: bool) -> (accepted: bool)
     sequence && !string && !mapping
 }
 
+fn operation_host(managed: bool, registered: bool, compatible: bool) -> (accepted: bool)
+    ensures accepted == (managed && registered && compatible),
+{
+    managed && registered && compatible
+}
+
+fn operation_id(string: bool, literal: bool, reserved: bool) -> (accepted: bool)
+    ensures accepted == (string && literal && !reserved),
+{
+    string && literal && !reserved
+}
+
 enum ReportSlots {
     NotArray,
     NotStrings,
@@ -104,7 +116,7 @@ fn merge_terms() -> (terms: [bool; 5])
 }
 } // verus!
 
-// verus-boundary ea92259ffb0f0f90ec25004f015709d8508456d328b82aa5e7182e8ed158d941 Format the admitted template settings as Jinja literals.
+// verus-boundary c556712b1807657eaf7c5905c172cdc134b76a6fbec73c3879982d49d375acf6 Format the admitted template settings as Jinja literals.
 #[verifier::external]
 pub fn emit() {
     tests::boundary_expectations();
@@ -113,6 +125,12 @@ pub fn emit() {
         native_seconds(at_least_zero, at_most_limit).to_string()
     });
     table("array", |[sequence, string, mapping]| array(sequence, string, mapping).to_string());
+    table("operation_host", |[managed, registered, compatible]| {
+        operation_host(managed, registered, compatible).to_string()
+    });
+    table("operation_id", |[string, literal, reserved]| {
+        operation_id(string, literal, reserved).to_string()
+    });
     table("report_slots", |[array, strings, unique]| {
         format!("{:?}", match report_slots(array, strings, unique) {
             ReportSlots::NotArray => "报告路径必须是数组",

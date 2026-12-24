@@ -9,6 +9,20 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 pub fn check(stage: &Path) -> Result<()> {
     let launcher = Path::new(".chrono-harness/ci/launch-hosted.sh");
     let default = stage.join("default");
+    let selected = stage.join("operation-directories");
+    let policy = ".chrono-harness/cleanup.json";
+    let original = fs::read_to_string(default.join(policy))?;
+    let local = original.replace("refs/heads/dev", "refs/heads/trunk");
+    let enabled = fs::read_to_string(selected.join(policy))?;
+    let merged = diffy::merge(&original, &local, &enabled)
+        .map_err(|_| "operation selection conflicted with the host branch")?;
+    let updated: Value = serde_json::from_str(&merged)?;
+    if updated["retained_ref"] != "refs/heads/trunk"
+        || updated["retained_producers"][0]["operations"] != json!(["audit.download", "audit.compare"])
+        || diffy::merge(&enabled, &merged, &original).as_ref() != Ok(&local)
+    {
+        return Err("changing operation selection lost the host's retention settings".into());
+    }
     if fs::read(default.join(launcher))? != fs::read(stage.join("upgraded").join(launcher))?
         || default.join(".chrono-harness/ci/seeds").exists()
         || stage.join("empty").join(launcher).exists()

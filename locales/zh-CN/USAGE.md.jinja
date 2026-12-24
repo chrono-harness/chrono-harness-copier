@@ -29,6 +29,17 @@
 {% if not render.registered_check %}
 自管检查的宿主保留已有工作树配置和清理策略。启用定时器前，提交宿主配置 `.chrono-harness/config.json`。将 [worktree.json](worktree.json) 的 `automatic_cleanup` 指向 `.chrono-harness/cleanup.json`，登记策略和安装文件，按本仓产物声明核对 [cleanup.json](cleanup.json) 中的路径。保留已有的恢复和保管规则。
 {% endif %}
+{% if render.operation_directory is defined %}
+请在可信主检出使用 Worktree v0.2.2 或更高版本。在 [projects.json](projects.json) 为每个选中的本地操作提交唯一登记。只运行可信工具，配置值中不要包含凭据。
+
+```sh
+{% for op in worktree_operations -%}
+env -i PATH="$PWD/.chrono-harness/bin:/usr/bin:/bin" .chrono-harness/bin/chrono-worktree use --operation {{ op }}
+{% endfor -%}
+```
+
+要求 `CHRONO_ARTIFACT_DIRECTORY` 为新分配的目录并与 `TMPDIR` 一致。返回前等待读者结束，将结果和原件另存。核对退出码及 `artifact_directory.handoff`。原维护在空闲六小时且 [cleanup.json](cleanup.json) 规定的期限届满后，按整次分配处理 `{{ render.operation_directory }}` 下的目录。失败和中断保留 24 小时诊断期。停用入口并确认维护已处理目录和元数据后，先用 `-d 'worktree_operations=[]'` 更新，再降级。
+{% endif -%}
 如需同时移除受管策略和安装文件，先交接未完成工作，再用 `-d worktree_maintenance=false` 更新 Copier。
 {% endif %}
 {% if local_check_retention %}

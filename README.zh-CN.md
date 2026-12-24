@@ -103,6 +103,20 @@ CI 使用 `sh .chrono-harness/install-tools.sh` 进行同样的安装。固定�
 
 默认完整安装会生成 `.chrono-harness/FILEMAP.json` 与宿主检查。安装后提交首次同步的指南。新增业务文件时，在 FILEMAP 声明文件与测试的依赖，并在 `.chrono-harness/projects.json` 登记实际操作。使用自有业务检查时，填写已有的检查命令和运行平台。本地与 GitHub Actions 都会执行 `mise run harness-check`。已有登记式检查的项目可以沿用自己的工作流。
 
+### 为登记操作分配独立临时目录
+
+以下载比对为例，在宿主提交脚本、文件登记和 `.chrono-harness/projects.json` 中的操作。在现有脚本的 `actions` 中可加入 `"download":{"operation":"audit.download","tool":"sh","argv":["tools/check-download.sh"]}`。宿主负责脚本、输入和持久结果。Worktree 要求在已提交的项目和脚本中恰好匹配一项，且工具已登记。
+
+启用全部工具、模板登记检查和维护，在新装或更新时传入 `-d 'worktree_operations=["audit.download"]'`。核对实际安装及维护程序固定版本均为 Worktree v0.2.2 或更高版本，覆盖安装渠道后也要核对。合并定制、提交并在可信主检出重新安装。自管检查命令的宿主保留默认值 `[]`。如生产者或路径有冲突，先解决再使用，禁止接管已有内容的目录。
+
+```sh
+env -i PATH="$PWD/.chrono-harness/bin:/usr/bin:/bin" .chrono-harness/bin/chrono-worktree use --operation audit.download
+```
+
+在可信主检出执行，仅传入本地工具搜索路径。脚本、工具和配置须可信，操作及配置的环境值不得包含凭据或机器身份。写入前要求 `CHRONO_ARTIFACT_DIRECTORY` 非空且与 `TMPDIR` 一致。在该目录下载和解包，等待所有读者退出，将运行 ID、原件摘要和判断另存后返回。独立读者仅打开路径不会取得租约。常规检查和直接调用脚本不会申请此目录。
+
+分别核对进程退出和 `artifact_directory.handoff`。每次分配 `.chrono-harness/state/operation-runs/` 下的全新目录。原两小时维护按**整个分配目录**处理，要求连续空闲六小时，且成功结束至少六小时，失败后或中断分配创建后至少 24 小时。活跃租约、待交接引用和归属不明时保留。沿 `producer_drains` 核对维护原件。关闭或降级前先停用入口，转存所需原件，等维护处理完目录和元数据，再以 `-d 'worktree_operations=[]'` 更新。撤销登记不会回收旧数据。
+
 ## 工具需要最低版本时
 
 默认生成的 v4 配置保留每个工具的版本查询。安装配方继续指定发行版本和 SHA-256。只有操作依赖版本特有功能时，才在工具声明中填写版本要求。

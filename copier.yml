@@ -345,3 +345,33 @@ tool_versions:
     {%- for command, tag in tool_versions.items() -%}
     {%- if not policy.override[command in render.selected_tools, command is string and command.startswith('chrono-'), not not render.valid_channel(tag, false)] -%}{{ messages.tool_channel }}
     {%- endif -%}{%- endfor -%}{%- endif -%}
+worktree_operations:
+  type: json
+  when: >-
+    {%- import 'render-tools.jinja' as render with context -%}
+    {{ render.managed }}
+  default: []
+  help: "{{ messages.worktree_operations }}"
+  validator: |
+    {%- import 'render-selection.jinja' as policy -%}
+    {%- import 'render-tools.jinja' as render with context -%}
+    {%- set ops = worktree_operations -%}
+    {%- set array = policy.array[ops is sequence, ops is string, ops is mapping] -%}
+    {%- set strings = array and ops | select('string') | list | length == ops | length -%}
+    {%- set unique = strings and ops | unique(case_sensitive=true) | list | length == ops | length -%}
+    {%- if policy.report_slots[array, strings, unique] -%}
+    {{ messages.operation_ids }}
+    {%- elif ops -%}
+    {%- set tag = render.channel_for('chrono-worktree', tool_versions, tool_install_channels) -%}
+    {%- set compatible = tag in ['pinned', 'stable', 'preview', 'v0.2.2']
+        or tag[1:].split('-')[0].split('.') | map('int') | list > [0, 2, 2] -%}
+    {%- if not policy.operation_host[render.managed, render.registered_check, compatible] -%}
+    {{ messages.operation_host }}
+    {%- endif -%}
+    {# Worktree also uses these operation names for check and bootstrap. #}
+    {%- for op in ops if not policy.operation_id[op is string,
+        not not (op | regex_search('^[a-z][a-z0-9_-]*([.][a-z0-9_-]+)*\\Z')),
+        op in ('validate.delta', 'bootstrap.build')] -%}
+    {{ messages.operation_ids }}
+    {%- endfor -%}
+    {%- endif -%}
