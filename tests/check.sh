@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 if [ "${1-}" != --release-diagnostics ]; then
     sh tests/test-fetch.sh
     sh tests/test-maintenance.sh
+    bash tests/test-landing.sh
 fi
 binary=$(sh tests/checks.sh checks)
 sh tests/checks.sh diagnostics
