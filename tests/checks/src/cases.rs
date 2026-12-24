@@ -169,6 +169,14 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         .arg(stage.join("no-maintenance")))?;
     run(copier(root)
         .args([
+            "copy", "--defaults", "--vcs-ref", "HEAD",
+            "-d", "repository=sample/.github",
+            "-d", r#"worktree_operations=["audit.download","audit.compare"]"#,
+        ])
+        .arg(root)
+        .arg(stage.join("operation-directories")))?;
+    run(copier(root)
+        .args([
             "copy",
             "--defaults",
             "--vcs-ref",
@@ -817,6 +825,26 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     crate::render::check(stage).map_err(Failure::Native)?;
     crate::update::check(stage).map_err(Failure::Native)?;
     // Validate the expected first diagnostic for each invalid selection.
+    for incompatible in [
+        "features=[]",
+        "worktree_maintenance=false",
+        "check_command=./check.sh",
+        r#"tool_versions={"chrono-worktree":"v0.2.1"}"#,
+    ] {
+        reject_answers(root, stage, "受管操作需要", &[
+            "-d", "repository=sample/.github", "-d", incompatible,
+            "-d", r#"worktree_operations=["audit.download"]"#,
+        ])?;
+    }
+    for invalid in [
+        r#"{"task":"sh"}"#, r#"[42]"#, r#"["../task"]"#,
+        r#"["audit.download","audit.download"]"#, r#"["sh -c id"]"#,
+        r#"["validate.delta"]"#, r#"["bootstrap.build"]"#,
+    ] {
+        reject_answers(root, stage, "操作 ID", &[
+            "-d", "repository=sample/.github", "-d", &format!("worktree_operations={invalid}"),
+        ])?;
+    }
     let invalid_pin_plan = {
         let mut value: Value = serde_json::from_str(&source_plan)?;
         value["dependabot_pin"] = Value::Bool(true);

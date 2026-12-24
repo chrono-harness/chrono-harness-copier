@@ -15,6 +15,14 @@ pub(super) fn boundary_expectations() {
     expect(!array(true, true, false));
     expect(!array(true, false, true));
     expect(!array(false, false, false));
+    expect(operation_host(true, true, true));
+    expect(!operation_host(false, true, true));
+    expect(!operation_host(true, false, true));
+    expect(!operation_host(true, true, false));
+    expect(operation_id(true, true, false));
+    expect(!operation_id(false, true, false));
+    expect(!operation_id(true, false, false));
+    expect(!operation_id(true, true, true));
     expect(matches!(report_slots(false, false, false), ReportSlots::NotArray));
     expect(matches!(report_slots(true, false, false), ReportSlots::NotStrings));
     expect(matches!(report_slots(true, true, false), ReportSlots::Duplicates));

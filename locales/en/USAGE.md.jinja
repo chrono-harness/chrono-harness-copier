@@ -30,6 +30,17 @@ Start with `{"schema":"chrono-worktree-scope/v1","roots":["/work/projects"],"own
 {% if not render.registered_check %}
 Copier keeps existing Worktree and cleanup policies when you manage your own checks. Before enabling the timer, commit your host config at `.chrono-harness/config.json`. Set `automatic_cleanup` in [worktree.json](worktree.json) to `.chrono-harness/cleanup.json`, register the policy and installation files, and check the paths in [cleanup.json](cleanup.json) against your artifact declarations. Preserve existing recovery and retention rules.
 {% endif %}
+{% if render.operation_directory is defined %}
+For each selected local operation, use Worktree v0.2.2 or later on the trusted primary. Commit exactly one matching action in [projects.json](projects.json) per ID. Run only trusted tools with no credentials in configured values.
+
+```sh
+{% for op in worktree_operations -%}
+env -i PATH="$PWD/.chrono-harness/bin:/usr/bin:/bin" .chrono-harness/bin/chrono-worktree use --operation {{ op }}
+{% endfor -%}
+```
+
+Require a fresh `CHRONO_ARTIFACT_DIRECTORY` equal to `TMPDIR`. Join readers and transfer results and originals outside this directory before returning. Inspect the exit and `artifact_directory.handoff`. Maintenance handles whole allocations under `{{ render.operation_directory }}` after six idle hours and the applicable window in [cleanup.json](cleanup.json). Failure and interruption retain diagnostics for 24 hours. Stop producers, confirm maintenance has drained allocations and metadata, then update with `-d 'worktree_operations=[]'` before downgrading.
+{% endif -%}
 To remove the managed policy and installation files as well, finish outstanding work and update Copier with `-d worktree_maintenance=false`.
 {% endif %}
 {% if local_check_retention %}

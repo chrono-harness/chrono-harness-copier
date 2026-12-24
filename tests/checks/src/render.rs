@@ -917,6 +917,35 @@ fn tools(samples: &Samples) -> Result<()> {
             })
     );
     ensure!(cleanup["remove_branch"] == false && cleanup["retained_ref"] == "refs/heads/dev");
+    ensure!(cleanup.get("retained_producers").is_none());
+    let opted = samples.host("operation-directories");
+    let directory = ".chrono-harness/state/operation-runs/";
+    let mut expected = cleanup.clone();
+    expected["artifacts"].as_array_mut().unwrap().push(json!({
+        "path": directory, "disposition": "evidence-retain"
+    }));
+    expected["retained_producers"] = json!([{
+        "id": "operation-runs", "directory": directory, "temporary": true,
+        "generated_outputs": [], "operations": ["audit.download", "audit.compare"],
+        "rolling_directory": {
+            "success_keep_seconds": 21600, "failure_keep_seconds": 86400,
+            "interrupted_keep_seconds": 86400, "metadata_keep_seconds": 86400
+        }
+    }]);
+    ensure!(read(&opted, ".chrono-harness/cleanup.json")? == expected);
+    for (platform, _) in PLATFORMS {
+        let path = format!(".chrono-harness/config-{platform}.json");
+        let mut profile = read(&full, &path)?;
+        ensure!(!rows(&profile["artifacts"])?.iter().any(|a| a["path"] == directory));
+        profile["artifacts"].as_array_mut().unwrap().push(json!({
+            "path": directory, "owner": "host", "kind": "evidence", "tracked": false
+        }));
+        ensure!(read(&opted, &path)? == profile);
+    }
+    for file in [MANIFEST, ".chrono-harness/worktree.json", ".chrono-harness/projects.json",
+                 ".chrono-harness/maintenance-worker.toml", ".chrono-harness/setup-maintenance.sh"] {
+        ensure!(text(&opted, file)? == text(&full, file)?);
+    }
     let worker = toml(&full, ".chrono-harness/maintenance-worker.toml")?;
     ensure!(worker["tools"] == json!({"http:chrono-worktree": tools["http:chrono-worktree"]}));
     let disabled = samples.host("no-maintenance");

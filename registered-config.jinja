@@ -1,4 +1,5 @@
 {%- import 'registered-check.jinja' as check with context -%}
+{%- import 'render-tools.jinja' as render with context -%}
 {
   "schema_version": 5,
   "status": "active",
@@ -162,6 +163,12 @@
       "owner": "host",
       "kind": "pr-reminder-state",
       "tracked": false
-    }
+    }{% if render.operation_directory is defined %},
+    {
+      "path": {{ render.operation_directory | to_json }},
+      "owner": "host",
+      "kind": "evidence",
+      "tracked": false
+    }{% endif %}
   ]
 }

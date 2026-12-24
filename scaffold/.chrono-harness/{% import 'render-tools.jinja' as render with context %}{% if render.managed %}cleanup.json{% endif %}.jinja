@@ -1,3 +1,4 @@
+{%- import 'render-tools.jinja' as render with context -%}
 {
   "schema": "chrono-worktree-automatic-cleanup/v2",
   "coordinator_root": "git-main-worktree",
@@ -9,7 +10,23 @@
   "age_policy": {"idle_after_seconds": 21600, "preserved_branch_prefix": "retained/"},
   "artifacts": [
     {"path": ".chrono-harness/bin/", "disposition": "dispose"},
-    {"path": ".chrono-harness/state/preparation/", "disposition": "dispose"}
+    {"path": ".chrono-harness/state/preparation/", "disposition": "dispose"}{% if render.operation_directory is defined %},
+    {"path": {{ render.operation_directory | to_json }}, "disposition": "evidence-retain"}
+  ],
+  "retained_producers": [
+    {
+      "id": "operation-runs",
+      "directory": {{ render.operation_directory | to_json }},
+      "temporary": true,
+      "generated_outputs": [],
+      "operations": {{ worktree_operations | to_json }},
+      "rolling_directory": {
+        "success_keep_seconds": 21600,
+        "failure_keep_seconds": 86400,
+        "interrupted_keep_seconds": 86400,
+        "metadata_keep_seconds": 86400
+      }
+    }{% endif %}
   ],
   "terminal_history": {"keep_seconds": 86400, "max_entries": 32, "max_bytes": 4194304},
   "cache_history": {"keep_seconds": 86400, "max_entries": 32, "max_bytes": 4194304},

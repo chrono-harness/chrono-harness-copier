@@ -92,6 +92,20 @@ To expire the last successful complete local report, put each fixed path once in
 
 The full installation generates `.chrono-harness/FILEMAP.json` and host checks. Commit the first synchronized guide. Register application file dependencies in FILEMAP and actual operations in `.chrono-harness/projects.json`. For a custom check, use `generate_check`, `check_command` and the host platform. Local and GitHub Actions checks run `mise run harness-check`. Hosts with registered checks can retain their own workflows.
 
+### Give a registered operation its own temporary directory
+
+For a local download and comparison, commit the project script, its file registrations and an action in `.chrono-harness/projects.json`. For example, an existing script's `actions` can include `"download":{"operation":"audit.download","tool":"sh","argv":["tools/check-download.sh"]}`. The host owns the script, inputs and durable results. Worktree requires exactly one committed project or script action with that ID and a registered tool.
+
+Pass `-d 'worktree_operations=["audit.download"]'` to copy or update with all tools, the generated registered check and maintenance enabled. Check the installed Worktree and worker pin for v0.2.2 or later, including after channel overrides. Commit the merged files and rerun setup on the trusted primary. Keep the default `[]` for hosts with custom check commands. Resolve any existing producer or path conflict before use. Never adopt a populated directory.
+
+```sh
+env -i PATH="$PWD/.chrono-harness/bin:/usr/bin:/bin" .chrono-harness/bin/chrono-worktree use --operation audit.download
+```
+
+Run this from the primary with trusted code, tools and configuration. This invocation supplies only a local search path. Keep credentials and machine identity out of the action and configured environment values. The script must require a nonempty `CHRONO_ARTIFACT_DIRECTORY` matching `TMPDIR` before writing. Download and unpack there, join every reader and save the run ID, source digest and decision separately before returning. A detached reader opening a path has no lease. Ordinary checks and direct script calls do not request this directory.
+
+Inspect the process exit and `artifact_directory.handoff` independently. Each invocation gets a fresh allocation under `.chrono-harness/state/operation-runs/`. The existing two-hour worker considers the **whole allocation** after six hours of inactivity and at least six hours from success, or 24 hours from failure or interrupted allocation. Live leases, pending consumers and uncertain ownership protect it. Inspect the producer receipt under `producer_drains` after maintenance. Stop new runs, transfer required originals and let maintenance drain pending data and metadata before updating with `-d 'worktree_operations=[]'` or downgrading. Removing a registration cannot reclaim old data.
+
 ### When a tool needs a minimum version
 
 The generated v4 configuration records each tool's version query. Keep the installation pin and SHA-256 in the recipe. Leave version constraints out of the tool declaration unless a specific operation needs a feature.

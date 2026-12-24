@@ -107,6 +107,26 @@
     (true, true, false): false,
     (true, true, true): false,
 } -%}
+{%- set operation_host = {
+    (false, false, false): false,
+    (false, false, true): false,
+    (false, true, false): false,
+    (false, true, true): false,
+    (true, false, false): false,
+    (true, false, true): false,
+    (true, true, false): false,
+    (true, true, true): true,
+} -%}
+{%- set operation_id = {
+    (false, false, false): false,
+    (false, false, true): false,
+    (false, true, false): false,
+    (false, true, true): false,
+    (true, false, false): false,
+    (true, false, true): false,
+    (true, true, false): true,
+    (true, true, true): false,
+} -%}
 {%- set report_slots = {
     (false, false, false): "报告路径必须是数组",
     (false, false, true): "报告路径必须是数组",
