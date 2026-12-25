@@ -16,7 +16,7 @@
 
 本仓的 [mise 选版文件](../.config/mise/conf.d/selected-chrono-harness.toml) 由完整模板渲染生成。只有固定配方和安装请求都与回执匹配时，才采用 `.chrono-harness/state/tool-selection/versions.toml` 中的版本。任一输入变化后请重新运行安装。升级时，安装器成功发布回执后会移除旧的 `zz-chrono-harness-resolved.toml` 覆盖文件。安装失败时请保留原始错误和此前的选版，排除原因后再试。
 
-刷新根指南使用 `mise run harness-setup`。本仓选择在 [.chrono-harness/rules.json](rules.json)。模板答案和 mise 语言均为 `en`。[同版中文规则](https://github.com/chrono-harness/chrono-harness-instructions/blob/8ca5c8c09a47aeececce1a963678d4263520e0eb/rules.json)。根指南的生成块之外可以写本仓说明。
+刷新根指南使用 `mise run harness-setup`。本仓选择在 [.chrono-harness/rules.json](rules.json)。模板答案和 mise 语言均为 `en`。[同版中文规则](https://github.com/chrono-harness/chrono-harness-instructions/blob/8dcd13aca90e4ec070799c7b94e22cfcf90b0835/rules.json)。根指南的生成块之外可以写本仓说明。
 
 需要查询指定 PR 时，运行 `mise exec -- chrono-pr pr-status --pr NUMBER --head-sha SHA`。有相关本地提醒时，PR 命令会在标准错误流中附上一行提示。
 

@@ -10,7 +10,7 @@ Run `mise trust` and `mise run harness-setup` on first checkout. This repository
 
 The [mise selection file](../.config/mise/conf.d/selected-chrono-harness.toml) comes from the full Copier render. It reads `.chrono-harness/state/tool-selection/versions.toml` only when the receipt matches both the recipe and the installation request. Run setup after either input changes. On upgrade, successful publication retires the old `zz-chrono-harness-resolved.toml` override. If setup fails, preserve the error and previous selection and fix the cause before retrying.
 
-Setup refreshes the root guide using [rules.json](rules.json). This host selects `en` in the answers and mise configuration. See the [matching Chinese rules](https://github.com/chrono-harness/chrono-harness-instructions/blob/8ca5c8c09a47aeececce1a963678d4263520e0eb/rules.json). Write local instructions outside the generated block.
+Setup refreshes the root guide using [rules.json](rules.json). This host selects `en` in the answers and mise configuration. See the [matching Chinese rules](https://github.com/chrono-harness/chrono-harness-instructions/blob/8dcd13aca90e4ec070799c7b94e22cfcf90b0835/rules.json). Write local instructions outside the generated block.
 
 To inspect a specific PR, run `mise exec -- chrono-pr pr-status --pr NUMBER --head-sha SHA`. PR commands print any relevant local reminder on stderr.
 
