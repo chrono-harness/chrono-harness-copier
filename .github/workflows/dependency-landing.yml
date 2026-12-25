@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
       - name: Install the pinned landing selector
         id: selector
-        uses: chrono-harness/chrono-harness-host-release@bcc281188f87c5004c298e543e3dc2eab0a7b470
+        uses: chrono-harness/chrono-harness-host-release@c2ec4a523aaeb6d529648e54ea0a0b7f68b6d9f2
       - id: source
         name: Select the landed commit
         env:
@@ -48,7 +48,7 @@ jobs:
           persist-credentials: false
       - name: Install the pinned checkout tool
         id: checkout
-        uses: chrono-harness/chrono-harness-host-release@bcc281188f87c5004c298e543e3dc2eab0a7b470
+        uses: chrono-harness/chrono-harness-host-release@c2ec4a523aaeb6d529648e54ea0a0b7f68b6d9f2
       - name: Verify the merge belongs to dev
         env:
           LANDING_SELECTOR: ${{ steps.checkout.outputs.executable }}
