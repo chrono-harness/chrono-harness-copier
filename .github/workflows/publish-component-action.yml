@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
       - name: Install the fixed component publisher
         id: publisher
-        uses: chrono-harness/chrono-harness-host-release@bcc281188f87c5004c298e543e3dc2eab0a7b470
+        uses: chrono-harness/chrono-harness-host-release@c2ec4a523aaeb6d529648e54ea0a0b7f68b6d9f2
       - name: Resolve and publish the exact component release
         shell: bash
         env:
