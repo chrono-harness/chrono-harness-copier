@@ -118,6 +118,29 @@ pub fn mock() -> Option<ExitCode> {
                 }
                 "exit" => return Some(ExitCode::from(7)),
                 "malformed" => fs::write(receipt, b"{").unwrap(),
+                "json" | "json-accepted" | "child" | "child-recorded" | "http" => {
+                    let diagnostic = match case.as_str() {
+                        "json" | "json-accepted" => serde_json::json!({
+                            "class": "json.decoder.JSONDecodeError",
+                            "message": "recorded",
+                            "frames": ["plan.decode_event"],
+                            "json_source": if case == "json" { "!" } else { "{}" },
+                        }),
+                        "child" | "child-recorded" => serde_json::json!({
+                            "class": "subprocess.CalledProcessError",
+                            "message": "recorded",
+                            "frames": ["plan.call", "event.source_config", "config.api", "api.check_output"],
+                            "child": (case == "child").then_some((23, ["gh", "api"])),
+                        }),
+                        _ => serde_json::json!({
+                            "class": "urllib.error.HTTPError",
+                            "message": "HTTP Error 422: Unprocessable Entity",
+                            "frames": ["publish.call", "request.open"],
+                        }),
+                    };
+                    fs::write(receipt, diagnostic.to_string()).unwrap();
+                    return Some(ExitCode::from(9));
+                }
                 "decode" | "frames" | "plan-frame" | "incomplete" => {
                     let diagnostic = match case.as_str() {
                         "decode" => {
@@ -411,6 +434,19 @@ fn exercise(
             "sh\nchrono-host-release\n",
             trace.is_some_and(|s| s.contains("RuntimeError: EOF")),
         ),
+        "json-accepted" => (
+            1,
+            "sh\nchrono-host-release\n",
+            trace.is_some_and(|s| {
+                s.ends_with("ValueError: the original and current JSON decoders disagree\n")
+                    && !s.contains("JSONDecodeError: recorded")
+            }),
+        ),
+        "json" | "child" | "child-recorded" | "http" => (
+            9,
+            "sh\nchrono-host-release\n",
+            trace.is_some_and(|s| translated_trace(case, s)),
+        ),
         "decode" => (
             9,
             "sh\nchrono-host-release\n",
@@ -501,6 +537,44 @@ fn exercise(
     Ok(())
 }
 
+fn translated_trace(case: &str, trace: &str) -> bool {
+    let (frames, exception): (&[&str], _) = match case {
+        "json" => (
+            &[
+                "plan.py\", line 359",
+                "in loads",
+                "in decode",
+                "in raw_decode",
+            ],
+            "json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+        ),
+        "child" | "child-recorded" => (
+            &["plan.py\", line 23, in api", "in check_output", "in run"],
+            if case == "child" {
+                "subprocess.CalledProcessError: Command '['gh', 'api']' returned non-zero exit status 23."
+            } else {
+                "subprocess.CalledProcessError: recorded"
+            },
+        ),
+        "http" => (
+            &[
+                "publish.py\", line 28, in request",
+                "in urlopen",
+                "in open",
+                "in http_response",
+                "in error",
+                "in _call_chain",
+                "in http_error_default",
+            ],
+            "urllib.error.HTTPError: HTTP Error 422: Unprocessable Entity",
+        ),
+        _ => unreachable!(),
+    };
+    trace.starts_with("Traceback (most recent call last):\n")
+        && ordered(trace, frames)
+        && trace.lines().last() == Some(exception)
+}
+
 pub fn check(root: &Path, stage: &Path) -> Result<()> {
     let host = platform();
     if let Some(selected) = env::var_os("COPIER_DIAGNOSTICS_PLATFORM") {
@@ -579,6 +653,11 @@ pub fn check(root: &Path, stage: &Path) -> Result<()> {
     }
     custom("plan.py", "host-plan")?;
     println!("candidate host sources passed: plan.py publish.py");
+    // All three layouts loaded the same library. Exercise its interpreter adapters once.
+    for case in ["json", "json-accepted", "child", "child-recorded"] {
+        exercise(root, bin.path(), &library, &digest, "plan.py", case)?;
+    }
+    exercise(root, bin.path(), &library, &digest, "publish.py", "http")?;
     let upload = target.join(MODULE);
     let bytes = fs::copy(library, &upload)?;
     require(file_sha(&upload)? == digest)?;

@@ -155,7 +155,7 @@ impl Formatter<'_> {
 }
 
 impl Diagnostic {
-    // verus-boundary c68af25b91ce32cd939e9d7fad4ab1950922531eb5124eb919e0fbc63e1d84b0 Supply CPython loaders, receipt data and keyed site and line lookups to install_sources, diagnostic_route and host_frame. Render the selected frames and exception in the interpreter.
+    // verus-boundary 5ba602789371a614b4b7aa288ecc67921ddbc6dd7bb0848cc7de4c585005eea4 Supply CPython lookups, decoder results, subprocess rendering and traceback frames to the verified source, message and first-error policies.
     fn display(
         &self,
         py: Python<'_>,
@@ -249,22 +249,41 @@ impl Diagnostic {
         }
         let mut class = self.class.clone();
         let mut message = self.message.clone();
+        let show = |(module, name, source): policy::LibraryFrame| {
+            formatter.library(module, name, source).err()
+        };
+        let extend = |error: &PyErr| -> PyResult<()> {
+            if let Some(tb) = error.traceback(py) {
+                formatter.stack.call_method1(
+                    "extend",
+                    (formatter.traceback.call_method1("extract_tb", (tb,))?,),
+                )?;
+            }
+            Ok(())
+        };
+        let decoded = |error: PyErr| -> PyResult<String> {
+            let text = error.value(py).str()?.extract()?;
+            extend(&error)?;
+            Ok(text)
+        };
         if let policy::Origin::Spawn(errno) = origin {
             let description = os.call_method1("strerror", (errno,))?;
             let error = function(py, "builtins", "OSError")?.call1((errno, description, "gh"))?;
             class = error.get_type().getattr("__name__")?.extract()?;
             message = error.str()?.extract()?;
-            for (name, source) in [
-                ("check_output", "return run("),
-                ("run", "with Popen("),
-                ("Popen.__init__", "self._execute_child("),
-                (
-                    "Popen._execute_child",
-                    "raise child_exception_type(errno_num, err_msg, err_filename)",
-                ),
-            ] {
-                formatter.library("subprocess", name, source)?;
-            }
+            policy::library_trace(
+                &[
+                    ("subprocess", "check_output", "return run("),
+                    ("subprocess", "run", "with Popen("),
+                    ("subprocess", "Popen.__init__", "self._execute_child("),
+                    (
+                        "subprocess",
+                        "Popen._execute_child",
+                        "raise child_exception_type(errno_num, err_msg, err_filename)",
+                    ),
+                ],
+                show,
+            )?;
         }
         match policy::trace(
             &class,
@@ -289,82 +308,78 @@ impl Diagnostic {
                 let err = item
                     .call1((&fake, key))
                     .expect_err("empty environment cannot contain a key");
-                if let Some(tb) = err.traceback(py) {
-                    formatter.stack.call_method1(
-                        "extend",
-                        (formatter.traceback.call_method1("extract_tb", (tb,))?,),
-                    )?;
-                }
+                extend(&err)?;
             }
             Trace::Json(text) => {
-                let error = py
-                    .import("json")?
-                    .call_method1("loads", (text,))
-                    .err()
-                    .ok_or_else(|| {
-                        PyValueError::new_err("the original and current JSON decoders disagree")
-                    })?;
-                message = error.value(py).str()?.extract()?;
-                if let Some(tb) = error.traceback(py) {
-                    formatter.stack.call_method1(
-                        "extend",
-                        (formatter.traceback.call_method1("extract_tb", (tb,))?,),
-                    )?;
-                }
+                let result = py.import("json")?.call_method1("loads", (text,));
+                message = policy::replay_decode(true, result, decoded, PyValueError::new_err)?;
             }
             Trace::Unicode(bytes) => {
-                for (module, name, source) in policy::path_frames(version, true).into_iter().flatten() {
+                for (module, name, source) in
+                    policy::path_frames(version, true).into_iter().flatten()
+                {
                     formatter.library(module, name, source)?;
                 }
                 let io = py.import("io")?;
-                let source = io.call_method1(
-                    "BytesIO",
-                    (pyo3::types::PyBytes::new(py, bytes),),
-                )?;
+                let source = io.call_method1("BytesIO", (pyo3::types::PyBytes::new(py, bytes),))?;
                 let stream = io.call_method1("TextIOWrapper", (source, "utf-8"))?;
-                let error = stream.call_method0("read").err().ok_or_else(|| {
-                    PyValueError::new_err("the original and current UTF-8 decoders disagree")
-                })?;
-                message = error.value(py).str()?.extract()?;
-                if let Some(tb) = error.traceback(py) {
-                    formatter.stack.call_method1(
-                        "extend",
-                        (formatter.traceback.call_method1("extract_tb", (tb,))?,),
-                    )?;
-                }
+                message = policy::replay_decode(
+                    false,
+                    stream.call_method0("read"),
+                    decoded,
+                    PyValueError::new_err,
+                )?;
             }
             Trace::ReadEvent => {
-                for (module, name, source) in policy::path_frames(version, false).into_iter().flatten() {
+                for (module, name, source) in
+                    policy::path_frames(version, false).into_iter().flatten()
+                {
                     formatter.library(module, name, source)?;
                 }
             }
             Trace::Child => {
-                if let Some((status, argv)) = &self.child {
-                    message = function(py, "subprocess", "CalledProcessError")?
-                        .call1((*status, argv))?
+                message = policy::child_message(message, self.child.as_ref(), |status, argv| {
+                    function(py, "subprocess", "CalledProcessError")?
+                        .call1((status, argv))?
                         .str()?
-                        .extract()?;
-                }
-                formatter.library("subprocess", "check_output", "return run(")?;
-                formatter.library("subprocess", "run", "raise CalledProcessError(")?;
+                        .extract()
+                })?;
+                policy::library_trace(
+                    &[
+                        ("subprocess", "check_output", "return run("),
+                        ("subprocess", "run", "raise CalledProcessError("),
+                    ],
+                    show,
+                )?;
             }
             Trace::Http => {
-                for (function, source) in [
-                    ("urlopen", "return opener.open("),
-                    ("OpenerDirector.open", "response = meth("),
-                    (
-                        "HTTPErrorProcessor.http_response",
-                        "response = self.parent.error(",
-                    ),
-                    ("OpenerDirector.error", "return self._call_chain("),
-                    ("OpenerDirector._call_chain", "result = func("),
-                    (
-                        "HTTPDefaultErrorHandler.http_error_default",
-                        "raise HTTPError(",
-                    ),
-                ] {
-                    formatter.library("urllib.request", function, source)?;
-                }
+                policy::library_trace(
+                    &[
+                        ("urllib.request", "urlopen", "return opener.open("),
+                        ("urllib.request", "OpenerDirector.open", "response = meth("),
+                        (
+                            "urllib.request",
+                            "HTTPErrorProcessor.http_response",
+                            "response = self.parent.error(",
+                        ),
+                        (
+                            "urllib.request",
+                            "OpenerDirector.error",
+                            "return self._call_chain(",
+                        ),
+                        (
+                            "urllib.request",
+                            "OpenerDirector._call_chain",
+                            "result = func(",
+                        ),
+                        (
+                            "urllib.request",
+                            "HTTPDefaultErrorHandler.http_error_default",
+                            "raise HTTPError(",
+                        ),
+                    ],
+                    show,
+                )?;
             }
             Trace::Plain => {}
         }

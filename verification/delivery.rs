@@ -141,51 +141,141 @@ fn constant_branch(outcomes: &[&str]) -> (constant: bool)
     }
     true
 }
-} // verus!
 
-// Evaluate the compiled predicates over all observations, then serialize their
-// results. The generated callbacks preserve the adapter's lookup order.
-// verus-boundary 7463809c44b6dc961fa0f476790aa04d714fe5b607762956cddb0e10cd24120b Serialize callback results using the verified observation order.
-#[verifier::external]
-fn emit_rule(name: &str, args: &[&str], decide: impl Fn(&[bool]) -> &'static str) {
-    let outcomes = (0..(1usize << args.len()))
-        .map(|index| {
-            let facts: Vec<bool> = (0..args.len()).map(|bit| crate::observation(index, args.len(), bit, false)).collect();
-            decide(&facts)
-        })
-        .collect::<Vec<_>>();
-    println!("\n\ndef {name}({}):", args.join(", "));
-    emit_branch(args, &outcomes, "    ");
+fn pull_label(empty: bool, single: bool) -> (label: &'static str)
+    ensures label == if empty { "'missing'" } else if single { "'unique'" } else { "'ambiguous'" },
+{
+    match pull_count(empty, single) {
+        PullCount::Missing => "'missing'",
+        PullCount::Unique => "'unique'",
+        PullCount::Ambiguous => "'ambiguous'",
+    }
 }
 
-// verus-boundary 94bd4ac8e7556a3a68355a09d1a61e8fdc6d7c8a687e8b03a76112c08eea011b Print Python branches using constant_branch and branch_rows.
-#[verifier::external]
-fn emit_branch(args: &[&str], outcomes: &[&str], indent: &str) {
+// The first argument occupies the low bit in the delivery table.
+fn row_facts(index: usize, width: usize) -> (facts: Vec<bool>)
+    requires width < usize::BITS,
+    ensures facts.len() == width,
+        forall|k: usize| k < width ==> #[trigger] facts[k as int] == (index & (1usize << k) != 0),
+{
+    let mut facts = Vec::new();
+    while facts.len() < width
+        invariant
+            width < usize::BITS, facts.len() <= width,
+            forall|k: usize| k < facts.len() ==> #[trigger] facts[k as int] == (index & (1usize << k) != 0),
+        decreases width - facts.len(),
+    {
+        let bit = facts.len();
+        facts.push(crate::observation(index, width, bit, false));
+    }
+    facts
+}
+
+spec fn branch_text(args: Seq<&str>, rows: Seq<&str>, indent: Seq<char>) -> Seq<char>
+    decreases args.len(),
+{
+    if args.len() == 0 || forall|i: int| 0 <= i < rows.len() ==> #[trigger] rows[i]@ == rows[0]@ {
+        indent + "return "@ + rows[0]@ + "\n"@
+    } else {
+        indent + "if not "@ + args[0]@ + "():\n"@
+        + branch_text(args.drop_first(), Seq::new(rows.len()/2, |i: int| rows[2*i]), indent + "    "@)
+        + branch_text(args.drop_first(), Seq::new(rows.len()/2, |i: int| rows[2*i+1]), indent)
+    }
+}
+
+// A constant subtree must not evaluate any remaining callbacks.
+fn emit_branch(args: &[&str], outcomes: &[&str], indent: &str, text: &mut String)
+    requires args.len() < usize::BITS, outcomes.len() == 1usize << args.len(),
+    ensures final(text)@ == old(text)@ + branch_text(args@, outcomes@, indent@),
+    decreases args.len(),
+{
+    let width = args.len();
+    assert(1usize << width > 0) by(bit_vector)
+        requires width < usize::BITS;
+    reveal(branch_text);
+    text.push_str(indent);
     if constant_branch(outcomes) {
-        println!("{indent}return {}", outcomes[0]);
+        text.push_str("return ");
+        text.push_str(outcomes[0]);
+        text.push_str("\n");
         return;
     }
+    assert(width > 0) by {
+        if width == 0 {
+            assert(1usize << width == 1usize) by(bit_vector) requires width == 0;
+            assert(outcomes.len() == 1);
+            assert forall|i: int| 0 <= i < outcomes.len() implies #[trigger] outcomes@[i]@ == outcomes@[0]@ by {}
+        }
+    }
+    assert((1usize << width) as int == 2 * (1usize << (width - 1) as usize) as int)
+        by(bit_vector) requires 0 < width < usize::BITS;
     let when_false = branch_rows(outcomes, false);
     let when_true = branch_rows(outcomes, true);
-    println!("{indent}if not {}():", args[0]);
-    emit_branch(&args[1..], &when_false, &format!("{indent}    "));
-    emit_branch(&args[1..], &when_true, indent);
+    assert(when_false@ =~= Seq::new(outcomes@.len()/2, |i: int| outcomes@[2*i]));
+    assert(when_true@ =~= Seq::new(outcomes@.len()/2, |i: int| outcomes@[2*i+1]));
+    text.push_str("if not ");
+    text.push_str(args[0]);
+    text.push_str("():\n");
+    let rest = &args[1..];
+    let mut deeper = indent.to_string();
+    deeper.push_str("    ");
+    emit_branch(rest, &when_false, &deeper, text);
+    emit_branch(rest, &when_true, indent, text);
+}
+
+fn emit_rule<F: Fn(Vec<bool>) -> &'static str>(args: &[&str], decide: F) -> (text: String)
+    requires args.len() < usize::BITS,
+        forall|f: Vec<bool>| f.len() == args.len() ==> decide.requires((f,)),
+    ensures exists|rows: Seq<&'static str>, inputs: Seq<Vec<bool>>|
+        #[trigger] branch_text(args@, rows, "    "@) == text@
+        && #[trigger] inputs.len() == rows.len() && rows.len() == 1usize << args.len()
+        && forall|i: int| 0 <= i < rows.len() ==>
+            decide.ensures((inputs[i],), rows[i]) && inputs[i].len() == args.len()
+            && forall|k: usize| k < args.len() ==> #[trigger] inputs[i][k as int] == (i as usize & (1usize << k) != 0),
+{
+    let mut rows = Vec::new();
+    let ghost mut inputs = Seq::<Vec<bool>>::empty();
+    while rows.len() < 1usize << args.len()
+        invariant
+            args.len() < usize::BITS, rows.len() <= 1usize << args.len(),
+            forall|f: Vec<bool>| f.len() == args.len() ==> decide.requires((f,)),
+            inputs.len() == rows.len(),
+            forall|i: int| 0 <= i < rows.len() ==>
+                decide.ensures((inputs[i],), rows[i]) && inputs[i].len() == args.len()
+                && forall|k: usize| k < args.len() ==> #[trigger] inputs[i][k as int] == (i as usize & (1usize << k) != 0),
+        decreases (1usize << args.len()) - rows.len(),
+    {
+        let facts = row_facts(rows.len(), args.len());
+        let label = decide(facts);
+        assert(decide.ensures((facts,), label));
+        proof { inputs = inputs.push(facts); }
+        rows.push(label);
+    }
+    let mut text = String::new();
+    emit_branch(args, &rows, "    ", &mut text);
+    assert(text@ == branch_text(args@, rows@, "    "@) && inputs.len() == rows.len());
+    text
+}
 }
 
 pub(crate) use self::tests::expect;
 
-macro_rules! project_rule {
-    ($rule:ident($($arg:ident),+)) => {
-        emit_rule(stringify!($rule), &[$(stringify!($arg)),+], |facts| {
-            let [$($arg),+] = facts else { unreachable!() };
-            if $rule($(*$arg),+) { "True" } else { "False" }
-        });
-    };
-}
-
-// verus-boundary c082047fb1f96deeff26187759b66a54edc2466f3777496c1fb75c12f4bba205 Format the named release predicates as a Python module on stdout.
+// verus-boundary a8a3832297faa6cf621cda76ad9a90cd30c62449685687fa345debbf6bea28b1 Bind the 13 named predicate adapters, embedded pin files and stdout to the verified rule bodies.
 #[verifier::external]
 pub fn emit() {
+    macro_rules! project_rule {
+        ($rule:ident($($arg:ident),+)) => {
+            project_rule!(@print $rule($($arg),+), |facts| {
+                let [$($arg),+] = facts.as_slice() else { unreachable!() };
+                if $rule($(*$arg),+) { "True" } else { "False" }
+            });
+        };
+        (@print $rule:ident($($arg:ident),+), $decide:expr) => {{
+            let args = &[$(stringify!($arg)),+];
+            let text = emit_rule(args, $decide);
+            print!("\n\ndef {}({}):\n{text}", stringify!($rule), args.join(", "));
+        }};
+    }
     tests::boundary_expectations();
     let pin = include_str!("../scaffold/.github/{%if(release_plan)%}release{%endif%}/publish_pin.py");
     let pin_test = include_str!("../tests/test_publish_pin.py");
@@ -201,11 +291,7 @@ pub fn emit() {
     project_rule!(codeql_source(repository, workflow, event, branch, completed, successful, commit));
     project_rule!(codeql_attempt(run, attempt));
     project_rule!(merge_candidate(commit, merged, branch, repository, dependabot));
-    emit_rule("pull_count", &["empty", "single"], |facts| match pull_count(facts[0], facts[1]) {
-        PullCount::Missing => "'missing'",
-        PullCount::Unique => "'unique'",
-        PullCount::Ambiguous => "'ambiguous'",
-    });
+    project_rule!(@print pull_count(empty, single), |facts| pull_label(facts[0], facts[1]));
     project_rule!(landed_pull(number, merged, time, commit, repository, branch, dependabot));
     project_rule!(actions_merge(actor, automatic));
     project_rule!(merge_parents(commit, pair, valid_oids, repository, second_is_head));
