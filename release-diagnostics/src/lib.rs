@@ -167,7 +167,7 @@ impl Formatter<'_> {
 }
 
 impl Diagnostic {
-    // verus-boundary 8b3dc6c927aa4939ae4712e40f365bf014c66ed70a5d2dbdc3dd8c4ec7af7897 Supply CPython loaders to install_sources, bind frames to frame_source and frame_path, and render origin, trace and ordered path_frames.
+    // verus-boundary b68b40c3d5d9a20986073761b0004d6a609b13f282c940d579eb6946d562d2bd Supply CPython loaders and receipt bytes to install_sources and diagnostic_route, then render the selected frames and exception in the interpreter.
     fn display(
         &self,
         py: Python<'_>,
@@ -218,18 +218,12 @@ impl Diagnostic {
         )?;
         // The fixed config reader's only operation with this publication error
         // at these sites is spawning gh. The publisher preserved its OS errno.
-        let site = self.frames.last().map_or("", String::as_str);
-        let spawn_errno = if policy::config_failure(site, &self.class) {
-            self.message
-                .strip_prefix("E_RELEASE_PUBLICATION: ")
-                .and_then(|reason| {
-                    let (_, suffix) = reason.rsplit_once(" (os error ")?;
-                    suffix.strip_suffix(')')?.parse::<i32>().ok()
-                })
-        } else {
-            None
-        };
-        let sites = policy::trace_sites(&self.frames, caught.map(|(_, frames)| frames), spawn_errno.is_some());
+        let (site, sites, origin) = policy::diagnostic_route(
+            &self.frames,
+            &self.class,
+            self.message.as_bytes(),
+            caught,
+        );
         for site in sites {
             let (script, name, start, end, left, right) =
                 policy::frame_source(host, |map| map.frame(site), || frames::original(site))
@@ -243,7 +237,6 @@ impl Diagnostic {
             )?;
         }
 
-        let origin = policy::origin(caught.map(|(exception, _)| exception), spawn_errno);
         if let policy::Origin::Caught(exception) = origin {
             let report = formatter
                 .traceback

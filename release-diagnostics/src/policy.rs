@@ -230,12 +230,173 @@ pub fn path_frames(minor: usize, decoding: bool) -> (frames: [Option<LibraryFram
 }
 
 pub fn config_failure(site: &str, class: &str) -> (spawn: bool)
-    ensures spawn == (class@ == "ValueError"@ && (site@ == "event.source_config"@
-        || site@ == "event.receipt_config"@ || site@ == "event.workflow_config"@
-        || site@ == "main.config"@)),
+    ensures spawn == spawn_site(site@, class@),
 {
     class == "ValueError" && (site == "event.source_config" || site == "event.receipt_config"
         || site == "event.workflow_config" || site == "main.config")
+}
+
+// Spell out the bytes of "E_RELEASE_PUBLICATION: " and " (os error " so
+// the proof can compare their contents with independent receipt examples.
+pub const PREFIX: [u8; 23] = [
+    b'E', b'_', b'R', b'E', b'L', b'E', b'A', b'S', b'E', b'_', b'P', b'U',
+    b'B', b'L', b'I', b'C', b'A', b'T', b'I', b'O', b'N', b':', b' ',
+];
+pub const MARKER: [u8; 11] = [
+    b' ', b'(', b'o', b's', b' ', b'e', b'r', b'r', b'o', b'r', b' ',
+];
+
+pub open spec fn token_at(s: Seq<u8>, i: int, token: Seq<u8>) -> bool {
+    0 <= i && i + token.len() <= s.len() && s.subrange(i, i + token.len()) == token
+}
+
+fn token_at_offset(s: &[u8], i: usize, token: &[u8]) -> (found: bool)
+    ensures found == token_at(s@, i as int, token@),
+{
+    if i > s.len() || token.len() > s.len() - i { return false; }
+    let mut j = 0usize;
+    while j < token.len()
+        invariant
+            i + token.len() <= s.len(),
+            j <= token.len(),
+            forall|k: int| 0 <= k < j ==> s@[i + k] == token@[k],
+        decreases token.len() - j,
+    {
+        if s[i + j] != token[j] {
+            assert(s@.subrange(i as int, i + token.len())[j as int] != token@[j as int]);
+            return false;
+        }
+        j += 1;
+    }
+    assert(s@.subrange(i as int, i + token.len()) =~= token@);
+    true
+}
+
+// Search from the end. A malformed final marker never falls back to an earlier one.
+pub open spec fn marker_end(s: Seq<u8>, limit: int) -> Option<int>
+    decreases limit,
+{
+    if limit < PREFIX@.len() + MARKER@.len() { None }
+    else if token_at(s, limit - MARKER@.len(), MARKER@) { Some(limit) }
+    else { marker_end(s, limit - 1) }
+}
+
+// Accumulate with the final sign, so -2147483648 remains representable.
+pub open spec fn decimal(s: Seq<u8>, i: int, negative: bool, value: int) -> Option<i32>
+    decreases s.len() - i,
+{
+    if i < 0 || value < i32::MIN || value > i32::MAX { None }
+    else if i >= s.len() - 1 { Some(value as i32) }
+    else if !(48 <= s[i] <= 57) { None }
+    else {
+        let digit = s[i] - 48;
+        let next = value * 10 + if negative { -digit } else { digit };
+        if i32::MIN <= next <= i32::MAX { decimal(s, i + 1, negative, next) }
+        else { None }
+    }
+}
+
+pub open spec fn signed_suffix(s: Seq<u8>, start: int) -> Option<i32> {
+    if start < 0 || start >= s.len() - 1 { None }
+    else {
+        let negative = s[start] == b'-';
+        let first = if negative || s[start] == b'+' { start + 1 } else { start };
+        if first >= s.len() - 1 { None } else { decimal(s, first, negative, 0) }
+    }
+}
+
+fn read_suffix(s: &[u8], start: usize) -> (number: Option<i32>)
+    ensures number == signed_suffix(s@, start as int),
+{
+    if s.len() == 0 || start >= s.len() - 1 { return None; }
+    let negative = s[start] == b'-';
+    let mut i = if negative || s[start] == b'+' { start + 1 } else { start };
+    if i >= s.len() - 1 { return None; }
+    let mut value = 0i32;
+    while i < s.len() - 1
+        invariant
+            0 < s.len(), i < s.len(),
+            signed_suffix(s@, start as int) == decimal(s@, i as int, negative, value as int),
+        decreases s.len() - i,
+    {
+        let b = s[i];
+        if b < b'0' || b > b'9' { return None; }
+        let digit = (b - b'0') as i64;
+        let next = value as i64 * 10 + if negative { -digit } else { digit };
+        if next < i32::MIN as i64 || next > i32::MAX as i64 { return None; }
+        value = next as i32;
+        i += 1;
+    }
+    Some(value)
+}
+
+pub open spec fn publication_errno(s: Seq<u8>) -> Option<i32> {
+    if token_at(s, 0, PREFIX@) && s.last() == b')' {
+        match marker_end(s, s.len() as int) {
+            Some(start) => signed_suffix(s, start),
+            None => None,
+        }
+    } else { None }
+}
+
+fn read_errno(s: &[u8]) -> (number: Option<i32>)
+    ensures number == publication_errno(s@),
+{
+    if !token_at_offset(s, 0, &PREFIX) || s[s.len() - 1] != b')' {
+        return None;
+    }
+    let mut i = s.len();
+    while i >= PREFIX.len() + MARKER.len()
+        invariant
+            PREFIX@.len() <= i <= s.len(),
+            token_at(s@, 0, PREFIX@), s@.last() == b')',
+            marker_end(s@, s.len() as int) == marker_end(s@, i as int),
+        decreases i,
+    {
+        if token_at_offset(s, i - MARKER.len(), &MARKER) {
+            return read_suffix(s, i);
+        }
+        i -= 1;
+    }
+    None
+}
+
+pub open spec fn spawn_site(site: Seq<char>, class: Seq<char>) -> bool {
+    class == "ValueError"@ && (site == "event.source_config"@ || site == "event.receipt_config"@
+        || site == "event.workflow_config"@ || site == "main.config"@)
+}
+
+/// Decide once so the exception and its displayed frames have the same source.
+pub fn diagnostic_route<'a, T>(
+    recorded: &'a [String], class: &str, message: &[u8], caught: Option<(T, &[&'a str])>,
+) -> (out: (&'a str, Vec<&'a str>, Origin<T>))
+    ensures
+        out.0@ == if recorded.len() == 0 { ""@ } else { recorded@[recorded.len() - 1]@ },
+        match caught {
+            Some((error, frames)) => out.2 == Origin::Caught(error) && out.1@ == frames@,
+            None => {
+                let number = if spawn_site(out.0@, class@) {
+                    publication_errno(message@)
+                } else { None };
+                &&& out.2 == match number {
+                    Some(n) => Origin::<T>::Spawn(n),
+                    None => Origin::<T>::Recorded,
+                }
+                &&& out.1.len() == recorded.len() + if number.is_some() { 2int } else { 0int }
+                &&& forall|i: int| 0 <= i < recorded.len() ==> out.1[i]@ == recorded[i]@
+                &&& number.is_some() ==> out.1[recorded.len() as int]@ == "config.api"@
+                &&& number.is_some() ==> out.1[recorded.len() + 1]@ == "api.check_output"@
+            },
+        },
+{
+    let site = if recorded.len() == 0 { "" } else { recorded[recorded.len() - 1].as_str() };
+    let number = if config_failure(site, class) { read_errno(message) } else { None };
+    let (exception, frames) = match caught {
+        Some((error, sites)) => (Some(error), Some(sites)),
+        None => (None, None),
+    };
+    let sites = trace_sites(recorded, frames, number.is_some());
+    (site, sites, origin(exception, number))
 }
 
 pub open spec fn needs_environment(site: Seq<char>) -> bool {

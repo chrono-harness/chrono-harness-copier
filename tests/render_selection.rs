@@ -1,6 +1,67 @@
 use super::*;
 
 verus! {
+pub(super) fn number_expectations() {
+    use crate::release_diagnostic_policy::signed_suffix;
+    // The caller already checked the closing parenthesis. A sign alone is not a number.
+    assert(signed_suffix(seq![b')'], 0) == None) by(compute);
+    assert(signed_suffix(seq![b'+', b')'], 0) == None) by(compute);
+    assert(signed_suffix(seq![b'-', b')'], 0) == None) by(compute);
+    assert(signed_suffix(seq![b'2', b' ', b')'], 0) == None) by(compute);
+    assert(signed_suffix(seq![b'2', b'x', b')'], 0) == None) by(compute);
+    assert(signed_suffix(seq![b'+', b'0', b'2', b')'], 0) == Some(2i32)) by(compute);
+    assert(signed_suffix(seq![b'2', b'1', b'4', b'7', b'4', b'8', b'3', b'6', b'4', b'7', b')'], 0)
+        == Some(i32::MAX)) by(compute);
+    assert(signed_suffix(seq![b'2', b'1', b'4', b'7', b'4', b'8', b'3', b'6', b'4', b'8', b')'], 0)
+        == None) by(compute);
+    assert(signed_suffix(seq![b'-', b'2', b'1', b'4', b'7', b'4', b'8', b'3', b'6', b'4', b'8', b')'], 0)
+        == Some(i32::MIN)) by(compute);
+    assert(signed_suffix(seq![b'-', b'2', b'1', b'4', b'7', b'4', b'8', b'3', b'6', b'4', b'9', b')'], 0)
+        == None) by(compute);
+}
+
+pub(super) fn errno_expectations() {
+    use crate::release_diagnostic_policy::{diagnostic_route, publication_errno, Origin};
+    let recorded = vec!["publish.call".to_string(), "main.config".to_string()];
+    // E_RELEASE_PUBLICATION: fail (os error 2), with a second case missing only the final byte.
+    let good = [
+        b'E', b'_', b'R', b'E', b'L', b'E', b'A', b'S', b'E', b'_', b'P', b'U',
+        b'B', b'L', b'I', b'C', b'A', b'T', b'I', b'O', b'N', b':', b' ', b'f',
+        b'a', b'i', b'l', b' ', b'(', b'o', b's', b' ', b'e', b'r', b'r', b'o',
+        b'r', b' ', b'2', b')',
+    ];
+    let (bad, _) = good.as_slice().split_at(39);
+    proof {
+        use crate::release_diagnostic_policy::{marker_end, PREFIX, MARKER};
+        reveal_with_fuel(marker_end, 4);
+        reveal_with_fuel(crate::release_diagnostic_policy::decimal, 2);
+        assert(good@.subrange(0, 23) =~= PREFIX@);
+        assert(good@.subrange(27, 38) =~= MARKER@);
+        assert(good@.subrange(29, 40)[10] != MARKER@[10]);
+        assert(good@.subrange(28, 39)[10] != MARKER@[10]);
+        assert(marker_end(good@, 40) == Some(38int));
+        assert(publication_errno(good@) == Some(2i32));
+        assert(publication_errno(bad@) == None);
+    }
+    let (_, frames, error) = diagnostic_route::<u8>(&recorded, "ValueError", &good, None);
+    assert(error == Origin::<u8>::Spawn(2i32));
+    assert(frames.len() == 4 && frames[0]@ == "publish.call"@ && frames[1]@ == "main.config"@
+        && frames[2]@ == "config.api"@ && frames[3]@ == "api.check_output"@);
+    let (_, plain, malformed) = diagnostic_route::<u8>(&recorded, "ValueError", bad, None);
+    assert(malformed is Recorded && plain.len() == 2);
+    let (_, no_extra, other) = diagnostic_route::<u8>(&recorded, "RuntimeError", &good, None);
+    assert(other is Recorded && no_extra.len() == 2);
+    let deeper = vec!["main.config".to_string(), "config.require".to_string()];
+    let (last, _, nested) = diagnostic_route::<u8>(&deeper, "ValueError", &good, None);
+    assert(last@ == "config.require"@ && nested is Recorded);
+    let caught = ["original"];
+    let (_, replaced, first) = diagnostic_route(&recorded, "ValueError", &good, Some((7u8, &caught)));
+    assert(first == Origin::Caught(7u8) && replaced.len() == 1 && replaced[0]@ == "original"@);
+    let empty: Vec<String> = Vec::new();
+    let (none, sites, absent) = diagnostic_route::<u8>(&empty, "ValueError", &good, None);
+    assert(none@ == ""@ && sites.len() == 0 && absent is Recorded);
+}
+
 pub(super) fn path_trace_expectations() {
     use crate::release_diagnostic_policy::path_frames;
     let legacy = path_frames(9, false);
@@ -24,6 +85,8 @@ pub(super) fn path_trace_expectations() {
 }
 
 pub(super) fn boundary_expectations() {
+    number_expectations();
+    errno_expectations();
     use crate::release_diagnostic_policy::{
         at_source_line, first_source, frame_range, has_receipt, install_sources,
         put_excerpt, source_line, trace, trace_sites, Trace,
