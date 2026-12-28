@@ -129,6 +129,30 @@ pub fn mock() -> Option<ExitCode> {
                     fs::write(receipt, diagnostic.to_string()).unwrap();
                     return Some(ExitCode::from(9));
                 }
+                name if name.starts_with("config-") => {
+                    let mut class = "ValueError";
+                    let mut message = "E_RELEASE_PUBLICATION: fail (os error 2)";
+                    let mut frames = vec!["publish.call", "main.config"];
+                    match name {
+                        "config-workflow" => frames = vec!["plan.call", "event.workflow_config"],
+                        "config-receipt" => frames = vec!["plan.call", "event.receipt_config"],
+                        "config-source" => frames = vec!["plan.call", "event.source_config"],
+                        "config-publish" => {}
+                        "config-open" => message = "E_RELEASE_PUBLICATION: fail (os error 2",
+                        "config-prefix" => message = "fail (os error 2)",
+                        "config-class" => class = "RuntimeError",
+                        "config-site" => frames[1] = "main.dist",
+                        "config-nested" => frames.push("config.require"),
+                        "config-last" => {
+                            message = "E_RELEASE_PUBLICATION: (os error 7) (os error 2)"
+                        }
+                        _ => panic!("unexpected config scenario"),
+                    }
+                    let value =
+                        serde_json::json!({"class":class, "message":message, "frames":frames});
+                    fs::write(receipt, value.to_string()).unwrap();
+                    return Some(ExitCode::from(9));
+                }
                 _ => panic!("unexpected business command"),
             }
         }
@@ -145,6 +169,71 @@ fn ordered(mut output: &str, fragments: &[&str]) -> bool {
         output = rest;
     }
     true
+}
+
+// Match application frames exactly. CPython supplies its own subprocess line numbers.
+fn config_trace(entry: &Path, case: &str, trace: &str) -> bool {
+    let publishing = entry.ends_with("publish.py");
+    let plan = if publishing {
+        entry.canonicalize().unwrap().with_file_name("plan.py")
+    } else {
+        entry.to_owned()
+    };
+    let mut frames = trace.lines().filter(|line| line.starts_with("  File "));
+    let mut at = |path: &Path, line: usize, name: &str| {
+        frames.next()
+            == Some(format!("  File \"{}\", line {line}, in {name}", path.display()).as_str())
+    };
+    let expected = match case {
+        "config-open" => Some("ValueError: E_RELEASE_PUBLICATION: fail (os error 2"),
+        "config-prefix" => Some("ValueError: fail (os error 2)"),
+        "config-class" => Some("RuntimeError: E_RELEASE_PUBLICATION: fail (os error 2)"),
+        "config-site" | "config-nested" => {
+            Some("ValueError: E_RELEASE_PUBLICATION: fail (os error 2)")
+        }
+        "config-publish" | "config-last" | "config-workflow" | "config-receipt"
+        | "config-source" => None,
+        _ => unreachable!(),
+    };
+    if !trace.starts_with("Traceback (most recent call last):\n") {
+        return false;
+    }
+    if publishing {
+        let site = if case == "config-site" { 149 } else { 145 };
+        if !at(entry, 224, "<module>")
+            || !at(entry, site, "main")
+            || (case == "config-nested" && !at(&plan, 32, "config_at"))
+        {
+            return false;
+        }
+    } else {
+        let line = match case {
+            "config-workflow" => 338,
+            "config-receipt" => 352,
+            "config-source" => 355,
+            _ => unreachable!(),
+        };
+        if !at(entry, 359, "<module>") || !at(entry, line, "event_plan") {
+            return false;
+        }
+    }
+    if let Some(recorded) = expected {
+        return frames.next().is_none() && trace.ends_with(&format!("\n{recorded}\n"));
+    }
+    at(&plan, 33, "config_at")
+        && at(&plan, 23, "api")
+        && ["check_output", "run", "__init__", "_execute_child"]
+            .iter()
+            .all(|name| {
+                frames.next().is_some_and(|line| {
+                    line.contains("subprocess.py\", line ")
+                        && line.ends_with(&format!(", in {name}"))
+                })
+            })
+        && frames.next().is_none()
+        && trace.lines().last().is_some_and(|line| {
+            line.starts_with("FileNotFoundError: [Errno 2] ") && line.ends_with(": 'gh'")
+        })
 }
 
 fn exercise(
@@ -246,6 +335,11 @@ fn exercise(
                     ])
             }),
         ),
+        name if name.starts_with("config-") => (
+            9,
+            "sh\nchrono-host-release\n",
+            trace.is_some_and(|s| config_trace(&entry, case, s)),
+        ),
         _ => unreachable!(),
     };
     let stdout: &[u8] = if expected_calls.contains("chrono-host-release") {
@@ -310,6 +404,20 @@ pub fn check(root: &Path, stage: &Path) -> Result<()> {
         }
         sample("plan.py", "decode")?;
         sample("publish.py", "frames")?;
+        for case in ["config-workflow", "config-receipt", "config-source"] {
+            sample("plan.py", case)?;
+        }
+        for case in [
+            "config-publish",
+            "config-open",
+            "config-prefix",
+            "config-class",
+            "config-site",
+            "config-nested",
+            "config-last",
+        ] {
+            sample("publish.py", case)?;
+        }
         println!(
             "candidate diagnostics passed: {} plan.py publish.py",
             dir.display()
