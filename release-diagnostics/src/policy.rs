@@ -138,6 +138,66 @@ pub fn host_span(script: &str, start: usize, end: usize, lines: usize) -> (accep
     supported_script(script) && valid_span(start, end, lines)
 }
 
+pub type HostSite = (String, String, usize, usize, usize, usize);
+
+/// A site can refer only to its own script's retained rows. Keep both column
+/// offsets intact, including a smaller final offset on a multiline expression.
+pub fn host_frame<'a, F>(
+    site: Option<&'a HostSite>, rows: F,
+) -> (frame: Option<(&'a str, &'a str, usize, usize, usize, usize)>)
+    where F: FnOnce(&'a String) -> Option<usize>,
+    requires site matches Some(s) ==> rows.requires((&s.0,)),
+    ensures match site {
+        None => frame.is_none(),
+        Some(s) => exists|count: Option<usize>| #[trigger] rows.ensures((&s.0,), count)
+            && match count {
+                Some(n) if (s.0@ == "plan"@ || s.0@ == "publish"@) && 0 < s.2 <= s.3 <= n =>
+                    frame matches Some(f) && f.0@ == s.0@ && f.1@ == s.1@
+                        && (f.2, f.3, f.4, f.5) == (s.2, s.3, s.4, s.5),
+                _ => frame.is_none(),
+            },
+    },
+{
+    let s = site?;
+    let count = rows(&s.0);
+    assert(rows.ensures((&s.0,), count));
+    if !host_span(s.0.as_str(), s.2, s.3, count?) { return None; }
+    Some((s.0.as_str(), s.1.as_str(), s.2, s.3, s.4, s.5))
+}
+
+/// Decode the receipt before touching optional sources. A failed open cannot
+/// supply a reader, and a failed decode must never select the built-in sources.
+pub fn prepare_diagnostic<D, P, B, H, E, F, G>(
+    receipt: Result<D, E>, source: Option<P>, open: F, decode: G,
+) -> (out: Result<(D, Option<H>), E>)
+    where F: FnOnce(P) -> Result<B, E>, G: FnOnce(B) -> Result<H, E>,
+    requires
+        receipt.is_ok() ==> (source matches Some(p) ==> open.requires((p,))),
+        forall|p: P, b: B| receipt.is_ok() && source == Some(p)
+            && #[trigger] open.ensures((p,), Ok(b)) ==> decode.requires((b,)),
+    ensures match receipt {
+        Err(e) => out == Err(e),
+        Ok(d) => match source {
+            None => out == Ok((d, None)),
+            Some(p) => exists|file: Result<B, E>| #[trigger] open.ensures((p,), file)
+                && match file {
+                    Err(e) => out == Err(e),
+                    Ok(b) => exists|data: Result<H, E>| #[trigger] decode.ensures((b,), data)
+                        && out == match data { Err(e) => Err(e), Ok(h) => Ok((d, Some(h))) },
+                },
+        },
+    },
+{
+    let diagnostic = receipt?;
+    let Some(path) = source else { return Ok((diagnostic, None)); };
+    let file = open(path);
+    assert(open.ensures((path,), file));
+    let reader = file?;
+    let data = decode(reader);
+    assert(decode.ensures((reader,), data));
+    Ok((diagnostic, Some(data?)))
+}
+
 pub fn frame_source<H, T, F, G>(host: Option<H>, custom: F, original: G) -> (frame: Option<T>)
     where F: FnOnce(H) -> Option<T>, G: FnOnce() -> Option<T>,
     requires match host {

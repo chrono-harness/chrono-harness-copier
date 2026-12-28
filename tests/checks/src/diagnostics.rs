@@ -118,13 +118,21 @@ pub fn mock() -> Option<ExitCode> {
                 }
                 "exit" => return Some(ExitCode::from(7)),
                 "malformed" => fs::write(receipt, b"{").unwrap(),
-                "decode" | "frames" => {
-                    let diagnostic = if case == "decode" {
-                        serde_json::json!({"class":"UnicodeDecodeError","message":"unused",
+                "decode" | "frames" | "plan-frame" | "incomplete" => {
+                    let diagnostic = match case.as_str() {
+                        "decode" => {
+                            serde_json::json!({"class":"UnicodeDecodeError","message":"unused",
                             "frames":["plan.read_event"],"undecodable":[65,255]})
-                    } else {
-                        serde_json::json!({"class":"ValueError","message":"refused",
-                            "frames":["publish.call","main.config","config.require","require.raise"]})
+                        }
+                        "incomplete" => {
+                            serde_json::json!({"class":"ValueError","message":"refused"})
+                        }
+                        "plan-frame" => {
+                            serde_json::json!({"class":"ValueError","message":"refused",
+                            "frames":["plan.call"]})
+                        }
+                        _ => serde_json::json!({"class":"ValueError","message":"refused",
+                            "frames":["publish.call","main.config","config.require","require.raise"]}),
                     };
                     fs::write(receipt, diagnostic.to_string()).unwrap();
                     return Some(ExitCode::from(9));
@@ -236,6 +244,89 @@ fn config_trace(entry: &Path, case: &str, trace: &str) -> bool {
         })
 }
 
+// Only an explicit third argument selects host sources. Both built-in launchers
+// below continue to use the original two-argument API and installer.
+fn host_input(case: &str, path: &Path) -> Result<&'static str> {
+    use serde_json::json;
+    let mut map = json!({
+        "lines": {
+            "plan": ["", "host_plan()", "raise failure"],
+            "publish": ["host_main()", "", "", "host_config()"]
+        },
+        "sites": {
+            "publish.call": ["publish", "launch_host", 1, 1, 0, 11],
+            "main.config": ["publish", "read_host", 4, 4, 0, 13],
+            "config.require": ["plan", "check_host", 2, 2, 0, 11],
+            "require.raise": ["plan", "reject_host", 3, 3, 0, 13]
+        }
+    });
+    let mut receipt = "frames";
+    match case {
+        "host-publish" => {}
+        "host-plan" => {
+            map["lines"].as_object_mut().unwrap().remove("publish");
+            map["sites"] = json!({"plan.call": ["plan", "start_host", 2, 2, 0, 11]});
+            receipt = "plan-frame";
+        }
+        "host-missing" => {
+            map["sites"].as_object_mut().unwrap().remove("main.config");
+        }
+        "host-zero" => map["sites"]["main.config"][2] = json!(0),
+        "host-reversed" => map["sites"]["main.config"][3] = json!(3),
+        "host-end" => map["sites"]["main.config"][3] = json!(5),
+        "host-script" => {
+            map["lines"]["other"] = map["lines"]["publish"].clone();
+            map["sites"]["main.config"][0] = json!("other");
+        }
+        "host-no-lines" => map["lines"] = json!({}),
+        "host-no-publisher" => {
+            map["lines"].as_object_mut().unwrap().remove("publish");
+        }
+        "host-bad-source" | "host-bad-receipt" | "host-incomplete" => {
+            fs::write(path, b"{")?;
+            return Ok(match case {
+                "host-bad-receipt" => "malformed",
+                "host-incomplete" => "incomplete",
+                _ => "frames",
+            });
+        }
+        "host-absent" => return Ok("frames"),
+        "host-empty" => return Ok("exit"),
+        _ => unreachable!(),
+    }
+    fs::write(path, serde_json::to_vec(&map)?)?;
+    Ok(receipt)
+}
+
+fn host_trace(entry: &Path, trace: &str) -> bool {
+    let plan = entry.with_file_name("plan.py");
+    let expected = if entry.ends_with("publish.py") {
+        vec![
+            (entry, 1, "launch_host", "host_main()"),
+            (entry, 4, "read_host", "host_config()"),
+            (&plan, 2, "check_host", "host_plan()"),
+            (&plan, 3, "reject_host", "raise failure"),
+        ]
+    } else {
+        vec![(entry, 2, "start_host", "host_plan()")]
+    };
+    // CPython can underline an expression if column positions are enabled.
+    let mut lines = trace.lines().filter(|line| {
+        let text = line.trim();
+        text.is_empty() || !text.bytes().all(|byte| matches!(byte, b'~' | b'^'))
+    });
+    if lines.next() != Some("Traceback (most recent call last):") {
+        return false;
+    }
+    for (file, line, function, excerpt) in expected {
+        let header = format!("  File \"{}\", line {line}, in {function}", file.display());
+        if lines.next() != Some(header.as_str()) || lines.next().map(str::trim) != Some(excerpt) {
+            return false;
+        }
+    }
+    lines.eq(["ValueError: refused"])
+}
+
 fn exercise(
     root: &Path,
     bin: &Path,
@@ -249,7 +340,18 @@ fn exercise(
     let calls = temp.join("calls");
     let output = temp.join("output");
     let install = script == "diagnostics.sh";
-    let entry = root.join(".github/release").join(script);
+    let host = case.starts_with("host-");
+    let entry = if host {
+        temp.canonicalize()?.join(script)
+    } else {
+        root.join(".github/release").join(script)
+    };
+    let command = if script == "plan.py" {
+        "plan-template-release"
+    } else {
+        "publish-template-release"
+    };
+    let mut scenario = case;
     let mut cmd = if install {
         let mut cmd = Command::new("/bin/sh");
         cmd.arg(&entry).arg(root).arg(platform()).arg(temp);
@@ -257,19 +359,23 @@ fn exercise(
     } else {
         let mut cmd = Command::new(env::var_os("COPIER_TEST_PYTHON").unwrap());
         cmd.args(["-I", "-B", "-S"]).arg(&entry);
+        if host {
+            let source = temp.join("sources.json");
+            scenario = host_input(case, &source)?;
+            fs::write(&entry, include_bytes!("../../fixtures/host-diagnostics.py"))?;
+            let module = temp.join(MODULE);
+            fs::copy(candidate, &module)?;
+            require(file_sha(&module)? == digest)?;
+            cmd.arg(command).arg(source);
+        }
         cmd
-    };
-    let command = if script == "plan.py" {
-        "plan-template-release"
-    } else {
-        "publish-template-release"
     };
     let result = cmd
         .current_dir(root)
         .env_clear()
         .env("TMPDIR", temp)
         .env("PATH", bin)
-        .env("SCENARIO", case)
+        .env("SCENARIO", scenario)
         .env("CALLS", &calls)
         .env("COMMAND", command)
         .env("CANDIDATE", candidate)
@@ -340,6 +446,35 @@ fn exercise(
             "sh\nchrono-host-release\n",
             trace.is_some_and(|s| config_trace(&entry, case, s)),
         ),
+        "host-plan" | "host-publish" => (
+            9,
+            "chrono-host-release\n",
+            trace.is_some_and(|s| host_trace(&entry, s)),
+        ),
+        "host-empty" => (7, "chrono-host-release\n", trace == Some("")),
+        _ if host => {
+            let error = match case {
+                "host-missing" | "host-zero" | "host-reversed" | "host-end" | "host-script" => {
+                    "ValueError: unknown release frame main.config"
+                }
+                "host-no-lines" => "ValueError: missing diagnostic source plan",
+                "host-no-publisher" => "ValueError: missing diagnostic source publish",
+                "host-incomplete" => "RuntimeError: missing field `frames`",
+                "host-bad-receipt" => "RuntimeError: EOF",
+                "host-bad-source" => "ValueError: EOF",
+                "host-absent" => "FileNotFoundError:",
+                _ => unreachable!(),
+            };
+            let valid = trace
+                .and_then(|s| s.lines().last())
+                .is_some_and(|line| match case {
+                    "host-bad-receipt" | "host-bad-source" | "host-absent" => {
+                        line.starts_with(error)
+                    }
+                    _ => line == error,
+                });
+            (1, "chrono-host-release\n", valid)
+        }
         _ => unreachable!(),
     };
     let stdout: &[u8] = if expected_calls.contains("chrono-host-release") {
@@ -423,6 +558,27 @@ pub fn check(root: &Path, stage: &Path) -> Result<()> {
             dir.display()
         );
     }
+    // Exercise the separate, explicit source-map interface once per library.
+    let custom = |script, case| exercise(root, bin.path(), &library, &digest, script, case);
+    for case in [
+        "host-publish",
+        "host-missing",
+        "host-end",
+        "host-zero",
+        "host-reversed",
+        "host-script",
+        "host-no-lines",
+        "host-no-publisher",
+        "host-incomplete",
+        "host-bad-receipt",
+        "host-bad-source",
+        "host-absent",
+        "host-empty",
+    ] {
+        custom("publish.py", case)?;
+    }
+    custom("plan.py", "host-plan")?;
+    println!("candidate host sources passed: plan.py publish.py");
     let upload = target.join(MODULE);
     let bytes = fs::copy(library, &upload)?;
     require(file_sha(&upload)? == digest)?;
