@@ -132,9 +132,50 @@ fn receipt_expectations() {
     assert(failed_open == Err(2u8) && failed_decode == Err(3u8));
 }
 
+fn translation_expectations() {
+    use crate::release_diagnostic_policy::{child_message, library_trace, replay_decode, LibraryFrame};
+    let render = |value: u8| -> (r: Result<u8, u8>)
+        ensures r == Ok(value)
+    { Ok(value) };
+    let disagree = |s: &'static str| -> (r: &'static str) ensures r == s { s };
+    let disagreement = |_: &'static str| -> (r: u8) ensures r == 9 { 9 };
+    let decoded = replay_decode(false, Err::<u8, u8>(3), render, disagreement);
+    let failed = replay_decode(true, Err::<u8, u8>(7),
+        |e: u8| -> (r: Result<u8, u8>) ensures r == Err(e) { Err(e) }, disagreement);
+    assert(decoded == Ok(3) && failed == Err(7));
+    let never = |_: u8| -> (r: Result<u8, &'static str>) requires false, { Ok(0) };
+    let json = replay_decode(true, Ok(4u8), never, disagree);
+    let utf8 = replay_decode(false, Ok(4u8), never, disagree);
+    assert(json == Err("the original and current JSON decoders disagree"));
+    assert(utf8 == Err("the original and current UTF-8 decoders disagree"));
+    let keep = child_message(5u8, None::<&(i32, [u8; 1])>, |_, _| -> (r: Result<u8, u8>)
+        requires false,
+    { Ok(6) });
+    assert(keep == Ok(5));
+    let child = (23i32, [42u8]);
+    let replaced = child_message(5u8, Some(&child),
+        |status: i32, argv: &[u8; 1]| -> (r: Result<u8, u8>)
+            requires status == 23 && argv[0] == 42
+            ensures r == Ok(7)
+        { Ok(7) });
+    let failed = child_message(5u8, Some(&child),
+        |_, _| -> (r: Result<u8, u8>) ensures r == Err(8) { Err(8) });
+    assert(replaced == Ok(7) && failed == Err(8));
+    let frames: [LibraryFrame; 3] = [("a", "b", "c"), ("d", "e", "f"), ("g", "h", "i")];
+    let walked = library_trace(&frames, |_: LibraryFrame| -> (r: Option<u8>)
+        ensures r.is_none()
+    { None });
+    assert(walked.is_ok());
+    let first = library_trace(&frames, |f: LibraryFrame| -> (r: Option<u8>)
+        ensures r == if f.0@ == "a"@ { None } else if f.0@ == "d"@ { Some(1u8) } else { Some(2u8) }
+    { if f.0 == "a" { None } else if f.0 == "d" { Some(1) } else { Some(2) } });
+    assert(first == Err(1u8));
+}
+
 pub(super) fn boundary_expectations() {
     host_frame_expectations();
     receipt_expectations();
+    translation_expectations();
     number_expectations();
     errno_expectations();
     use crate::release_diagnostic_policy::{

@@ -259,6 +259,70 @@ pub fn modern_traceback(minor: usize) -> (modern: bool)
 
 pub type LibraryFrame = (&'static str, &'static str, &'static str);
 
+/// Only a reproduced exception can supply a new message and traceback.
+pub fn replay_decode<V, D, M, E, F, G>(
+    json: bool, decoded: Result<V, D>, render: F, disagree: G,
+) -> (out: Result<M, E>)
+    where F: FnOnce(D) -> Result<M, E>, G: FnOnce(&'static str) -> E,
+    requires
+        decoded matches Err(e) ==> render.requires((e,)),
+        decoded.is_ok() ==> disagree.requires((if json {
+            "the original and current JSON decoders disagree"
+        } else { "the original and current UTF-8 decoders disagree" },)),
+    ensures match decoded {
+        Err(e) => render.ensures((e,), out),
+        Ok(_) => out matches Err(e) && disagree.ensures((if json {
+            "the original and current JSON decoders disagree"
+        } else { "the original and current UTF-8 decoders disagree" },), e),
+    },
+{
+    match decoded {
+        Err(error) => render(error),
+        Ok(_) => Err(disagree(if json { "the original and current JSON decoders disagree" }
+            else { "the original and current UTF-8 decoders disagree" })),
+    }
+}
+
+pub fn child_message<'a, M, A, E, F>(recorded: M, child: Option<&'a (i32, A)>, render: F)
+    -> (out: Result<M, E>)
+    where F: FnOnce(i32, &'a A) -> Result<M, E>,
+    requires child matches Some(c) ==> render.requires((c.0, &c.1)),
+    ensures match child {
+        Some(c) => render.ensures((c.0, &c.1), out),
+        None => out == Ok(recorded),
+    },
+{
+    match child { Some(c) => render(c.0, &c.1), None => Ok(recorded) }
+}
+
+/// Look up frames in call order, stopping on the first interpreter error.
+pub fn library_trace<E, F: Fn(LibraryFrame) -> Option<E>>(frames: &[LibraryFrame], show: F)
+    -> (out: Result<(), E>)
+    requires forall|i: int| 0 <= i < frames.len() ==> show.requires((frames[i],)),
+    ensures match out {
+        Ok(()) => forall|i: int| 0 <= i < frames.len() ==> show.ensures((frames[i],), None),
+        Err(e) => exists|i: int| 0 <= i < frames.len() && show.ensures((frames[i],), Some(e))
+            && forall|j: int| 0 <= j < i ==> show.ensures((frames[j],), None),
+    },
+{
+    let mut i = 0usize;
+    while i < frames.len()
+        invariant
+            i <= frames.len(),
+            forall|k: int| 0 <= k < frames.len() ==> show.requires((frames[k],)),
+            forall|j: int| 0 <= j < i ==> show.ensures((frames[j],), None),
+        decreases frames.len() - i,
+    {
+        let result = show(frames[i]);
+        assert(show.ensures((frames[i as int],), result));
+        match result {
+            Some(e) => return Err(e),
+            None => i += 1,
+        }
+    }
+    Ok(())
+}
+
 // An open failure descends into Path.open. A decoding failure stops at f.read.
 pub fn path_frames(minor: usize, decoding: bool) -> (frames: [Option<LibraryFrame>; 4])
     ensures
