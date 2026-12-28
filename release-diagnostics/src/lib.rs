@@ -24,19 +24,7 @@ struct Diagnostic {
 #[derive(Deserialize)]
 struct HostSources {
     lines: BTreeMap<String, Vec<String>>,
-    sites: BTreeMap<String, (String, String, usize, usize, usize, usize)>,
-}
-
-impl HostSources {
-    // verus-boundary 49fbb1bb2da0047c9be2fa43c78f9bcc04b7516d978da7864518a25e0dc16fb0 Resolve deserialized host line tables and check the script and line bounds with host_span.
-    fn frame(&self, site: &str) -> Option<(&str, &str, usize, usize, usize, usize)> {
-        let (script, name, start, end, left, right) = self.sites.get(site)?;
-        let lines = self.lines.get(script)?;
-        if !policy::host_span(script, *start, *end, lines.len()) {
-            return None;
-        }
-        Some((script, name, *start, *end, *left, *right))
-    }
+    sites: BTreeMap<String, policy::HostSite>,
 }
 
 // verus-boundary e0c696cb90eb12c4f1542f5133b396eba8d33c72943573f2a0f2a483607f0009 Import and traverse Python attributes in the active interpreter.
@@ -167,7 +155,7 @@ impl Formatter<'_> {
 }
 
 impl Diagnostic {
-    // verus-boundary b68b40c3d5d9a20986073761b0004d6a609b13f282c940d579eb6946d562d2bd Supply CPython loaders and receipt bytes to install_sources and diagnostic_route, then render the selected frames and exception in the interpreter.
+    // verus-boundary c68af25b91ce32cd939e9d7fad4ab1950922531eb5124eb919e0fbc63e1d84b0 Supply CPython loaders, receipt data and keyed site and line lookups to install_sources, diagnostic_route and host_frame. Render the selected frames and exception in the interpreter.
     fn display(
         &self,
         py: Python<'_>,
@@ -225,9 +213,16 @@ impl Diagnostic {
             caught,
         );
         for site in sites {
-            let (script, name, start, end, left, right) =
-                policy::frame_source(host, |map| map.frame(site), || frames::original(site))
-                    .ok_or_else(|| PyValueError::new_err(format!("unknown release frame {site}")))?;
+            let (script, name, start, end, left, right) = policy::frame_source(
+                host,
+                |map| {
+                    policy::host_frame(map.sites.get(site), |script| {
+                        map.lines.get(script).map(Vec::len)
+                    })
+                },
+                || frames::original(site),
+            )
+            .ok_or_else(|| PyValueError::new_err(format!("unknown release frame {site}")))?;
             formatter.append(
                 policy::frame_path(script, &plan, &path),
                 name,
@@ -462,7 +457,7 @@ pub fn display_receipt_with_exception(
 }
 
 /// Display an in-process producer's existing receipt without opening a temporary file.
-// verus-boundary 89ae69958d38a2f32990a982cc78ca2d3a2a6719afe554a2c8d9fc054fc11d36 Deserialize the receipt and optional host source file for the active Python interpreter.
+// verus-boundary 9baf5d09c3fb896160d0c4779ed0ddb82e1428c0de2dc2b92688f8d9fa96542d Supply serde and file operations with Python error translation to prepare_diagnostic and display its returned pair in the interpreter.
 pub fn display_value(
     py: Python<'_>,
     entry: &Path,
@@ -470,14 +465,16 @@ pub fn display_value(
     value: serde_json::Value,
     exception: Option<(&PyErr, &[&str])>,
 ) -> PyResult<()> {
-    let diagnostic: Diagnostic =
-        serde_json::from_value(value).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
-    let host = sources
-        .map(|path| -> PyResult<HostSources> {
-            let file = std::fs::File::open(path)?;
-            serde_json::from_reader(file).map_err(|e| PyValueError::new_err(e.to_string()))
-        })
-        .transpose()?;
+    let (diagnostic, host) = policy::prepare_diagnostic(
+        serde_json::from_value::<Diagnostic>(value)
+            .map_err(|e| PyRuntimeError::new_err(e.to_string())),
+        sources,
+        |path| std::fs::File::open(path).map_err(PyErr::from),
+        |file| {
+            serde_json::from_reader::<_, HostSources>(file)
+                .map_err(|e| PyValueError::new_err(e.to_string()))
+        },
+    )?;
     diagnostic.display(py, entry, host.as_ref(), exception)
 }
 

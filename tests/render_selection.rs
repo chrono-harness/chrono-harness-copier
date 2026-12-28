@@ -84,7 +84,57 @@ pub(super) fn path_trace_expectations() {
     assert(unified[0].is_none() && unified[1] == decoded[1]);
 }
 
+fn host_frame_expectations() {
+    use crate::release_diagnostic_policy::{frame_source, host_frame, HostSite};
+    let site: HostSite = ("publish".to_string(), "launch".to_string(), 3, 4, 8, 2);
+    let rows = |script: &String| -> (n: Option<usize>)
+        requires script@ == "publish"@
+        ensures n == Some(4usize)
+    { Some(4) };
+    let frame = host_frame(Some(&site), rows);
+    assert(frame matches Some(f) && f.0@ == "publish"@ && f.1@ == "launch"@
+        && (f.2, f.3, f.4, f.5) == (3usize, 4usize, 8usize, 2usize));
+    let unknown = host_frame(None, rows);
+    let shorter = host_frame(Some(&site), |_: &String| -> (n: Option<usize>)
+        ensures n == Some(3usize)
+    { Some(3) });
+    let absent = host_frame(Some(&site), |_: &String| -> (n: Option<usize>)
+        ensures n.is_none()
+    { None });
+    assert(unknown.is_none() && shorter.is_none() && absent.is_none());
+    let missing = |_: u8| -> (n: Option<u8>) ensures n.is_none() { None };
+    let builtin = || -> (n: Option<u8>) ensures n == Some(7u8) { Some(7) };
+    let explicit = frame_source(Some(1u8), missing, builtin);
+    let default = frame_source(None, missing, builtin);
+    assert(explicit.is_none() && default == Some(7u8));
+}
+
+fn receipt_expectations() {
+    use crate::release_diagnostic_policy::prepare_diagnostic;
+    let open = |p: u8| -> (r: Result<u8, u8>)
+        requires p == 4u8
+        ensures r == Ok(6u8)
+    { Ok(6) };
+    let decode = |b: u8| -> (r: Result<u8, u8>)
+        requires b == 6u8
+        ensures r == Ok(8u8)
+    { Ok(8) };
+    // A bad receipt must not require a usable path.
+    let first = prepare_diagnostic(Err::<u8, u8>(1), Some(3), open, decode);
+    let default = prepare_diagnostic(Ok(5u8), None, open, decode);
+    let loaded = prepare_diagnostic(Ok(5u8), Some(4), open, decode);
+    assert(first == Err(1u8) && default == Ok((5u8, None)));
+    assert(loaded == Ok((5u8, Some(8u8))));
+    let bad_path = |_: u8| -> (r: Result<u8, u8>) ensures r == Err(2u8) { Err(2) };
+    let bad_map = |_: u8| -> (r: Result<u8, u8>) ensures r == Err(3u8) { Err(3) };
+    let failed_open = prepare_diagnostic(Ok(5u8), Some(4), bad_path, decode);
+    let failed_decode = prepare_diagnostic(Ok(5u8), Some(4), open, bad_map);
+    assert(failed_open == Err(2u8) && failed_decode == Err(3u8));
+}
+
 pub(super) fn boundary_expectations() {
+    host_frame_expectations();
+    receipt_expectations();
     number_expectations();
     errno_expectations();
     use crate::release_diagnostic_policy::{
@@ -348,6 +398,7 @@ pub(super) fn check_sample_inputs() {
     check_file!("tests/fixtures/compatible-update.json");
     check_file!("tests/checks/src/compatible.rs");
     check_file!("tests/checks/src/diagnostics.rs");
+    check_file!("tests/fixtures/host-diagnostics.py");
     check_file!("scaffold/.github/{%if(manage_roadmap)%}roadmap.cjs{%endif%}");
     check_file!("scaffold/.github/workflows/{%include'render-auto-merge-filename.jinja'%}.jinja");
     check_file!("scaffold/.chrono-harness/{% if release_plan %}release.json{% endif %}.jinja");
