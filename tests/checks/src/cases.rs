@@ -67,6 +67,68 @@ pub(crate) fn release_hosts(root: &Path, stage: &Path) -> Result<(String, String
     Ok((source_plan, binary_plan))
 }
 
+// Read the two instructions in delivery::branch_text. A true callback
+// skips the indented block. The first return ends the observation.
+fn delivery_result<'a>(
+    body: &[&'a str],
+    mut read: impl FnMut(&'a str) -> Option<bool>,
+) -> Option<&'a str> {
+    let mut skip = None;
+    for &line in body {
+        let statement = line.trim_start_matches(' ');
+        let indent = line.len() - statement.len();
+        if skip.is_some_and(|parent| indent > parent) {
+            continue;
+        }
+        if let Some(value) = statement.strip_prefix("return ") {
+            return Some(value);
+        }
+        let callback = statement.strip_prefix("if not ")?.strip_suffix("():")?;
+        skip = read(callback)?.then_some(indent);
+    }
+    None
+}
+
+fn check_delivery_bodies(text: &str) -> Result<()> {
+    let mut lines = text.lines().filter(|line| !line.trim().is_empty()).peekable();
+    // The independent signature list has already fixed the names and order.
+    while let Some(header) = lines.find_map(|line| line.strip_prefix("def ")) {
+        let (rule, params) = header.strip_suffix("):").unwrap().split_once('(').unwrap();
+        let args: Vec<_> = params.split(", ").collect();
+        let mut body = Vec::new();
+        while let Some(line) = lines.next_if(|line| !line.starts_with("def ")) {
+            body.push(line);
+        }
+        for bits in 0..(1usize << args.len()) {
+            let fact = |i: usize| bits & (1usize << i) != 0;
+            let (expected, count) = if rule == "pull_count" {
+                match (fact(0), fact(1)) {
+                    (true, _) => ("'missing'", 1),
+                    (false, true) => ("'unique'", 2),
+                    (false, false) => ("'ambiguous'", 2),
+                }
+            } else {
+                match (0..args.len()).find(|&i| !fact(i)) {
+                    Some(i) => ("False", i + 1),
+                    None => ("True", args.len()),
+                }
+            };
+            let mut calls = Vec::new();
+            let result = delivery_result(&body, |name| {
+                calls.push(name);
+                args.iter().position(|&arg| arg == name).map(fact)
+            });
+            if result != Some(expected) || calls != args[..count] {
+                return say(&format!(
+                    "unexpected --delivery {rule} inputs={bits:b}: got {result:?} via {calls:?}, expected {expected} via {:?}",
+                    &args[..count]
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     let verifier = stage.join("install-target");
     run(Command::new("mise")
@@ -127,6 +189,7 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     ]) {
         return say("unexpected --delivery pull_count output");
     }
+    check_delivery_bodies(text)?;
     run(Command::new("node").args(["--test", "tests/roadmap.test.cjs"]))?;
     run(Command::new("python3")
         .env("PYTHONDONTWRITEBYTECODE", "1")
