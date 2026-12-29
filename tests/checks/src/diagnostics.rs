@@ -121,8 +121,19 @@ pub fn mock() -> Option<ExitCode> {
                 }
                 "exit" => return Some(ExitCode::from(7)),
                 "malformed" => fs::write(receipt, b"{").unwrap(),
-                "json" | "json-accepted" | "child" | "child-recorded" | "http" => {
+                "key" | "ordinary" | "missing-event" | "json" | "json-accepted" | "child"
+                | "child-recorded" | "http" => {
                     let diagnostic = match case.as_str() {
+                        "key" | "ordinary" => serde_json::json!({
+                            "class": "KeyError",
+                            "message": "'GITHUB_REPOSITORY'",
+                            "frames": [if case == "key" { "plan.repository" } else { "plan.call" }],
+                        }),
+                        "missing-event" => serde_json::json!({
+                            "class": "FileNotFoundError",
+                            "message": "[Errno 2] No such file or directory: 'event.json'",
+                            "frames": ["plan.read_event"],
+                        }),
                         "json" | "json-accepted" => serde_json::json!({
                             "class": "json.decoder.JSONDecodeError",
                             "message": "recorded",
@@ -480,7 +491,7 @@ fn exercise(
                     && !s.contains("JSONDecodeError: recorded")
             }),
         ),
-        "json" | "child" | "child-recorded" | "http" => (
+        "key" | "ordinary" | "missing-event" | "json" | "child" | "child-recorded" | "http" => (
             9,
             "sh\nchrono-host-release\n",
             trace.is_some_and(|s| translated_trace(case, s, child.as_deref())),
@@ -497,7 +508,7 @@ fn exercise(
                         "in read_text",
                         "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 1",
                     ],
-                )
+                ) && !s.lines().any(|line| line.ends_with(", in open"))
             }),
         ),
         "frames" => (
@@ -577,6 +588,24 @@ fn exercise(
 
 fn translated_trace(case: &str, trace: &str, child: Option<&str>) -> bool {
     let (frames, exception): (&[&str], _) = match case {
+        "key" | "ordinary" => {
+            let lookup = trace.lines().any(|line| line.ends_with(", in __getitem__"));
+            if lookup != (case == "key") {
+                return false;
+            }
+            (
+                &["plan.py\", line 359, in <module>"],
+                "KeyError: 'GITHUB_REPOSITORY'",
+            )
+        }
+        "missing-event" => (
+            &[
+                "plan.py\", line 359, in <module>",
+                ", in read_text\n",
+                ", in open\n",
+            ],
+            "FileNotFoundError: [Errno 2] No such file or directory: 'event.json'",
+        ),
         "json" => (
             &[
                 "plan.py\", line 359",
@@ -692,10 +721,18 @@ pub fn check(root: &Path, stage: &Path) -> Result<()> {
     custom("plan.py", "host-plan")?;
     println!("candidate host sources passed: plan.py publish.py");
     // All three layouts loaded the same library. Exercise its interpreter adapters once.
-    for case in ["json", "json-accepted", "child", "child-recorded"] {
-        exercise(root, bin.path(), &library, &digest, "plan.py", case)?;
+    for case in [
+        "key",
+        "ordinary",
+        "missing-event",
+        "json",
+        "json-accepted",
+        "child",
+        "child-recorded",
+    ] {
+        custom("plan.py", case)?;
     }
-    exercise(root, bin.path(), &library, &digest, "publish.py", "http")?;
+    custom("publish.py", "http")?;
     let upload = target.join(MODULE);
     let bytes = fs::copy(library, &upload)?;
     require(file_sha(&upload)? == digest)?;

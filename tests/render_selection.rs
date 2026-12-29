@@ -434,6 +434,8 @@ pub(super) fn check_sample_inputs() {
     check_file!(".github/roadmap.cjs");
     check_file!("render-auto-merge-filename.jinja");
     check_file!("setup-sequence.jinja");
+    check_file!("scaffold/.chrono-harness/{% import 'render-tools.jinja' as render with context %}{% if render.managed %}setup-maintenance.sh{% endif %}.jinja");
+    check_file!("scaffold/.config/mise/conf.d/{% import 'render-tools.jinja' as render with context %}{% if render.install %}selected-chrono-harness.toml{% endif %}.jinja");
     check_file!("scaffold/.chrono-harness/{%include'render-adapter-directory.jinja'%}/{% import 'render-tools.jinja' as render with context %}{% if rust_contracts and render.registered_check %}setup_sequence.rs{% endif %}.jinja");
     check_file!("verification/compatible_update.py");
     check_file!("tests/fixtures/compatible-update.json");

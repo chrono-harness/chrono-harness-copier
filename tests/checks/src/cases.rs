@@ -90,6 +90,43 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     run(Command::new("diff")
         .args(["-u", "render-selection.jinja"])
         .arg(output))?;
+    // The proof covers the rule generator. Check the CLI's actual argument wiring.
+    let delivery = Command::new(&verifier).arg("--delivery").output()?;
+    succeed(delivery.status)?;
+    require(delivery.stderr.is_empty())?;
+    let text = std::str::from_utf8(&delivery.stdout).map_err(|e| Failure::Native(e.into()))?;
+    let signatures = text.lines().filter_map(|line| line.strip_prefix("def "));
+    if !signatures.eq([
+        "codeql_source(repository, workflow, event, branch, completed, successful, commit):",
+        "codeql_attempt(run, attempt):",
+        "merge_candidate(commit, merged, branch, repository, dependabot):",
+        "pull_count(empty, single):",
+        "landed_pull(number, merged, time, commit, repository, branch, dependabot):",
+        "actions_merge(actor, automatic):",
+        "merge_parents(commit, pair, valid_oids, repository, second_is_head):",
+        "preview_reference(different_tag, same_series, commit, source):",
+        "published_preview(exists, public):",
+        "recorded_landing(receipt, source, exact_notes):",
+        "landing_workflow(product, enabled, workflow, repository, completed, successful):",
+        "landing_enabled(copier, enabled):",
+        "landing_publication(preview, has_receipt):",
+    ]) {
+        return say("unexpected --delivery signatures");
+    }
+    let pull = text
+        .lines()
+        .skip_while(|line| !line.starts_with("def pull_count("))
+        .skip(1)
+        .take_while(|line| !line.is_empty());
+    if !pull.eq([
+        "    if not empty():",
+        "        if not single():",
+        "            return 'ambiguous'",
+        "        return 'unique'",
+        "    return 'missing'",
+    ]) {
+        return say("unexpected --delivery pull_count output");
+    }
     run(Command::new("node").args(["--test", "tests/roadmap.test.cjs"]))?;
     run(Command::new("python3")
         .env("PYTHONDONTWRITEBYTECODE", "1")
