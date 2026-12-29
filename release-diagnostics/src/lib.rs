@@ -155,7 +155,7 @@ impl Formatter<'_> {
 }
 
 impl Diagnostic {
-    // verus-boundary 5ba602789371a614b4b7aa288ecc67921ddbc6dd7bb0848cc7de4c585005eea4 Supply CPython lookups, decoder results, subprocess rendering and traceback frames to the verified source, message and first-error policies.
+    // verus-boundary fe765020381b8f9e59f3adf5a2a59e3cdb9038d4de9b5b8057b6cbc9264cdc79 Supply CPython lookups, decoder results, subprocess rendering and traceback frames to the verified source, message and first-error policies.
     fn display(
         &self,
         py: Python<'_>,
@@ -232,6 +232,13 @@ impl Diagnostic {
             )?;
         }
 
+        let install_stack = |report: &Bound<'_, PyAny>| -> PyResult<()> {
+            let stack = formatter
+                .traceback
+                .getattr("StackSummary")?
+                .call_method1("from_list", (&formatter.stack,))?;
+            report.setattr("stack", stack)
+        };
         if let policy::Origin::Caught(exception) = origin {
             let report = formatter
                 .traceback
@@ -240,11 +247,7 @@ impl Diagnostic {
             formatter
                 .stack
                 .call_method1("extend", (report.getattr("stack")?,))?;
-            let stack = formatter
-                .traceback
-                .getattr("StackSummary")?
-                .call_method1("from_list", (&formatter.stack,))?;
-            report.setattr("stack", stack)?;
+            install_stack(&report)?;
             return write_report(py, &report, version);
         }
         let mut class = self.class.clone();
@@ -285,6 +288,12 @@ impl Diagnostic {
                 show,
             )?;
         }
+        let path_trace = |decoding| {
+            policy::path_frames(version, decoding)
+                .into_iter()
+                .flatten()
+                .try_for_each(|(module, name, source)| formatter.library(module, name, source))
+        };
         match policy::trace(
             &class,
             site,
@@ -315,11 +324,7 @@ impl Diagnostic {
                 message = policy::replay_decode(true, result, decoded, PyValueError::new_err)?;
             }
             Trace::Unicode(bytes) => {
-                for (module, name, source) in
-                    policy::path_frames(version, true).into_iter().flatten()
-                {
-                    formatter.library(module, name, source)?;
-                }
+                path_trace(true)?;
                 let io = py.import("io")?;
                 let source = io.call_method1("BytesIO", (pyo3::types::PyBytes::new(py, bytes),))?;
                 let stream = io.call_method1("TextIOWrapper", (source, "utf-8"))?;
@@ -330,13 +335,7 @@ impl Diagnostic {
                     PyValueError::new_err,
                 )?;
             }
-            Trace::ReadEvent => {
-                for (module, name, source) in
-                    policy::path_frames(version, false).into_iter().flatten()
-                {
-                    formatter.library(module, name, source)?;
-                }
-            }
+            Trace::ReadEvent => path_trace(false)?,
             Trace::Child => {
                 message = policy::child_message(message, self.child.as_ref(), |status, argv| {
                     function(py, "subprocess", "CalledProcessError")?
@@ -390,11 +389,7 @@ impl Diagnostic {
                 .traceback
                 .getattr("TracebackException")?
                 .call1((&cls, error, py.None()))?;
-        let stack = formatter
-            .traceback
-            .getattr("StackSummary")?
-            .call_method1("from_list", (&formatter.stack,))?;
-        report.setattr("stack", stack)?;
+        install_stack(&report)?;
         let (module, name) = class
             .rsplit_once('.')
             .unwrap_or(("builtins", class.as_str()));
