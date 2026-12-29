@@ -235,8 +235,18 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
     let empty = samples.host("empty");
     let selected = samples.host("selected");
     for (name, branches, runner, title) in [
-        ("default", json!(["dev", "main"]), "ubuntu-24.04", "check"),
-        ("strict", json!(["main"]), "macos-15", "Host check"),
+        (
+            "default",
+            json!(["dev", "main", "integration/**"]),
+            "ubuntu-24.04",
+            "check",
+        ),
+        (
+            "strict",
+            json!(["main", "integration/**"]),
+            "macos-15",
+            "Host check",
+        ),
     ] {
         let host = samples.host(name);
         let ci = read(&host, ".chrono-harness/ci/github.json")?;
@@ -244,6 +254,7 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
         ensure!(
             list["push_branches"] == branches
                 && list["pull_request_branches"] == branches
+                && list["branch_creation_base_ref"] == ":default"
                 && list["name"] == title
         );
         ensure!(
@@ -252,6 +263,21 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
                 && ci["job_gating"]["detector"]["runs_on"] == runner
         );
         ensure!(host.join(string(&ci["standalone_profile"])?).is_file());
+    }
+    for (name, expected) in [
+        ("default", json!(["dev", "main", "integration/**"])),
+        ("strict", json!(["main", "integration/**"])),
+        (
+            "empty-custom-check",
+            json!(["dev", "main", "integration/**"]),
+        ),
+    ] {
+        let host = samples.host(name);
+        let workflow: Value =
+            serde_yaml_ng::from_str(&text(&host, ".github/workflows/harness-check.yml")?)?;
+        for event in ["push", "pull_request"] {
+            ensure!(workflow["on"][event]["branches"] == expected);
+        }
     }
     for (host, language, label) in [
         (&full, "en", "Refresh the root guide"),

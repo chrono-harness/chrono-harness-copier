@@ -1,3 +1,4 @@
+{% import "render-tools.jinja" as render with context -%}
 {
   "schema": "chrono-github-units/v2",
   "standalone_profile": ".chrono-harness/ci/check.json",
@@ -6,9 +7,9 @@
     "workflow_path": ".github/workflows/harness-check.yml",
     "name": {{ (required_check or "check") | to_json }},
     "runs_on": {{ check_os | to_json }},
-    "push_branches": {{ [dev_branch or "main", "main"] | unique | list | to_json }},
-    "pull_request_branches": {{ [dev_branch or "main", "main"] | unique | list | to_json }},
-    "branch_creation_base_ref": "refs/heads/main",
+    "push_branches": {{ render.check_branches | to_json }},
+    "pull_request_branches": {{ render.check_branches | to_json }},
+    "branch_creation_base_ref": ":default",
     "timeout_minutes": 45,
     "bootstrap": [
       "sh",
