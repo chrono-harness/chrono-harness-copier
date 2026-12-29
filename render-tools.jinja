@@ -1,3 +1,4 @@
+{%- set check_branches = [dev_branch or "main", "main", "integration/**"] | unique(case_sensitive=true) | list -%}
 {%- import 'render-selection.jinja' as policy -%}
 {%- set full = not not policy.full_features(features, tool_dependencies) -%}
 {%- set native_command = check_command | default('') | trim == policy.native_check_command -%}

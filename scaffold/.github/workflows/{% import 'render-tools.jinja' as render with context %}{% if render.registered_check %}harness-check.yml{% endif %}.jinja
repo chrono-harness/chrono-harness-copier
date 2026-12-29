@@ -1,10 +1,11 @@
+{% import "render-tools.jinja" as render with context -%}
 # chrono-ci: owned github-job-gating/v1
 name: {{ (required_check or "check") | to_json }}
 on:
   push:
-    branches: [{{ [dev_branch or 'main', 'main'] | unique | map('to_json') | join(',') }}]
+    branches: [{{ render.check_branches | map('to_json') | join(',') }}]
   pull_request:
-    branches: [{{ [dev_branch or 'main', 'main'] | unique | map('to_json') | join(',') }}]
+    branches: [{{ render.check_branches | map('to_json') | join(',') }}]
   workflow_dispatch:
     inputs:
       base:

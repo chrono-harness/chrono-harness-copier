@@ -1,11 +1,12 @@
+{% import "render-tools.jinja" as render with context -%}
 {% import 'tool-catalog.jinja' as tools with context -%}
 {% set action_tools = check_component_actions | default([]) -%}
 name: Harness check
 on:
   push:
-    branches: [{{ dev_branch | to_json }}, main]
+    branches: [{{ render.check_branches | map('to_json') | join(',') }}]
   pull_request:
-    branches: [{{ dev_branch | to_json }}, main]
+    branches: [{{ render.check_branches | map('to_json') | join(',') }}]
 permissions:
   contents: read
 jobs:
