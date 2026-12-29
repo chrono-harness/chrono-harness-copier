@@ -9,7 +9,7 @@
     "runs_on": {{ check_os | to_json }},
     "push_branches": {{ render.check_branches | to_json }},
     "pull_request_branches": {{ render.check_branches | to_json }},
-    "branch_creation_base_ref": "refs/heads/main",
+    "branch_creation_base_ref": ":default",
     "timeout_minutes": 45,
     "bootstrap": [
       "sh",

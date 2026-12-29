@@ -254,6 +254,7 @@ fn languages_and_workflows(samples: &Samples) -> Result<()> {
         ensure!(
             list["push_branches"] == branches
                 && list["pull_request_branches"] == branches
+                && list["branch_creation_base_ref"] == ":default"
                 && list["name"] == title
         );
         ensure!(
