@@ -2,9 +2,7 @@
 #[cfg(not(verus_keep_ghost))]
 use verus_builtin_macros::verus;
 #[cfg(verus_keep_ghost)]
-use vstd::prelude::*;
-#[cfg(verus_keep_ghost)]
-use vstd::string::StringSliceAdditionalSpecFns;
+use vstd::{prelude::*, string::StringSliceAdditionalSpecFns};
 
 verus! {
 /// Match rsplit_once('.') even for empty components and non-ASCII names.
