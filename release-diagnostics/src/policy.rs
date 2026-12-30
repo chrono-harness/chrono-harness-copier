@@ -232,11 +232,44 @@ pub fn origin<T>(caught: Option<T>, errno: Option<i32>) -> (choice: Origin<T>)
     else { Origin::Recorded }
 }
 
-pub fn presentation<T>(positions: bool, end: usize, columns: Option<T>)
-    -> (show: Option<(usize, Option<T>)>)
-    ensures show == if positions { Some((end, columns)) } else { None },
+/// Forward only available positions and keep the first failed keyword.
+pub fn presentation<E, P>(positions: bool, end: usize, columns: Option<(usize, usize)>, put: P)
+    -> (out: Result<(), E>)
+    where P: Fn(&'static str, usize) -> Result<(), E>,
+    requires
+        positions ==> put.requires(("end_lineno", end)),
+        match columns {
+            Some((a,b)) if positions =>
+                forall|line: Result<(), E>| #[trigger] put.ensures(("end_lineno",end),line)
+                    && line is Ok ==> put.requires(("colno",a))
+                    && (forall|left: Result<(), E>| #[trigger] put.ensures(("colno",a),left)
+                        && left is Ok ==> put.requires(("end_colno",b))),
+            _ => true,
+        },
+    ensures
+        if !positions { out == Ok(()) }
+        else {
+            exists|line: Result<(), E>| #[trigger] put.ensures(("end_lineno", end), line)
+                && match columns {
+                    Some((a,b)) if line is Ok =>
+                        exists|left: Result<(), E>| #[trigger] put.ensures(("colno",a),left)
+                            && if left is Ok { put.ensures(("end_colno",b),out) } else { out == left },
+                    _ => out == line,
+                }
+        },
 {
-    if positions { Some((end, columns)) } else { None }
+    if !positions { return Ok(()); }
+    let line = put("end_lineno", end);
+    assert(put.ensures(("end_lineno",end),line));
+    if line.is_err() { return line; }
+    if let Some((a,b)) = columns {
+        let left = put("colno", a);
+        assert(put.ensures(("colno",a),left));
+        if left.is_err() { return left; }
+        put("end_colno", b)
+    } else {
+        line
+    }
 }
 
 pub fn opcode(raise: bool, raises: bool, calls: bool) -> (selected: bool)
@@ -255,6 +288,29 @@ pub fn modern_traceback(minor: usize) -> (modern: bool)
     ensures modern == (minor >= 13),
 {
     minor >= 13
+}
+
+/// Only the modern formatter accepts colorize. A failed lookup precedes writing.
+pub fn write_traceback<E, C, W>(minor: usize, colorize: C, write: W) -> (out: Result<(), E>)
+    where C: FnOnce() -> Result<(), E>, W: FnOnce() -> Result<(), E>,
+    requires
+        minor >= 13 ==> colorize.requires(()),
+        minor < 13 ==> write.requires(()),
+        forall|first: Result<(), E>| minor >= 13 && #[trigger] colorize.ensures((), first)
+            && first is Ok ==> write.requires(()),
+    ensures
+        if minor < 13 { write.ensures((), out) }
+        else {
+            exists|first: Result<(), E>| #[trigger] colorize.ensures((), first)
+                && if first is Ok { write.ensures((),out) } else { out == first }
+        },
+{
+    if modern_traceback(minor) {
+        let first = colorize();
+        assert(colorize.ensures((),first));
+        if first.is_err() { return first; }
+    }
+    write()
 }
 
 pub type LibraryFrame = (&'static str, &'static str, &'static str);

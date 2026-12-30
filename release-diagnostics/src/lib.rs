@@ -44,7 +44,7 @@ struct Formatter<'py> {
 }
 
 impl Formatter<'_> {
-    // verus-boundary f265a7250981745d0f971f374a21149a4a0b3c3f8f89614ed972ec2a3bd7ae9d Populate CPython FrameSummary with presentation's coordinates and append to its stack.
+    // verus-boundary 87d70e455f1ae3043b4d0a81351cd42d6d57ea5cb883154e1db6a0f174495fca Populate CPython FrameSummary with presentation's coordinates and append to its stack.
     fn append(
         &self,
         path: &str,
@@ -54,13 +54,9 @@ impl Formatter<'_> {
         columns: Option<(usize, usize)>,
     ) -> PyResult<()> {
         let kwargs = PyDict::new(self.py);
-        if let Some((end, columns)) = policy::presentation(self.positions, end, columns) {
-            kwargs.set_item("end_lineno", end)?;
-            if let Some((left, right)) = columns {
-                kwargs.set_item("colno", left)?;
-                kwargs.set_item("end_colno", right)?;
-            }
-        }
+        policy::presentation(self.positions, end, columns, |key, value| {
+            kwargs.set_item(key, value)
+        })?;
         self.stack.append(
             self.traceback
                 .getattr("FrameSummary")?
@@ -394,24 +390,29 @@ impl Diagnostic {
     }
 }
 
-// verus-boundary 983ddb0251484efbf2f11322dc0cd44eb7b09cb9137ef9e3210d82fc553f7705 Write interpreter-formatted lines to stderr using its available color API.
+// verus-boundary 0c735ee898604d2d3dfd06b95264bc86b736dbefed9d0d3f9474655e0cdef04b Supply Python color detection and stderr formatting to write_traceback.
 fn write_report(py: Python<'_>, report: &Bound<'_, PyAny>, version: usize) -> PyResult<()> {
     let kwargs = PyDict::new(py);
     let stderr = py.import("sys")?.getattr("stderr")?;
-    if policy::modern_traceback(version) {
-        let args = PyDict::new(py);
-        args.set_item("file", &stderr)?;
-        let color = py
-            .import("_colorize")?
-            .getattr("can_colorize")?
-            .call((), Some(&args))?;
-        kwargs.set_item("colorize", color)?;
-    }
-    stderr.call_method1(
-        "writelines",
-        (report.call_method("format", (), Some(&kwargs))?,),
-    )?;
-    Ok(())
+    policy::write_traceback(
+        version,
+        || {
+            let args = PyDict::new(py);
+            args.set_item("file", &stderr)?;
+            let color = py
+                .import("_colorize")?
+                .getattr("can_colorize")?
+                .call((), Some(&args))?;
+            kwargs.set_item("colorize", color)
+        },
+        || {
+            stderr.call_method1(
+                "writelines",
+                (report.call_method("format", (), Some(&kwargs))?,),
+            )?;
+            Ok(())
+        },
+    )
 }
 
 // verus-boundary eef9dc9aa82ac8cbe7641f4cea57e35912bea34acbad0e159449b163408730b1 Supply the Unix status, receipt length and interpreter callback to complete_child.
