@@ -120,6 +120,21 @@ pub fn mock() -> Option<ExitCode> {
                     fs::write(env::var_os("GITHUB_OUTPUT").unwrap(), b"mode=preview\n").unwrap()
                 }
                 "exit" => return Some(ExitCode::from(7)),
+                "signal" => {
+                    let diagnostic = serde_json::json!({
+                        "class": "ValueError",
+                        "message": "refused",
+                        "frames": ["plan.open_output"],
+                    });
+                    fs::write(receipt, diagnostic.to_string()).unwrap();
+                    unsafe extern "C" {
+                        fn raise(signal: std::ffi::c_int) -> std::ffi::c_int;
+                    }
+                    // SAFETY: SIGTERM is 15 on the supported Darwin and Linux targets.
+                    // raise targets only this worker. A normal exit would skip status.signal().
+                    let result = unsafe { raise(15) };
+                    panic!("worker survived SIGTERM, raise returned {result}");
+                }
                 "malformed" => fs::write(receipt, b"{").unwrap(),
                 "unknown-site" | "unknown-class" => {
                     let site = if case == "unknown-site" {
@@ -351,7 +366,14 @@ fn host_input(case: &str, path: &Path) -> Result<&'static str> {
 
 fn source_trace(entry: &Path, trace: &str, host: bool) -> bool {
     let plan = entry.canonicalize().unwrap().with_file_name("plan.py");
-    let expected = if !host {
+    let expected = if !host && entry.ends_with("plan.py") {
+        vec![(
+            entry,
+            362,
+            "<module>",
+            r#"with open(os.environ["GITHUB_OUTPUT"], "a") as output:"#,
+        )]
+    } else if !host {
         vec![
             (entry, 224, "<module>", "main()"),
             (entry, 145, "main", "config = config_at(repo, sha)"),
@@ -568,8 +590,8 @@ fn exercise(
                 ) && !s.lines().any(|line| line.ends_with(", in open"))
             }),
         ),
-        "frames" => (
-            9,
+        "frames" | "signal" => (
+            if case == "signal" { 143 } else { 9 },
             "sh\nchrono-host-release\n",
             trace.is_some_and(|s| {
                 s.starts_with("Traceback (most recent call last):\n")
@@ -774,6 +796,7 @@ pub fn check(root: &Path, stage: &Path) -> Result<()> {
     // All three layouts loaded the same library. Exercise its interpreter adapters once.
     for case in [
         "no-worker",
+        "signal",
         "unknown-site",
         "unknown-class",
         "key",
