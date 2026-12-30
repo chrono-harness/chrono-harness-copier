@@ -3,8 +3,55 @@
 use verus_builtin_macros::verus;
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
+#[cfg(verus_keep_ghost)]
+use vstd::string::StringSliceAdditionalSpecFns;
 
 verus! {
+/// Match rsplit_once('.') even for empty components and non-ASCII names.
+pub fn class_parts(class: &str) -> (parts: (&str, &str))
+    ensures
+        if exists|i: int| 0 <= i < class.len() && class.spec_bytes()[i] == b'.' {
+            exists|i: int| 0 <= i < class.len() && class.spec_bytes()[i] == b'.'
+                && parts.0.spec_bytes() == class.spec_bytes().take(i)
+                && parts.1.spec_bytes() == class.spec_bytes().skip(i + 1)
+                && (forall|j: int| i < j < class.len() ==> class.spec_bytes()[j] != b'.')
+        } else {
+            parts.0@ == "builtins"@ && parts.1@ == class@
+        },
+{
+    let bytes = class.as_bytes();
+    let mut end = bytes.len();
+    while end > 0
+        invariant
+            bytes@ == class.spec_bytes(),
+            end <= bytes.len(),
+            forall|j: int| end <= j < bytes.len() ==> bytes[j] != b'.',
+        decreases end,
+    {
+        end -= 1;
+        if bytes[end] == b'.' {
+            proof {
+                use vstd::utf8::*;
+                encode_utf8_valid_utf8(class@);
+                is_char_boundary_iff_not_is_continuation_byte(class.spec_bytes(), end as int);
+            }
+            let (module, tail) = class.split_at(end);
+            proof {
+                use vstd::utf8::*;
+                encode_utf8_valid_utf8(tail@);
+                assert(tail.spec_bytes()[0] == b'.');
+                assert(length_of_first_scalar(tail.spec_bytes()) == 1);
+                reveal_with_fuel(is_char_boundary, 2);
+                assert(is_char_boundary(tail.spec_bytes(), 1));
+            }
+            let (_, name) = tail.split_at(1);
+            assert(name.spec_bytes() =~= class.spec_bytes().skip(end + 1));
+            return (module, name);
+        }
+    }
+    ("builtins", class)
+}
+
 /// Each successful lookup supplies the receiver of the next attribute.
 /// A failed prefix ends either at import (length zero) or the first missing member.
 #[verifier::prophetic]

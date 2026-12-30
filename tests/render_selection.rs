@@ -173,7 +173,28 @@ fn translation_expectations() {
 }
 
 fn attribute_expectations() {
-    use crate::release_diagnostic_policy::{attributes, lookup_prefix};
+    use vstd::string::StringSliceAdditionalSpecFns;
+    use crate::release_diagnostic_policy::{attributes, class_parts, lookup_prefix};
+    let (module, name) = class_parts("a.b.C");
+    let (default, plain) = class_parts("ValueError");
+    let (empty_module, empty_name) = class_parts(".");
+    proof {
+        reveal_strlit("a.b.C");
+        reveal_strlit("ValueError");
+        reveal_strlit(".");
+        vstd::string::is_ascii_spec_bytes("a.b.C");
+        vstd::string::is_ascii_spec_bytes("ValueError");
+        vstd::string::is_ascii_spec_bytes(".");
+        assert("a.b.C".spec_bytes() =~= seq![b'a', b'.', b'b', b'.', b'C']);
+        assert("ValueError".spec_bytes().len() == 10);
+        assert(".".spec_bytes() =~= seq![b'.']);
+        assert(".".len() == 1);
+        assert(".".spec_bytes()[0] == b'.');
+        assert(module.spec_bytes() =~= seq![b'a', b'.', b'b']);
+        assert(name.spec_bytes() =~= seq![b'C']);
+        assert(default@ == "builtins"@ && plain@ == "ValueError"@);
+        assert(empty_module.spec_bytes().len() == 0 && empty_name.spec_bytes().len() == 0);
+    }
     proof { reveal_with_fuel(lookup_prefix, 4); }
     let path = ["Path", "read_text"];
     let import = attributes(Err::<u8, u8>(7), &path,
