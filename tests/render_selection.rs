@@ -172,6 +172,40 @@ fn translation_expectations() {
     assert(first == Err(1u8));
 }
 
+fn attribute_expectations() {
+    use crate::release_diagnostic_policy::{attributes, lookup_prefix};
+    proof { reveal_with_fuel(lookup_prefix, 4); }
+    let path = ["Path", "read_text"];
+    let import = attributes(Err::<u8, u8>(7), &path,
+        |_: u8, _: &str| -> (r: Result<u8, u8>) requires false, { Ok(0) });
+    assert(import == Err(7u8));
+    let missing_class = attributes(Ok(1u8), &path,
+        |obj: u8, key: &str| -> (r: Result<u8, u8>)
+            requires obj == 1 && key@ == "Path"@
+            ensures r == Err(8)
+        { Err(8) });
+    assert(missing_class == Err(8u8));
+    let missing_method = attributes(Ok(1u8), &path,
+        |obj: u8, key: &str| -> (r: Result<u8, u8>)
+            requires (obj == 1 && key@ == "Path"@) || (obj == 2 && key@ == "read_text"@)
+            ensures r == if obj == 1 { Ok(2u8) } else { Err(9u8) }
+        { if obj == 1 { Ok(2) } else { Err(9) } });
+    assert(missing_method == Err(9u8));
+    let longer = ["Path", "read_text", "unused"];
+    let middle = attributes(Ok(1u8), &longer,
+        |obj: u8, key: &str| -> (r: Result<u8, u8>)
+            requires (obj == 1 && key@ == "Path"@) || (obj == 2 && key@ == "read_text"@)
+            ensures r == if obj == 1 { Ok(2u8) } else { Err(10u8) }
+        { if obj == 1 { Ok(2) } else { Err(10) } });
+    assert(middle == Err(10u8));
+    let found = attributes(Ok(1u8), &path,
+        |obj: u8, key: &str| -> (r: Result<u8, u8>)
+            requires (obj == 1 && key@ == "Path"@) || (obj == 2 && key@ == "read_text"@)
+            ensures r == if obj == 1 { Ok(2u8) } else { Ok(3u8) }
+        { if obj == 1 { Ok(2) } else { Ok(3) } });
+    assert(found == Ok(3u8));
+}
+
 pub(super) fn traceback_expectations() {
     use crate::release_diagnostic_policy::{presentation, read_positions, source_columns, write_traceback};
     let old = read_positions(10);
@@ -223,6 +257,7 @@ pub(super) fn traceback_expectations() {
 }
 
 pub(super) fn boundary_expectations() {
+    attribute_expectations();
     traceback_expectations();
     host_frame_expectations();
     receipt_expectations();

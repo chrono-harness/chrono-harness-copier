@@ -27,13 +27,15 @@ struct HostSources {
     sites: BTreeMap<String, policy::HostSite>,
 }
 
-// verus-boundary e0c696cb90eb12c4f1542f5133b396eba8d33c72943573f2a0f2a483607f0009 Import and traverse Python attributes in the active interpreter.
+// verus-boundary 76a7a8a226291d457fc000f2611418fd0ffa5aea2e21babae334588228d61357 Supply the interpreter module, dotted name segments and PyO3 getattr to attributes.
 fn function<'py>(py: Python<'py>, module: &str, name: &str) -> PyResult<Bound<'py, PyAny>> {
-    let mut object = py.import(module)?.into_any();
-    for part in name.split('.') {
-        object = object.getattr(part)?;
-    }
-    Ok(object)
+    let imported = py.import(module).map(Bound::into_any);
+    let parts: Vec<_> = if imported.is_ok() {
+        name.split('.').collect()
+    } else {
+        Vec::new()
+    };
+    policy::attributes(imported, &parts, |object, key| object.getattr(key))
 }
 
 struct Formatter<'py> {

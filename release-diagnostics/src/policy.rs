@@ -5,6 +5,50 @@ use verus_builtin_macros::verus;
 use vstd::prelude::*;
 
 verus! {
+/// Each successful lookup supplies the receiver of the next attribute.
+/// A failed prefix ends either at import (length zero) or the first missing member.
+#[verifier::prophetic]
+pub open spec fn lookup_prefix<'a, T, E, F: Fn(T, &'a str) -> Result<T, E>>(
+    module: Result<T, E>, path: Seq<&'a str>, get: F, n: int, value: Result<T, E>,
+) -> bool
+    decreases n,
+{
+    if n <= 0 { value == module }
+    else {
+        exists|parent: T| #[trigger] get.ensures((parent, path[n - 1]), value)
+            && lookup_prefix(module, path, get, n - 1, Ok(parent))
+    }
+}
+
+pub fn attributes<'a, T, E, F: Fn(T, &'a str) -> Result<T, E>>(
+    module: Result<T, E>, path: &[&'a str], get: F,
+) -> (out: Result<T, E>)
+    requires forall|t: T, i: int| 0 <= i < path.len()
+        && #[trigger] lookup_prefix(module, path@, get, i, Ok(t)) ==> get.requires((t, path[i])),
+    ensures
+        out.is_ok() ==> lookup_prefix(module, path@, get, path.len() as int, out),
+        out.is_err() ==> exists|i: int| 0 <= i <= path.len()
+            && #[trigger] lookup_prefix(module, path@, get, i, out),
+{
+    let mut value = module;
+    let mut i = 0usize;
+    while i < path.len()
+        invariant
+            i <= path.len(),
+            lookup_prefix(module, path@, get, i as int, value),
+            forall|t: T, j: int| 0 <= j < path.len()
+                && #[trigger] lookup_prefix(module, path@, get, j, Ok(t)) ==> get.requires((t, path[j])),
+        decreases path.len() - i,
+    {
+        let parent = match value { Ok(object) => object, Err(_) => return value };
+        value = get(parent, path[i]);
+        i += 1;
+        assert(get.ensures((parent, path@[i - 1]), value));
+        assert(lookup_prefix(module, path@, get, i as int, value));
+    }
+    value
+}
+
 pub fn first_source<F: Fn(usize) -> bool>(count: usize, matches_line: F)
     -> (offset: Option<usize>)
     requires forall|k: usize| k < count ==> matches_line.requires((k,)),
