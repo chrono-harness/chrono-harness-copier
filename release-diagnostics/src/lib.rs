@@ -146,7 +146,7 @@ impl Formatter<'_> {
 }
 
 impl Diagnostic {
-    // verus-boundary fe765020381b8f9e59f3adf5a2a59e3cdb9038d4de9b5b8057b6cbc9264cdc79 Supply CPython lookups, decoder results, subprocess rendering and traceback frames to the verified source, message and first-error policies.
+    // verus-boundary 920cacdc41e65e86aecbd75122763698c79f3dcee78f518dd037d1a82999160f Supply CPython lookups, decoder results, subprocess rendering and traceback frames to the verified source, message and first-error policies.
     fn display(
         &self,
         py: Python<'_>,
@@ -381,9 +381,7 @@ impl Diagnostic {
                 .getattr("TracebackException")?
                 .call1((&cls, error, py.None()))?;
         install_stack(&report)?;
-        let (module, name) = class
-            .rsplit_once('.')
-            .unwrap_or(("builtins", class.as_str()));
+        let (module, name) = policy::class_parts(&class);
         let exception = function(py, module, name)?;
         if policy::modern_traceback(version) {
             report.setattr("exc_type_qualname", name)?;
