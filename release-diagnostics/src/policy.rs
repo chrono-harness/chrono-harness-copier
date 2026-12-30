@@ -591,6 +591,64 @@ pub fn put_excerpt<T>(text: &mut Vec<T>, line: usize, source: T) -> (written: bo
     true
 }
 
+/// The source cache is one-based. Repeated coordinates keep the last excerpt.
+pub open spec fn excerpt_at(rows: Seq<(usize,&str)>, end: int, line: int) -> Seq<char>
+    recommends 0 <= end <= rows.len(),
+    decreases end,
+{
+    if end <= 0 { "\n"@ }
+    else if rows[end - 1].0 == line { rows[end - 1].1@ + "\n"@ }
+    else { excerpt_at(rows,end - 1,line) }
+}
+
+pub open spec fn extent(rows: Seq<(usize,&str)>) -> int {
+    if rows.len() == 0 { 0 } else { rows.last().0 as int }
+}
+
+pub fn excerpt_lines(rows: &[(usize,&str)]) -> (out: Option<Vec<String>>)
+    ensures ({
+        let count = extent(rows@);
+        let valid = forall|i:int| 0 <= i < rows.len() ==> 0 < #[trigger] rows@[i].0 <= count;
+        match out {
+            None => !valid,
+            Some(text) => valid && text.len() == count
+                && forall|k:int| 0 <= k < count ==> #[trigger] text@[k]@ == excerpt_at(rows@,rows.len() as int,k+1),
+        }
+    }),
+{
+    let count = if rows.is_empty() { 0 } else { rows[rows.len()-1].0 };
+    let mut text = Vec::with_capacity(count);
+    while text.len() < count
+        invariant text.len() <= count,
+            forall|k:int| 0 <= k < text.len() ==> #[trigger] text@[k]@ == "\n"@,
+        decreases count - text.len(),
+    {
+        text.push("\n".to_string());
+    }
+    let mut i = 0;
+    while i < rows.len()
+        invariant
+            i <= rows.len(), count == extent(rows@), text.len() == count,
+            forall|j:int| 0 <= j < i ==> 0 < #[trigger] rows@[j].0 <= count,
+            forall|k:int| 0 <= k < count ==> #[trigger] text@[k]@ == excerpt_at(rows@,i as int,k+1),
+        decreases rows.len() - i,
+    {
+        let (line, source) = rows[i];
+        let mut shown = source.to_string();
+        shown.push_str("\n");
+        if !put_excerpt(&mut text,line,shown) {
+            assert(!(0 < rows@[i as int].0 <= count));
+            return None;
+        }
+        assert forall|k:int| 0 <= k < count implies
+            #[trigger] text@[k]@ == excerpt_at(rows@,i+1,k+1) by {
+            reveal(excerpt_at);
+        }
+        i += 1;
+    }
+    Some(text)
+}
+
 pub fn source_columns(supported: bool, multiline: bool, left: usize, right: usize) -> (columns: Option<(usize, usize)>)
     ensures
         columns == if supported && (multiline || left <= right) { Some((left, right)) } else { None },
