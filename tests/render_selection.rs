@@ -172,7 +172,58 @@ fn translation_expectations() {
     assert(first == Err(1u8));
 }
 
+pub(super) fn traceback_expectations() {
+    use crate::release_diagnostic_policy::{presentation, read_positions, source_columns, write_traceback};
+    let old = read_positions(10);
+    let new = read_positions(11);
+    let none = source_columns(new, false, 22, 6);
+    let range = source_columns(new, true, 22, 6);
+    assert(!old && new && none is None && range == Some((22usize,6usize)));
+
+    let hidden = presentation(old,260,range,
+        |_: &'static str, _: usize| -> Result<(),u8> requires false, { Err(1) });
+    assert(hidden == Ok(()));
+    let only_line = presentation(new,260,none,
+        |key: &'static str, value: usize| -> (r: Result<(),u8>)
+            requires key@ == "end_lineno"@ && value == 260
+            ensures r == Ok(())
+        { Ok(()) });
+    assert(only_line == Ok(()));
+    let accepted = presentation(true,260,range,
+        |key: &'static str, value: usize| -> (r: Result<(),u8>)
+            requires (key@ == "end_lineno"@ && value == 260)
+                || (key@ == "colno"@ && value == 22) || (key@ == "end_colno"@ && value == 6)
+            ensures r == Ok(())
+        { Ok(()) });
+    assert(accepted == Ok(()));
+    let line_error = presentation(true,260,range,
+        |_: &'static str, n: usize| -> (r: Result<(),u8>)
+            requires n == 260
+            ensures r == Err(1u8)
+        { Err(1) });
+    let left_error = presentation(true,260,range,
+        |_: &'static str, n: usize| -> (r: Result<(),u8>)
+            requires n == 260 || n == 22
+            ensures r == if n == 260 { Ok(()) } else { Err(2u8) }
+        { if n == 260 { Ok(()) } else { Err(2) } });
+    let right_error = presentation(true,260,range,
+        |_: &'static str, n: usize| -> (r: Result<(),u8>)
+            ensures r == if n == 6 { Err(3u8) } else { Ok(()) }
+        { if n == 6 { Err(3) } else { Ok(()) } });
+    assert(line_error == Err(1u8) && left_error == Err(2u8) && right_error == Err(3u8));
+
+    let forbidden = || -> Result<(),u8> requires false, { Ok(()) };
+    let ok = || -> (r: Result<(),u8>) ensures r == Ok(()) { Ok(()) };
+    let fail = || -> (r: Result<(),u8>) ensures r == Err(7u8) { Err(7) };
+    let legacy = write_traceback(12,forbidden,fail);
+    let color = write_traceback(13,fail,forbidden);
+    let stderr = write_traceback(13,ok,fail);
+    let complete = write_traceback(14,ok,ok);
+    assert(legacy == Err(7u8) && color == Err(7u8) && stderr == Err(7u8) && complete == Ok(()));
+}
+
 pub(super) fn boundary_expectations() {
+    traceback_expectations();
     host_frame_expectations();
     receipt_expectations();
     translation_expectations();
