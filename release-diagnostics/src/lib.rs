@@ -66,7 +66,7 @@ impl Formatter<'_> {
         )
     }
 
-    // verus-boundary 58cd8fe1fd2108b72896b47129ce75b82f67cdfd3be2d2efe4ac69cb70c703fe Supply trimmed prefix observations to first_source and CPython instruction fields to the line and range checks.
+    // verus-boundary e8d40659c80fb67b8d3bd1b1e3020d93613ea6182b1974daa151b365f166f57e Supply PyO3 source lines and iterate CPython instructions with find_map until instruction_range reports a match or an error.
     fn library(&self, module: &str, name: &str, starts: &str) -> PyResult<()> {
         let func = function(self.py, module, name)?;
         let code = func.getattr("__code__")?;
@@ -80,39 +80,42 @@ impl Formatter<'_> {
         let line = policy::source_line(first, offset).ok_or_else(|| {
             PyValueError::new_err(format!("unknown {module}.{name} source location"))
         })?;
-        let mut end = line;
-        let mut columns = None;
-        if self.positions {
-            // The call/raise opcode in the executing interpreter supplies multiline
-            // ranges, including each release's changes to the standard library.
-            for instruction in self
-                .py
+        let range = if self.positions {
+            // The executing interpreter determines the standard library's spans.
+            let raise = starts.starts_with("raise ");
+            self.py
                 .import("dis")?
                 .call_method1("get_instructions", (&func,))?
                 .try_iter()?
-            {
-                let instruction = instruction?;
-                let opname = instruction.getattr("opname")?.extract::<String>()?;
-                if !policy::opcode(
-                    starts.starts_with("raise "),
-                    opname == "RAISE_VARARGS",
-                    opname.starts_with("CALL"),
-                ) {
-                    continue;
-                }
-                let pos = instruction.getattr("positions")?;
-                if !policy::at_source_line(line, pos.getattr("lineno")?.extract()?) {
-                    continue;
-                }
-                (end, columns) = policy::frame_range(
-                    line,
-                    pos.getattr("end_lineno")?.extract()?,
-                    pos.getattr("col_offset")?.extract()?,
-                    pos.getattr("end_col_offset")?.extract()?,
-                );
-                break;
-            }
-        }
+                .find_map(|item| {
+                    let instruction = item.and_then(|item| {
+                        let op = item.getattr("opname")?.extract::<String>()?;
+                        Ok((item, op == "RAISE_VARARGS", op.starts_with("CALL")))
+                    });
+                    policy::instruction_range(
+                        line,
+                        raise,
+                        instruction,
+                        |item| {
+                            let pos = item.getattr("positions")?;
+                            let at = pos.getattr("lineno")?.extract()?;
+                            Ok((pos, at))
+                        },
+                        |pos| {
+                            Ok(policy::frame_range(
+                                line,
+                                pos.getattr("end_lineno")?.extract()?,
+                                pos.getattr("col_offset")?.extract()?,
+                                pos.getattr("end_col_offset")?.extract()?,
+                            ))
+                        },
+                    )
+                })
+                .transpose()?
+        } else {
+            None
+        };
+        let (end, columns) = range.unwrap_or((line, None));
         self.append(
             &path,
             &code.getattr("co_name")?.extract::<String>()?,

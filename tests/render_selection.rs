@@ -256,7 +256,40 @@ pub(super) fn traceback_expectations() {
     assert(legacy == Err(7u8) && color == Err(7u8) && stderr == Err(7u8) && complete == Ok(()));
 }
 
+pub(super) fn instruction_expectations() {
+    use crate::release_diagnostic_policy::{FrameRange, instruction_range};
+    let skip = |_: u8| -> Result<(u8, Option<usize>), u8> requires false, { Err(8) };
+    let no_read = |_: u8| -> Result<FrameRange, u8> requires false, { Err(9) };
+    let unavailable = instruction_range(21, false, Err(7u8), skip, no_read);
+    let call = Ok((1u8, false, true));
+    let ignored = instruction_range(21, true, call, skip, no_read);
+    assert(unavailable == Some(Err(7u8)) && ignored.is_none());
+
+    let bad = |_: u8| -> (r: Result<(u8, Option<usize>), u8>) ensures r == Err(8u8) { Err(8) };
+    let missing = |_: u8| -> (r: Result<(u8, Option<usize>), u8>)
+        ensures r == Ok((2u8, None)) { Ok((2, None)) };
+    let position = |i: u8| -> (r: Result<(u8, Option<usize>), u8>)
+        ensures r == Ok((i, Some(21usize))) { Ok((i, Some(21))) };
+    let error = instruction_range(21, false, call, bad, no_read);
+    let unknown = instruction_range(21, false, call, missing, no_read);
+    let other = instruction_range(20, false, call, position, no_read);
+    assert(error == Some(Err(8u8)) && unknown.is_none() && other.is_none());
+
+    let failed = |_: u8| -> (r: Result<FrameRange, u8>) ensures r == Err(9u8) { Err(9) };
+    let read = |i: u8| -> (r: Result<FrameRange, u8>)
+        ensures r == if i == 1 { Ok((21usize, None)) } else { Ok((24usize, Some((7usize, 3usize)))) }
+    { if i == 1 { Ok((21, None)) } else { Ok((24, Some((7, 3)))) } };
+    let tail = instruction_range(21, false, call, position, failed);
+    let first = instruction_range(21, false, call, position, read);
+    let second = instruction_range(21, false, Ok((2u8, false, true)), position, read);
+    let raised = instruction_range(21, true, Ok((2u8, true, false)), position, read);
+    assert(tail == Some(Err(9u8)));
+    assert(first == Some(Ok((21usize, None))));
+    assert(second == Some(Ok((24usize, Some((7usize, 3usize))))) && raised == second);
+}
+
 pub(super) fn boundary_expectations() {
+    instruction_expectations();
     attribute_expectations();
     traceback_expectations();
     host_frame_expectations();
