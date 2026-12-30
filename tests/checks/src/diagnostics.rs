@@ -121,6 +121,20 @@ pub fn mock() -> Option<ExitCode> {
                 }
                 "exit" => return Some(ExitCode::from(7)),
                 "malformed" => fs::write(receipt, b"{").unwrap(),
+                "unknown-site" | "unknown-class" => {
+                    let site = if case == "unknown-site" {
+                        "plan.unknown"
+                    } else {
+                        "plan.call"
+                    };
+                    let diagnostic = serde_json::json!({
+                        "class": "builtins.UnknownReleaseError",
+                        "message": "refused",
+                        "frames": [site],
+                    });
+                    fs::write(receipt, diagnostic.to_string()).unwrap();
+                    return Some(ExitCode::from(9));
+                }
                 "key" | "ordinary" | "missing-event" | "json" | "json-accepted" | "child"
                 | "child-recorded" | "http" => {
                     let diagnostic = match case.as_str() {
@@ -335,9 +349,21 @@ fn host_input(case: &str, path: &Path) -> Result<&'static str> {
     Ok(receipt)
 }
 
-fn host_trace(entry: &Path, trace: &str) -> bool {
-    let plan = entry.with_file_name("plan.py");
-    let expected = if entry.ends_with("publish.py") {
+fn source_trace(entry: &Path, trace: &str, host: bool) -> bool {
+    let plan = entry.canonicalize().unwrap().with_file_name("plan.py");
+    let expected = if !host {
+        vec![
+            (entry, 224, "<module>", "main()"),
+            (entry, 145, "main", "config = config_at(repo, sha)"),
+            (
+                &plan,
+                32,
+                "config_at",
+                r#"require(re.fullmatch(r"[0-9a-f]{40}", sha), "release config requires a commit SHA")"#,
+            ),
+            (&plan, 19, "require", "raise ValueError(message)"),
+        ]
+    } else if entry.ends_with("publish.py") {
         vec![
             (entry, 1, "launch_host", "host_main()"),
             (entry, 4, "read_host", "host_config()"),
@@ -442,11 +468,19 @@ fn exercise(
         }
         cmd
     };
+    // Keep the installer double available while making the business command
+    // absent only for this invocation. Other cases share the original bin.
+    let path = if case == "no-worker" {
+        symlink(env::current_exe()?, temp.join("sh"))?;
+        temp
+    } else {
+        bin
+    };
     let result = cmd
         .current_dir(root)
         .env_clear()
         .env("TMPDIR", temp)
-        .env("PATH", bin)
+        .env("PATH", path)
         .env("SCENARIO", scenario)
         .env("CALLS", &calls)
         .env("COMMAND", command)
@@ -478,6 +512,29 @@ fn exercise(
         ),
         "success" => (0, "sh\nchrono-host-release\n", trace == Some("")),
         "exit" => (7, "sh\nchrono-host-release\n", trace == Some("")),
+        "no-worker" => (
+            1,
+            "sh\n",
+            std::str::from_utf8(stderr).is_ok_and(|s| {
+                s.contains("plan.py\", line 16, in <module>")
+                    && s.lines()
+                        .last()
+                        .is_some_and(|line| line.starts_with("FileNotFoundError:"))
+            }),
+        ),
+        "unknown-site" | "unknown-class" => {
+            // The first receipt has both faults. Site lookup must fail first.
+            let valid = trace.and_then(|s| s.lines().last()).is_some_and(|line| {
+                if case == "unknown-site" {
+                    line == "ValueError: unknown release frame plan.unknown"
+                } else {
+                    line.starts_with("AttributeError:")
+                        && line.contains("builtins")
+                        && line.contains("UnknownReleaseError")
+                }
+            });
+            (1, "sh\nchrono-host-release\n", valid)
+        }
         "malformed" => (
             1,
             "sh\nchrono-host-release\n",
@@ -515,15 +572,9 @@ fn exercise(
             9,
             "sh\nchrono-host-release\n",
             trace.is_some_and(|s| {
-                let plan = entry.canonicalize().unwrap().with_file_name("plan.py");
                 s.starts_with("Traceback (most recent call last):\n")
                     && s.ends_with("ValueError: refused\n")
-                    && s.lines().filter(|l| l.starts_with("  File ")).eq([
-                        format!("  File \"{}\", line 224, in <module>", entry.display()),
-                        format!("  File \"{}\", line 145, in main", entry.display()),
-                        format!("  File \"{}\", line 32, in config_at", plan.display()),
-                        format!("  File \"{}\", line 19, in require", plan.display()),
-                    ])
+                    && source_trace(&entry, s, false)
             }),
         ),
         name if name.starts_with("config-") => (
@@ -534,7 +585,7 @@ fn exercise(
         "host-plan" | "host-publish" => (
             9,
             "chrono-host-release\n",
-            trace.is_some_and(|s| host_trace(&entry, s)),
+            trace.is_some_and(|s| source_trace(&entry, s, true)),
         ),
         "host-empty" => (7, "chrono-host-release\n", trace == Some("")),
         _ if host => {
@@ -722,6 +773,9 @@ pub fn check(root: &Path, stage: &Path) -> Result<()> {
     println!("candidate host sources passed: plan.py publish.py");
     // All three layouts loaded the same library. Exercise its interpreter adapters once.
     for case in [
+        "no-worker",
+        "unknown-site",
+        "unknown-class",
         "key",
         "ordinary",
         "missing-event",

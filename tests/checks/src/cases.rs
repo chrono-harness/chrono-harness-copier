@@ -145,6 +145,17 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         ])
         .arg(&verifier)
         .arg("verification/install_target.rs"))?;
+    // A rejected invocation must not leave a usable projection on stdout.
+    for arg in [None, Some("--unknown")] {
+        let rejected = Command::new(&verifier).args(arg).output()?;
+        if !matches!(rejected.status.code(), Some(code) if code != 0)
+            || !rejected.stdout.is_empty()
+            || !String::from_utf8_lossy(&rejected.stderr)
+                .contains("expected --render-selection or --delivery")
+        {
+            return say(&format!("unexpected projection for {arg:?}: {rejected:?}"));
+        }
+    }
     let output = stage.join("render-selection.jinja");
     run(Command::new(&verifier)
         .arg("--render-selection")
