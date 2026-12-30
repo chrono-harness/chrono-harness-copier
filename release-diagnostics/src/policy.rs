@@ -316,6 +316,52 @@ pub fn presentation<E, P>(positions: bool, end: usize, columns: Option<(usize, u
     }
 }
 
+pub type FrameRange = (usize, Option<(usize, usize)>);
+
+/// A nonmatching instruction is the only reason to keep scanning. The first
+/// error or match ends the search, even if that match has no column data.
+pub fn instruction_range<T, P, E, L, R>(
+    line: usize, raise: bool, instruction: Result<(T, bool, bool), E>, locate: L, read: R,
+) -> (out: Option<Result<FrameRange, E>>)
+    where L: FnOnce(T) -> Result<(P, Option<usize>), E>,
+          R: FnOnce(P) -> Result<FrameRange, E>,
+    requires
+        match instruction {
+            Ok(i) if (if raise { i.1 } else { i.2 }) =>
+                locate.requires((i.0,)) && (forall|p: P|
+                    #[trigger] locate.ensures((i.0,), Ok((p, Some(line))))
+                    ==> read.requires((p,))),
+            _ => true,
+        },
+    ensures match instruction {
+        Err(e) => out == Some(Err(e)),
+        Ok(i) => if (if raise { i.1 } else { i.2 }) {
+            exists|pos: Result<(P, Option<usize>), E>| #[trigger] locate.ensures((i.0,), pos)
+                && match pos {
+                    Err(e) => out == Some(Err(e)),
+                    Ok((p, at)) => if at == Some(line) {
+                        out matches Some(result) && read.ensures((p,), result)
+                    } else { out.is_none() },
+                }
+        } else { out.is_none() },
+    },
+{
+    let (item, raises, calls) = match instruction {
+        Err(e) => return Some(Err(e)),
+        Ok(i) => i,
+    };
+    if !opcode(raise, raises, calls) { return None; }
+    let position = locate(item);
+    assert(locate.ensures((item,), position));
+    match position {
+        Err(e) => Some(Err(e)),
+        Ok((pos, at)) => {
+            if !at_source_line(line, at) { return None; }
+            Some(read(pos))
+        },
+    }
+}
+
 pub fn opcode(raise: bool, raises: bool, calls: bool) -> (selected: bool)
     ensures selected == if raise { raises } else { calls },
 {
