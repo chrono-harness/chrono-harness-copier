@@ -124,7 +124,7 @@ impl Formatter<'_> {
         )
     }
 
-    // verus-boundary 0e5be18f52411ca92369136ea18f094d59712f01850c0a7aabcbc4239252f736 Populate CPython linecache using frame_source for script selection and put_excerpt for retained one-based positions.
+    // verus-boundary b6d2f7bc73bb70e921721da5d53934cad246969c11bceff2146e475d94dc35ed Install CPython linecache entries from the host map or the one-based source text checked by excerpt_lines.
     fn install_source(&self, path: &str, script: &str, host: Option<&HostSources>) -> PyResult<()> {
         let text = policy::frame_source(
             host,
@@ -133,17 +133,7 @@ impl Formatter<'_> {
                     .get(script)
                     .map(|lines| lines.iter().map(|line| format!("{line}\n")).collect())
             },
-            || {
-                let rows = frames::excerpts(script);
-                let count = rows.last().map_or(0, |r| r.0);
-                let mut text = vec!["\n".to_owned(); count];
-                for (line, source) in rows {
-                    if !policy::put_excerpt(&mut text, *line, format!("{source}\n")) {
-                        return None;
-                    }
-                }
-                Some(text)
-            },
+            || policy::excerpt_lines(frames::excerpts(script)),
         )
         .ok_or_else(|| PyValueError::new_err(format!("missing diagnostic source {script}")))?;
         self.py

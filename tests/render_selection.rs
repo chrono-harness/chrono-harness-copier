@@ -205,6 +205,34 @@ pub(super) fn boundary_expectations() {
     let beyond = put_excerpt(&mut lines, 4, 55);
     assert(first_row && last_row && !zero && !beyond);
     assert(lines@ =~= seq![11u8, 0u8, 33u8]);
+    let excerpts = [(3usize, "old"), (1usize, "first"), (3usize, "last")];
+    let ordered = crate::release_diagnostic_policy::excerpt_lines(&excerpts);
+    assert(ordered is Some);
+    let shown = ordered.unwrap();
+    assert(shown.len() == 3);
+    proof {
+        reveal_with_fuel(crate::release_diagnostic_policy::excerpt_at,4);
+        reveal_strlit("first");
+        reveal_strlit("last");
+        reveal_strlit("\n");
+        reveal_strlit("first\n");
+        reveal_strlit("last\n");
+        assert("first"@ + "\n"@ =~= "first\n"@);
+        assert("last"@ + "\n"@ =~= "last\n"@);
+        assert(shown@[0]@ == "first\n"@);
+        assert(shown@[1]@ == "\n"@);
+        assert(shown@[2]@ == "last\n"@);
+    }
+    let empty = crate::release_diagnostic_policy::excerpt_lines(&[]);
+    assert(empty matches Some(v) && v.len() == 0);
+    let past = [(2usize, "too far"), (1usize, "last")];
+    let reversed = crate::release_diagnostic_policy::excerpt_lines(&past);
+    assert(past@[0].0 == 2 && past@[1].0 == 1);
+    assert(reversed is None);
+    let invalid = [(0usize, "zero")];
+    let zero_row = crate::release_diagnostic_policy::excerpt_lines(&invalid);
+    assert(invalid@[0].0 == 0);
+    assert(zero_row is None);
     let missing = source_line(1, None);
     let input = [255u8];
     let data = Some(input.as_slice());
