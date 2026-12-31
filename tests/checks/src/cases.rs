@@ -308,13 +308,33 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
     run(Command::new("grep")
         .args(["-Fq", "'.chrono-harness/ci/bootstrap.sh'"])
         .arg(stage.join("default/.github/workflows/harness-check.yml")))?;
+    // The previous complete selection remains eligible for native checks and maintenance.
+    let previous: Value = serde_yaml_ng::from_slice(&fs::read(".chrono-harness/template-answers.yml")?)
+        .map_err(|e| Failure::Native(e.into()))?;
+    let excluded = stage.join("without-skills");
+    run(copier(root)
+        .args(["copy", "--defaults", "--vcs-ref", "HEAD", "-d", "repository=sample/.github", "-d"])
+        .arg(format!("features={}", previous["features"]))
+        .arg(root)
+        .arg(&excluded))?;
+    reject_answers(root, stage, "skills 需要 rust_contracts=true", &[
+        "-d", r#"features=["skills"]"#, "-d", "rust_contracts=false",
+    ])?;
+    let mut missing = previous["features"].clone();
+    let required = missing.as_array_mut().unwrap();
+    required.retain(|name| name != "verus");
+    required.push(Value::from("skills"));
+    reject_answers(root, stage, "chrono-harness check 需要选中全部工具", &[
+        "-d", &format!("features={missing}"), "-d", "generate_check=true",
+        "-d", "check_command=chrono-harness check", "-d", "repository=sample/.github",
+    ])?;
     // Replay a pinned host that had selected Verus before the per-function policy existed.
     let rust_host = stage.join("rust-contracts");
     run(Command::new("mkdir")
         .arg("-p")
         .arg(rust_host.join(".chrono-harness")))?;
     run(Command::new("sed")
-        .arg("/^rust_contracts: /d")
+        .arg("/^rust_contracts: /d; /^- skills$/d")
         .arg(updated.join("template-answers.yml"))
         .stdout(File::create(
             rust_host.join(".chrono-harness/template-answers.yml"),
@@ -331,9 +351,38 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
             ".",
         ])
         .arg(&rust_host))?;
-    run(Command::new("cmp")
-        .arg(stage.join("default/.chrono-harness/projects.json"))
-        .arg(rust_host.join(".chrono-harness/projects.json")))?;
+    for path in [".chrono-harness/projects.json", ".chrono-harness/worktree.json",
+                 ".chrono-harness/cleanup.json", ".chrono-harness/FILEMAP.json"] {
+        require(fs::read(excluded.join(path))? == fs::read(rust_host.join(path))?)?;
+    }
+    let saved_path = rust_host.join(".chrono-harness/template-answers.yml");
+    let saved = fs::read(&saved_path)?;
+    let original: Value = serde_yaml_ng::from_slice(&saved)
+        .map_err(|e| Failure::Native(e.into()))?;
+    require(original["features"] == previous["features"] && original["rust_contracts"] == false)?;
+    let fresh: Value = serde_yaml_ng::from_slice(&fs::read(default.join("template-answers.yml"))?)
+        .map_err(|e| Failure::Native(e.into()))?;
+    // Copier normally writes a YAML boolean. A manually quoted refusal is
+    // also parsed as false and must not silently turn into consent.
+    let quoted = String::from_utf8(saved.clone())
+        .map_err(|e| Failure::Native(e.into()))?
+        .replace("rust_contracts: false", "rust_contracts: 'false'");
+    require(quoted.as_bytes() != saved)?;
+    for (name, refusal) in [("quoted", quoted.as_bytes()), ("saved", saved.as_slice())] {
+        fs::write(&saved_path, refusal)?;
+        rejected(
+            copier(root)
+                .args(["copy", "--defaults", "--overwrite", "--vcs-ref", "HEAD", "--answers-file",
+                       ".chrono-harness/template-answers.yml", "-d"])
+                .arg(format!("features={}", fresh["features"]))
+                .arg(root)
+                .arg(&rust_host),
+            &stage.join(format!("{name}-contract-conflict.log")),
+            "Accepted skills with saved rust_contracts=false",
+            "skills requires rust_contracts=true",
+        )?;
+        require(fs::read(&saved_path)? == refusal)?;
+    }
     run(copier(root)
         .args([
             "copy",
@@ -353,10 +402,10 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         .arg("-p")
         .arg(custom_host.join(".chrono-harness")))?;
     run(Command::new("cp")
-        .arg(stage.join("default/.chrono-harness/projects.json"))
+        .arg(excluded.join(".chrono-harness/projects.json"))
         .arg(custom_host.join(".chrono-harness/projects.json")))?;
     run(Command::new("cp")
-        .arg(stage.join("default/.chrono-harness/FILEMAP.json"))
+        .arg(excluded.join(".chrono-harness/FILEMAP.json"))
         .arg(custom_host.join(".chrono-harness/FILEMAP.json")))?;
     run(copier(root)
         .args([
@@ -377,11 +426,25 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         ])
         .arg(&custom_host))?;
     run(Command::new("cmp")
-        .arg(stage.join("default/.chrono-harness/projects.json"))
+        .arg(excluded.join(".chrono-harness/projects.json"))
         .arg(custom_host.join(".chrono-harness/projects.json")))?;
     run(Command::new("cmp")
-        .arg(stage.join("default/.chrono-harness/FILEMAP.json"))
+        .arg(excluded.join(".chrono-harness/FILEMAP.json"))
         .arg(custom_host.join(".chrono-harness/FILEMAP.json")))?;
+    let custom_skills = stage.join("custom-skills");
+    fs::create_dir_all(custom_skills.join(".chrono-harness"))?;
+    for path in ["projects.json", "FILEMAP.json", "template-answers.yml"] {
+        fs::copy(custom_host.join(".chrono-harness").join(path),
+                 custom_skills.join(".chrono-harness").join(path))?;
+    }
+    run(copier(root)
+        .args(["copy", "--defaults", "--overwrite", "--vcs-ref", "HEAD", "--answers-file",
+               ".chrono-harness/template-answers.yml", "-d", r#"features=["skills"]"#])
+        .arg(root)
+        .arg(&custom_skills))?;
+    for path in [".chrono-harness/projects.json", ".chrono-harness/FILEMAP.json"] {
+        require(fs::read(excluded.join(path))? == fs::read(custom_skills.join(path))?)?;
+    }
     // Replay the saved answers from an actual default host, changing only its features.
     let answers = ".chrono-harness/template-answers.yml";
     let saved_host = stage.join("saved-native-check");
@@ -906,6 +969,7 @@ pub(crate) fn check(root: &Path, stage: &Path) -> Result<()> {
         "judge-workflow",
         "test-git",
         "verus",
+        "skills",
     ] {
         run(copier(root)
             .args([
