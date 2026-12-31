@@ -64,6 +64,7 @@ tool_dependencies:
     judge-routes: [chrono-harness, chrono-judge-filemap, chrono-judge-registration, chrono-judge-routes]
     judge-workflow: [chrono-harness, chrono-judge-projects, chrono-judge-registration, chrono-judge-routes, chrono-judge-workflow]
     pr: [chrono-pr]
+    skills: [chrono-skills]
     test-git: [chrono-test-git, chrono-test-git-profile]
     worktree: [chrono-worktree]
     verus: [rust, verus]
@@ -97,8 +98,16 @@ features:
   choices: "{{ tool_dependencies | list }}"
 rust_contracts:
   type: bool
-  default: false
+  default: >-
+    {%- import 'render-selection.jinja' as policy -%}
+    {# A valid saved answer is reused directly. Only a discarded answer reaches this default. #}
+    {{- policy.default_contracts['skills' in features, _copier_conf.defaults and rust_contracts is defined] }}
   help: "{{ messages.rust_contracts }}"
+  validator: >-
+    {%- import 'render-selection.jinja' as policy -%}
+    {%- if not policy.accepts_contracts['skills' in features, rust_contracts] -%}
+    {{ messages.skills_contracts }}
+    {%- endif -%}
 project_guide:
   type: str
   multiline: true

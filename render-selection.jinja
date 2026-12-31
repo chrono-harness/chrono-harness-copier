@@ -34,8 +34,28 @@
     (true, true, true): true,
 } -%}
 {%- set native_check_command = 'chrono-harness check' -%}
+{%- set default_contracts = {
+    (false, false): false,
+    (false, true): false,
+    (true, false): true,
+    (true, true): false,
+} -%}
+{%- set accepts_contracts = {
+    (false, false): true,
+    (false, true): true,
+    (true, false): false,
+    (true, true): true,
+} -%}
+{%- set native_features = {
+    (false, false): false,
+    (false, true): true,
+    (true, false): true,
+    (true, true): true,
+} -%}
 {%- macro full_features(features, tool_dependencies) -%}
-    {%- if features | sort == tool_dependencies | list | sort -%}1{%- endif -%}
+    {%- set selected = features | sort -%}
+    {%- if native_features[selected == tool_dependencies | list | sort,
+        selected == tool_dependencies | reject('equalto', 'skills') | sort] -%}1{%- endif -%}
 {%- endmacro -%}
 {%- set check_kind = {
     (false, false, false): "other",

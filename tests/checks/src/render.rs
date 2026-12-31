@@ -142,13 +142,19 @@ fn installer(samples: &Samples) -> Result<()> {
                 .iter()
                 .all(|tool| tool["selector"] == "stable")
     );
-    // The development host consumes the same receipt expressions as a full render.
+    // The development host retains its explicit pre-skills selection.
     let selected = toml(own, SELECTED)?;
     ensure!(commands(&request, &selected["tools"])?);
-    ensure!(selected == toml(&samples.host("default"), SELECTED)?);
+    ensure!(selected == toml(&samples.host("without-skills"), SELECTED)?);
+    ensure!(commands(
+        &read(&samples.host("default"), ".chrono-harness/installer/request.json")?,
+        &toml(&samples.host("default"), SELECTED)?["tools"]
+    )?);
     let fetch = fs::read(own.join(INSTALLER).join("fetch.sh"))?;
     for name in [
         "default",
+        "without-skills",
+        "skills",
         "upgraded",
         "rust-contracts",
         "selected",
@@ -581,7 +587,7 @@ fn retention(samples: &Samples) -> Result<()> {
 fn contracts(samples: &Samples) -> Result<()> {
     const OP: &str = "validate.rust-contracts";
     const COMMAND: &str = "chrono-judge-registration";
-    for (name, enabled) in [("default", false), ("rust-contracts", true)] {
+    for (name, enabled) in [("without-skills", false), ("default", true), ("rust-contracts", true)] {
         let host = samples.host(name);
         let project = read(&host, ".chrono-harness/projects.json")?;
         let actions = &project["scripts"][1]["actions"];
@@ -1015,10 +1021,12 @@ fn tools(samples: &Samples) -> Result<()> {
         toml(&selected, MANIFEST)?["tasks"]["harness-setup"]["run"]
             == "sh .chrono-harness/install-tools.sh"
     );
-    ensure!(
-        keys(tools)? == keys(&toml(Path::new("."), MANIFEST)?["tools"])?
-            && tools["rust"] == json!({"version":"1.100.1","profile":"minimal"})
-    );
+    let prior = samples.host("without-skills");
+    let prior_tools = &toml(&prior, MANIFEST)?["tools"];
+    ensure!(keys(prior_tools)? == keys(&toml(Path::new("."), MANIFEST)?["tools"])?);
+    platform_registry(&prior, prior_tools)?;
+    ensure!(tools["rust"] == json!({"version":"1.100.1","profile":"minimal"}));
+    ensure!(tools["http:verus"]["version"] == "0.2026.12.06.d8ac11a");
     let mut expected = set(&[
         "http:chrono-cache",
         "http:chrono-ci",
@@ -1043,18 +1051,40 @@ fn tools(samples: &Samples) -> Result<()> {
         "http:chrono-worktree",
         "http:verus",
     ]);
+    ensure!(keys(prior_tools)? == expected.iter().cloned().chain(["rust".into()]).collect());
+    expected.insert("http:chrono-skills".into());
     for name in &expected {
         ensure!(keys(&tools[name]["platforms"])? == set(&["linux-x64", "macos-arm64"]));
     }
     expected.insert("rust".into());
     ensure!(keys(tools)? == expected);
-    for name in ["verus", "judge-ci-verus"] {
+    for name in ["default", "skills", "custom-skills", "upgraded", "without-skills", "rust-contracts"] {
+        let host = samples.host(name);
+        let enabled = matches!(name, "default" | "skills" | "custom-skills" | "upgraded");
+        let saved: Value = serde_yaml_ng::from_str(&text(&host, ANSWERS)?)?;
+        ensure!(rows(&saved["features"])?.contains(&json!("skills")) == enabled);
+        ensure!(saved["rust_contracts"] == (name != "without-skills"));
+        let request = read(&host, ".chrono-harness/installer/request.json")?;
+        let skill = item(&request["tools"], "command", "chrono-skills");
+        ensure!(skill.is_ok() == enabled);
+        ensure!(toml(&host, SELECTED)?["tools"].get("http:chrono-skills").is_some() == enabled);
+        if enabled {
+            ensure!(skill?["repository"] == "chrono-harness/chrono-harness-skills");
+            ensure!(text(&host, USAGE)?.contains("chrono-skills check"));
+        }
+    }
+    for name in ["verus", "judge-ci-verus", "skills"] {
         let sample = samples.host(name);
         let declared = toml(&sample, MANIFEST)?;
         let d = &declared["tools"];
         let mut expected = set(&["rust", "http:verus"]);
         if name == "judge-ci-verus" {
             expected.extend(keys(&toml(&samples.host("judge-ci"), MANIFEST)?["tools"])?);
+        } else if name == "skills" {
+            expected.extend(set(&["http:chrono-skills", "http:chrono-harness",
+                                  "http:chrono-judge-registration", "http:chrono-judge-routes"]));
+            ensure!(!sample.join(CONFIG).exists());
+            ensure!(!sample.join(".github/workflows/harness-check.yml").exists());
         }
         ensure!(keys(d)? == expected);
         for key in expected {

@@ -54,18 +54,20 @@
     },
     {
       "id": "copier/rust-contracts",
-      "title": "Opt into per-function contracts for Rust production decisions",
-      "behavior": "Installation maintainers select per-function contracts separately with rust_contracts. This installs the registration judge and Verus. Generated registered checks schedule a repository-wide contract check. Maintainers with custom project plans follow the guide in their chosen language to bind production units to scoped operations.",
+      "title": "Require Verus contracts for skills and support explicit selection elsewhere",
+      "behavior": "New default installations select skills and rust_contracts. Selecting skills requires per-function contracts and installs the generator, registration judge and paired Rust and Verus toolchain. Other hosts choose contracts independently. Generated registered checks schedule a repository-wide contract check. Maintainers with custom project plans follow the guide in their chosen language to bind production units to scoped operations.",
       "acceptance": [
         "Existing hosts with Verus must explicitly enable contract checking after upgrading.",
         "Selecting the policy generates a registered plan scheduling the pinned registration tool. The operation takes the configuration entry point as input. Tool input edges match the installed assets.",
-        "Hosts with custom plans can install the same tools and guidance and register the corresponding production units in their own application test plans."
+        "Hosts with custom plans can install the same tools and guidance and register the corresponding production units in their own application test plans.",
+        "Default and skills-only installs select chrono-skills, Rust, Verus and registration. Reject skills with contracts disabled, including saved refusals. Without skills the previous complete selection retains native checks and maintenance, and omitting another required feature still blocks the native check."
       ],
       "requires": [
         "copier/default-host-check"
       ],
       "evidence": [
-        "https://github.com/chrono-harness/chrono-harness-copier/issues/225"
+        "https://github.com/chrono-harness/chrono-harness-copier/issues/225",
+        "https://github.com/chrono-harness/chrono-harness-copier/issues/463"
       ]
     },
     {

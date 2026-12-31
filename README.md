@@ -48,6 +48,7 @@ All installable components and Verus are selected by default. mise verifies rele
 | Selection | What it installs or needs |
 | --- | --- |
 | `cache` | The runner restores caches, probes commands and retains original evidence. |
+| `skills` | [Chrono Skills](https://github.com/chrono-harness/chrono-harness-skills) generates and checks SKILL.md from a trusted Rust policy and a Markdown template. It requires `rust_contracts=true` and installs registration, runner, routes, Rust and Verus. |
 | `worktree`, `diagnostics` | Worktree alone creates, maintains and cleans worktrees. Add registration for checks that read project registrations. Diagnostics rotates host logs independently. Select it when enabling `.chrono-harness/logging.json` for worktree or inputs. |
 | `host-bootstrap`, `host-release` | Both include registration and the runner for compiler outputs, process receipts and registered artifacts. Release adds bootstrap to check original build reports. |
 | `judge-mixed` | Runner validates native judge requests. Registration supplies definitions and semantic files at fixed commits. Classification and document path queries can run separately. |
@@ -58,6 +59,8 @@ All installable components and Verus are selected by default. mise verifies rele
 | `judge-workflow` | Runner verifies sealed requests and process records. Projects, routes and registration read results, check plans and receipts and interpret the fixed registration. |
 | `judge-ci`, `ci` | CI alone generates workflows. Add judge-ci for change-based dispatch or collection. It includes runner for endpoint queries, FILEMAP and projects for selection, pairing, plan execution and receipts, plus routes, mixed and registration for scheduling and collection. |
 | `judge-routes`, `judge-cost` | Both use runner, FILEMAP and registration. Routes verifies native requests and reads fixed sources, affected scope and retirements. Cost validates requests and reads cost inputs and registrations. |
+
+New projects select `skills` and Rust contracts by default. Updates preserve the previous selection. To enable skills on a host with saved contracts disabled, select `skills` and pass `-d rust_contracts=true` in the same update. Keeping all other features retains the native check and maintenance even when skills is excluded. Custom hosts keep their own plans and register the checks there.
 
 ### Select versions and recover installation
 

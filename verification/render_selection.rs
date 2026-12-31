@@ -36,6 +36,26 @@ fn include_tool(from_features: bool, report_runner: bool, native_bootstrap: bool
     from_features || report_runner || native_bootstrap
 }
 
+// Copier discards an invalid saved answer. Preserve an explicit refusal when
+// running unattended so the validator reports a conflict instead of opting in.
+fn default_contracts(skills: bool, saved_off: bool) -> (out: bool)
+    ensures out == (skills && !saved_off),
+{
+    skills && !saved_off
+}
+
+fn accepts_contracts(skills: bool, contracts: bool) -> (out: bool)
+    ensures out == (skills ==> contracts),
+{
+    !skills || contracts
+}
+
+fn native_features(all: bool, all_except_skills: bool) -> (out: bool)
+    ensures out == (all || all_except_skills),
+{
+    all || all_except_skills
+}
+
 enum CheckKind { Other, Registered, MissingFeatures }
 
 fn select_check(enabled: bool, full: bool, native: bool) -> (out: CheckKind)
@@ -118,7 +138,7 @@ fn fixed_action_oid(bytes: &[u8]) -> (valid: bool)
 
 } // verus!
 
-// verus-boundary c061957b481c4cd370bb540c4ff51de10a3173fbeedae5834860d315f66ef0a6 Check installation fixtures and print Jinja tables from the compiled render predicates.
+// verus-boundary a2bf1e55d651dbcdd79957989e1f2915c80c7e793eb3a293273fc0acd4c34510 Check installation fixtures and print Jinja tables from the compiled render predicates.
 #[verifier::external]
 pub fn emit() {
     tests::check_sample_inputs();
@@ -145,8 +165,13 @@ pub fn emit() {
         include_tool(feature, report, native).to_string()
     });
     println!("{{%- set native_check_command = 'chrono-harness check' -%}}");
+    table("default_contracts", |[skills, saved_off]| default_contracts(skills, saved_off).to_string());
+    table("accepts_contracts", |[skills, contracts]| accepts_contracts(skills, contracts).to_string());
+    table("native_features", |[all, except_skills]| native_features(all, except_skills).to_string());
     println!("{{%- macro full_features(features, tool_dependencies) -%}}");
-    println!("    {{%- if features | sort == tool_dependencies | list | sort -%}}1{{%- endif -%}}");
+    println!("    {{%- set selected = features | sort -%}}");
+    println!("    {{%- if native_features[selected == tool_dependencies | list | sort,");
+    println!("        selected == tool_dependencies | reject('equalto', 'skills') | sort] -%}}1{{%- endif -%}}");
     println!("{{%- endmacro -%}}");
     table("check_kind", |[enabled, full, native]| {
         format!("{:?}", match select_check(enabled, full, native) {

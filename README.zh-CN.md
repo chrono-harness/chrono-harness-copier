@@ -58,6 +58,8 @@ uvx --from copier==9.19.1 copier update --vcs-ref :current: --answers-file .chro
 
 单选 registration 会安装 runner 和 routes。完整登记检查用 runner 读取固定提交、记录进程回执，用 routes 校验执行单元分配。
 
+新项目默认选择 [skills](https://github.com/chrono-harness/chrono-harness-skills) 并开启 Rust 契约。它从可信的 Rust 策略和 Markdown 模板生成并核对 SKILL.md。单选 skills 也会安装 registration、runner、routes、Rust 和 Verus。更新沿用原选择。已有项目若保存了关闭契约的答案，选中 skills 时需要同时传入 `-d rust_contracts=true`。只取消 skills 会保留原生检查和维护。使用自定义检查的项目在自己的计划里登记相应操作。
+
 单选 judge-projects 会安装 runner、FILEMAP、routes 和 registration，用于执行登记操作、读取受影响节点、校验计划和原始执行回执，以及解释退役测试。
 
 单选 judge-workflow 会安装 runner、projects、routes 和 registration。runner 核验封存请求和进程记录，其余工具读取项目结果、核对计划与回执、解释固定提交的登记。
