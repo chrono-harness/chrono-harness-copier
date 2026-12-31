@@ -35,6 +35,8 @@ Copier owns the following files. Each row identifies the input a consumer relies
 
 ## Where the proofs apply
 
+The native check and Worktree maintenance require the exact feature set or that set with only `skills` removed. This keeps a prior complete selection usable. For skills, the generated policy defaults contracts on and rejects a conflicting refusal before rendering. In unattended mode a saved refusal must reach validation even if Copier discards the original invalid answer. The existing contract path adds registration and the paired compilers. Skills adds one platform binary. A partial host owns its checks. Installing the tool alone proves no project policy.
+
 Local and Copier CI checks run `./tests/check.sh`. It invokes `mise exec -- verus --no-cheating --no-external-by-default --compile --edition=2021` and stores output in the check's temporary directory. The mise recipe pins Rust 1.100.1 and Verus 0.2026.12.06.d8ac11a with its vstd and macros. Proofs, generated output comparisons and rendering checks stop at the first failure.
 
 Distribution owns the Rust installation transaction. Its Verus predicates and mock command regressions cover directory and regular file admission, committing verified bytes and recovery after command failures. Copier compares each host's actual recipe, request and public entry point.

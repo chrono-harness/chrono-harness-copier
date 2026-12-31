@@ -54,18 +54,20 @@
     },
     {
       "id": "copier/rust-contracts",
-      "title": "为 Rust 生产决策选装逐函数契约检查",
-      "behavior": "安装维护者通过 rust_contracts 单独选择逐函数契约政策。选择后安装登记判官和 Verus。生成的登记式检查调度全仓契约核查。自有项目计划的维护者按所选语言的接入指南将生产单元与作用域操作绑定。",
+      "title": "选择 skills 时强制启用 Verus 契约，其他宿主可单独选择",
+      "behavior": "新安装默认选择 skills 和 rust_contracts。选择 skills 必须开启逐函数契约，一并安装生成器、登记判官和配对的 Rust 与 Verus 工具链。其他宿主可单独选择契约检查。生成的登记式检查调度全仓契约核查。自有项目计划的维护者按所选语言的接入指南将生产单元与作用域操作绑定。",
       "acceptance": [
         "安装 Verus 的既有宿主升级后须显式选择才启用契约检查。",
         "选择政策后生成的登记计划调度使用固定登记工具的操作，输入为配置入口，工具与已安装资产的输入边一致。",
-        "使用自有计划的宿主可安装同一工具和指南，在自己的业务测试计划中登记对应生产单元。"
+        "使用自有计划的宿主可安装同一工具和指南，在自己的业务测试计划中登记对应生产单元。",
+        "默认安装和仅选 skills 均安装 chrono-skills、Rust、Verus 和登记工具。选择 skills 同时关闭契约时拒绝生成，已保存的关闭选择同样生效。不选 skills 且保留原全选的宿主继续使用原生检查和维护，缺失其他必需组件仍会阻止原生检查。"
       ],
       "requires": [
         "copier/default-host-check"
       ],
       "evidence": [
-        "https://github.com/chrono-harness/chrono-harness-copier/issues/225"
+        "https://github.com/chrono-harness/chrono-harness-copier/issues/225",
+        "https://github.com/chrono-harness/chrono-harness-copier/issues/463"
       ]
     },
     {

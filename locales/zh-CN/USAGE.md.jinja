@@ -88,7 +88,12 @@ env -i PATH="$PWD/.chrono-harness/bin:/usr/bin:/bin" .chrono-harness/bin/chrono-
 uvx --from copier==9.19.1 copier update --vcs-ref :current: --answers-file .chrono-harness/template-answers.yml --skip-answered --ask language
 ```
 
-{% if 'verus' in render.selected_tools %}
+{% if 'skills' in features %}
+## 生成并核对技能
+
+参照[审阅示例](https://github.com/chrono-harness/chrono-harness-skills/tree/v0.1.0/examples/review)，在可信目录 `DIR` 中准备 `policy.rs` 和 `SKILL.in.md`。运行 `mise exec -- chrono-skills generate DIR` 生成 `SKILL.md`。运行 `mise exec -- chrono-skills check DIR` 重新验证 Rust 策略并逐字节比较输出。在使用该目录的项目计划中登记检查。检查通过无法证明真实授权，也无法预测智能体如何理解文字。
+
+{% endif %}{% if 'verus' in render.selected_tools %}
 ## Verus 能启动，Z3 却无法运行
 
 模板支持固定 Verus 发行包随附的 Z3 求解器。即使系统无法加载 Z3，`verus --version` 也可能成功。Linux x86_64 上，Verus `0.2026.12.06.d8ac11a` 随附的 Z3 需要 glibc 提供 `GLIBC_2.38`，libstdc++ 提供 `GLIBCXX_3.4.32`。本机和 CI 运行环境都要满足这些要求。
