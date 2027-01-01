@@ -1,0 +1,2 @@
+{%- import 'render-tools.jinja' as render with context -%}
+{%- if rust_contracts and render.registered_check -%}setup_sequence.rs{%- endif -%}

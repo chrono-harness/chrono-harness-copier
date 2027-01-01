@@ -120,7 +120,7 @@ pub fn deployed_installation_check() -> (source: &'static str) {
 }
 {% endif %}
 {% if render.managed %}
-{% set timer %}{% include "scaffold/.chrono-harness/{% import 'render-tools.jinja' as render with context %}{% if render.managed %}setup-maintenance.sh{% endif %}.jinja" %}{% endset -%}
+{% set timer %}{% include "scaffold/.chrono-harness/{%include'render-maintenance-filename.jinja'%}.jinja" %}{% endset -%}
 {% set timer_hash = timer | hash('sha256') -%}
 pub fn deployed_maintenance() -> (source: &'static str) {
     include_str!("../setup-maintenance.sh")
