@@ -27,7 +27,7 @@ pub(crate) fn check_install_requests() {
     let request = include_str!("../scaffold/.chrono-harness/{%include'render-installer-directory.jinja'%}/request.json.jinja");
     assert!(request.contains("render.channel_for(command, tool_versions, tool_install_channels)"));
     assert!(request.contains(r#""bind_receipt_inputs": true"#));
-    let selected = include_str!("../scaffold/.config/mise/conf.d/{% import 'render-tools.jinja' as render with context %}{% if render.install %}selected-chrono-harness.toml{% endif %}.jinja");
+    let selected = include_str!("../scaffold/.config/mise/conf.d/{%include'render-selection-filename.jinja'%}.jinja");
     assert!(selected.contains("chrono_snapshot = {{ tools.current_receipt"));
     // The host adapter checks the complete rendered expression. Bind its
     // conjunction to the verified selection policy, assuming mise supplies
@@ -73,7 +73,7 @@ pub(crate) fn check_deployed_recipes() {
     let host = include_str!("../.config/mise/conf.d/chrono-harness.toml");
     assert_eq!(
         include_str!("../.chrono-harness/setup-maintenance.sh").trim_end(),
-        include_str!("../scaffold/.chrono-harness/{% import 'render-tools.jinja' as render with context %}{% if render.managed %}setup-maintenance.sh{% endif %}.jinja").trim_end()
+        include_str!("../scaffold/.chrono-harness/{%include'render-maintenance-filename.jinja'%}.jinja").trim_end()
     );
     let bootstrap_version = host
         .split_once("[tools.\"http:chrono-host-bootstrap\"]\nversion = \"")

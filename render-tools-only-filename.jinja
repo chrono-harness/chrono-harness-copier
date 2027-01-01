@@ -1,0 +1,2 @@
+{%- import 'render-tools.jinja' as render with context -%}
+{%- if render.managed and not render.registered_check -%}tools-only.json{%- endif -%}

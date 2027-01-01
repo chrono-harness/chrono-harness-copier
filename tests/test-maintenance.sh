@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-script=${1:-"scaffold/.chrono-harness/{% import 'render-tools.jinja' as render with context %}{% if render.managed %}setup-maintenance.sh{% endif %}.jinja"}
+script=${1:-"scaffold/.chrono-harness/{%include'render-maintenance-filename.jinja'%}.jinja"}
 git() {
     case "$*" in
         "rev-parse --show-toplevel") pwd -P ;;

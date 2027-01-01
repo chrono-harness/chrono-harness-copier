@@ -1,0 +1,2 @@
+{%- import 'tool-catalog.jinja' as tools with context -%}
+{%- if release_plan or tools.selected_tools | select('in', tools.catalog) | list -%}installer{%- endif -%}
