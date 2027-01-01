@@ -2,6 +2,8 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)
 target="$root/.chrono-harness/state/copier-tests"
+# Keep final binaries available to readers after the host releases check preparation.
+export CARGO_BUILD_BUILD_DIR="$root/.chrono-harness/state/preparation/copier-cargo"
 case $1 in
     diagnostics)
         rustc -Vv
