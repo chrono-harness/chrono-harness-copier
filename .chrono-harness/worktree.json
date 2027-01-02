@@ -5,6 +5,11 @@
   "registration_program": "chrono-judge-registration",
   "remote": "origin",
   "automatic_cleanup": ".chrono-harness/cleanup.json",
+  "linked_scratch_maintenance": {
+    "directory": ".chrono-harness/state/copier-tests/debug/incremental",
+    "program": ".chrono-harness/maintain-linked.sh",
+    "args": ["--cargo-incremental", ".chrono-harness/state/copier-tests"]
+  },
   "git": {
     "program": "git"
   },

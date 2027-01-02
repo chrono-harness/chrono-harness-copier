@@ -627,6 +627,8 @@ pub(super) fn check_sample_inputs() {
     check_file!("scaffold/.chrono-harness/{%include'render-retention-directory.jinja'%}/mise.toml.jinja");
     check_file!("scaffold/.chrono-harness/{%include'render-installer-directory.jinja'%}/{%include'render-tools-only-filename.jinja'%}.jinja");
     check_file!("tests/test-maintenance.sh");
+    check_file!(".chrono-harness/maintain-linked.sh");
+    check_file!("tests/test-linked-maintenance.sh");
     check_file!("setup-sequence.jinja");
     check_file!("scaffold/.chrono-harness/{%include'render-maintenance-filename.jinja'%}.jinja");
     check_file!("scaffold/.config/mise/conf.d/{%include'render-selection-filename.jinja'%}.jinja");

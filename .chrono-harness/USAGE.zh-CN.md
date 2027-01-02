@@ -26,6 +26,14 @@
 
 CI 和关联检出跳过安装。本次跳过用 `CHRONO_WORKTREE_TIMER=off mise run harness-setup`。卸载已有服务时在主检出运行 `mise exec -- chrono-worktree host-maintenance-uninstall --host-root . --label-prefix chrono.worktree`，后续安装继续设置跳过变量。
 
+### 早期 Copier 测试缓存
+
+[Worktree 登记](worktree.json)指定 Cargo 目标，使用主检出的[维护脚本](maintain-linked.sh)处理已经交接的关联检出。Worktree 0.5.0 及以上版本核对程序并持有两份租约。启用前先升级安装端和定时工作器。回退时先移除该登记并刷新绑定此文件的集中范围，再降级。
+
+早期构建在 `.chrono-harness/state/copier-tests/debug/incremental` 下留下编译缓存。整棵增量目录一天没有变化后，脚本核对 Cargo 标记与锁文件、Git 归属、设备、目录身份及使用者。仅移除单链接的 rustc 对象文件、链接时优化前的位码和缓存表。遇到链接、嵌套仓库、已跟踪文件、读者或近期变化就保留。锁、构建脚本、程序、诊断、共享元数据和报告仍可读取。当前构建把中间文件放在 `.chrono-harness/state/preparation/copier-cargo`。
+
+定时回执的 `linked_scratch_maintenance` 和原始进程输出可核对结果。执行成功时也可能没有文件符合条件。无法核实读者或删除不完整时须检查原始错误。需要时可由 Cargo 重新构建符合条件的缓存。
+
 ## 本仓验证
 
 模板选项在 `copier.yml`，生成宿主的文件在 `scaffold/`，模板自身的检查在 `tests/`。从仓库根目录运行 `./tests/check.sh` 验证生成结果、路线图和发布流程。

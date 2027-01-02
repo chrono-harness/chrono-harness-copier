@@ -21,6 +21,14 @@ Setup in a primary checkout installs the pinned [Worktree worker](maintenance-wo
 
 CI and linked worktrees skip installation. To skip once, run `CHRONO_WORKTREE_TIMER=off mise run harness-setup`. To uninstall an existing service, run `mise exec -- chrono-worktree host-maintenance-uninstall --host-root . --label-prefix chrono.worktree` from the primary checkout. Keep setting the opt-out for future installations.
 
+### Earlier Copier test caches
+
+The [Worktree selection](worktree.json) runs the primary checkout’s [maintenance script](maintain-linked.sh) with the registered Cargo target in a handed-off linked checkout. Worktree 0.5.0 or later checks the executable and holds both leases. Upgrade the installer and scheduled worker before enabling this selection. To roll back, remove the selection and refresh any scope that pins this file before downgrading.
+
+Earlier builds left compiler files under `.chrono-harness/state/copier-tests/debug/incremental`. After a full day without changes, the script checks Cargo’s tag and lock file, Git ownership, device, directory identity and readers. It removes only single-link rustc object files, pre-LTO bitcode and cache tables. Links, nested repositories, tracked files, readers and recent changes prevent removal. Locks, build scripts, executables, diagnostics, shared metadata and reports remain available. Current builds put intermediate files in `.chrono-harness/state/preparation/copier-cargo`.
+
+Inspect `linked_scratch_maintenance` and its original process streams in the scheduled report. An executed script can remove zero files. A failed reader check or incomplete removal requires investigation. Cargo can rebuild eligible files on demand.
+
 <a id="本仓验证"></a>
 ## Verify the template
 

@@ -2,6 +2,8 @@
   "schema_version": 2,
   "status": "active",
   "owners": [
+    "linked-scratch",
+    "linked-scratch-tests",
     "host",
     "installer",
     "host-installation",
@@ -94,6 +96,39 @@
     }
   ],
   "scripts": [
+    {
+      "id": "linked-scratch",
+      "language": "sh",
+      "path": ".chrono-harness/maintain-linked.sh",
+      "test_script": "linked-scratch-tests",
+      "actions": {
+        "syntax": {
+          "operation": "validate.linked-scratch",
+          "tool": "bash",
+          "argv": [
+            "--posix",
+            "-n",
+            ".chrono-harness/maintain-linked.sh"
+          ]
+        }
+      }
+    },
+    {
+      "id": "linked-scratch-tests",
+      "language": "sh",
+      "path": "tests/test-linked-maintenance.sh",
+      "tests_for": "linked-scratch",
+      "actions": {
+        "execute": {
+          "operation": "test.linked-scratch",
+          "tool": "bash",
+          "argv": [
+            "--posix",
+            "tests/test-linked-maintenance.sh"
+          ]
+        }
+      }
+    },
     {
       "id": "installer",
       "language": "sh",

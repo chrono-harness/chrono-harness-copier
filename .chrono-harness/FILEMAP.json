@@ -3,8 +3,10 @@
   "status": "active",
   "require_new_file_classification": true,
   "files": [
+    {"path": ".chrono-harness/maintain-linked.sh", "owner": "linked-scratch", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:linked-scratch-tests"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}},
+    {"path": "tests/test-linked-maintenance.sh", "owner": "linked-scratch-tests", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:linked-scratch-tests"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}},
     {"path": ".chrono-harness/.gitignore", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [], "verification": {"role": "data", "roots": []}},
-    {"path": ".chrono-harness/FILEMAP.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
+    {"path": ".chrono-harness/FILEMAP.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:linked-scratch-tests"}, {"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/USAGE.md", "owner": "host", "surface": "documentation", "cost": "unmeasured", "edges": [], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/USAGE.zh-CN.md", "owner": "host", "surface": "documentation", "cost": "unmeasured", "edges": [], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/check-installation.sh", "owner": "host-installation", "surface": "test", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}},
@@ -12,7 +14,7 @@
     {"path": ".chrono-harness/ci/launch-hosted.sh", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}},
     {"path": ".chrono-harness/ci/installation-checks.json", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/ci/ubuntu-packages.json", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
-    {"path": ".chrono-harness/ci/check.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
+    {"path": ".chrono-harness/ci/check.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:linked-scratch-tests"}, {"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/ci/github.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/config.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
     {"path": "scaffold/.chrono-harness/{%include'render-fetch-directory.jinja'%}/fetch.sh.jinja", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}},
@@ -21,12 +23,12 @@
     {"path": ".chrono-harness/installer/request.json", "owner": "installer", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/installer/fetch.sh", "owner": "installer", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}},
     {"path": ".chrono-harness/install-tools.sh", "owner": "installer", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}},
-    {"path": ".chrono-harness/config-linux-x86_64.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
+    {"path": ".chrono-harness/config-linux-x86_64.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:linked-scratch-tests"}, {"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/judges-linux-x86_64.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
-    {"path": ".chrono-harness/config-macos-aarch64.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
+    {"path": ".chrono-harness/config-macos-aarch64.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:linked-scratch-tests"}, {"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/judges-macos-aarch64.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/pr.json", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
-    {"path": ".chrono-harness/projects.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
+    {"path": ".chrono-harness/projects.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:linked-scratch-tests"}, {"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/published-rules.en.json", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/published-rules.json", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/release.json", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "data", "roots": []}},
@@ -36,7 +38,7 @@
     {"path": ".chrono-harness/cleanup.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/maintenance-worker.toml", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
     {"path": ".chrono-harness/setup-maintenance.sh", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}},
-    {"path": ".chrono-harness/worktree.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
+    {"path": ".chrono-harness/worktree.json", "owner": "host", "surface": "judge-policy", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:linked-scratch-tests"}, {"kind": "test-execution", "to": "test:host-installation"}], "verification": {"role": "data", "roots": []}},
     {"path": ".config/mise/conf.d/.gitignore", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [], "verification": {"role": "data", "roots": []}},
     {"path": ".config/mise/conf.d/chrono-harness.toml", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}},
     {"path": ".config/mise/conf.d/selected-chrono-harness.toml", "owner": "host", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:host-installation"}, {"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}},
@@ -221,6 +223,7 @@
     {"path": "verification/template_admission.rs", "owner": "copier-template", "surface": "product", "cost": "unmeasured", "edges": [{"kind": "test-execution", "to": "test:copier-tests"}], "verification": {"role": "program", "roots": [{"path": "verification/install_target.rs", "operation": "verify.copier-configuration"}]}}
   ],
   "project_edges": [
+    {"kind": "test-execution", "from": "script:linked-scratch", "to": "test:linked-scratch-tests"},
     {"from": "environment:RUNNER_TEMP", "kind": "runtime-input", "to": "operation:prepare.check.ci"},
     {
       "from": "project:copier-template",
@@ -244,6 +247,11 @@
     }
   ],
   "execution_plans": {
+    "test:linked-scratch-tests": {
+      "operations": ["validate.linked-scratch", "test.linked-scratch"],
+      "timeout_seconds": 30,
+      "output_limit_bytes": 65536
+    },
     "test:host-installation": {
       "operations": [
         "verify.host-installation"
@@ -278,6 +286,7 @@
     }
   },
   "test_costs": [
+    {"test": "linked-scratch-tests", "cost": "unmeasured"},
     {
       "test": "host-installation",
       "cost": "unmeasured"
@@ -297,6 +306,10 @@
       {
         "config": ".chrono-harness/config-linux-x86_64.json",
         "edges": [
+          {"kind": "runtime-input", "from": "tool:bash", "to": "script:linked-scratch"},
+          {"kind": "runtime-input", "from": "environment:PATH", "to": "script:linked-scratch"},
+          {"kind": "runtime-input", "from": "tool:bash", "to": "script:linked-scratch-tests"},
+          {"kind": "runtime-input", "from": "environment:PATH", "to": "script:linked-scratch-tests"},
           {
             "from": "tool:chrono-judge-registration",
             "to": "judge:registration",
@@ -737,6 +750,10 @@
       {
         "config": ".chrono-harness/config-macos-aarch64.json",
         "edges": [
+          {"kind": "runtime-input", "from": "tool:bash", "to": "script:linked-scratch"},
+          {"kind": "runtime-input", "from": "environment:PATH", "to": "script:linked-scratch"},
+          {"kind": "runtime-input", "from": "tool:bash", "to": "script:linked-scratch-tests"},
+          {"kind": "runtime-input", "from": "environment:PATH", "to": "script:linked-scratch-tests"},
           {
             "from": "tool:chrono-judge-registration",
             "to": "judge:registration",

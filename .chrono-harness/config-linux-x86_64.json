@@ -65,6 +65,7 @@
       "copier": {
         "tests": [
           "test:copier-tests",
+          "test:linked-scratch-tests",
           "test:release-tests"
         ],
         "report_path": ".chrono-harness/state/copier/check.json"
@@ -326,6 +327,24 @@
           "environment:MISE_CACHE_DIR",
           "environment:MISE_STATE_DIR",
           "environment:MISE_TRUSTED_CONFIG_PATHS"
+        ]
+      },
+      {
+        "id": "linked-scratch",
+        "consumer": "script:linked-scratch",
+        "kind": "runtime-input",
+        "inputs": [
+          "tool:bash",
+          "environment:PATH"
+        ]
+      },
+      {
+        "id": "linked-scratch-tests",
+        "consumer": "script:linked-scratch-tests",
+        "kind": "runtime-input",
+        "inputs": [
+          "tool:bash",
+          "environment:PATH"
         ]
       },
       {
